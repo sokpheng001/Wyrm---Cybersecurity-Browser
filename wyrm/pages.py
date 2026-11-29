@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import secrets
 from html import escape
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 # Random 4K hacker / cybersecurity / technology / quantum wallpaper, fetched live via the wyrm://bg
 # handler (same-origin, never blocked/cached). It also auto-rotates every 30 minutes on open start pages.
@@ -1370,6 +1370,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>Add-ons</b></td><td>Install Python plugins that extend Wyrm — rewrite traffic, add their own tab, file findings (see ADDONS.md).</td></tr>
 <tr><td><b>Findings</b></td><td>Your notes and issues; export a report as HTML or Markdown.</td></tr>
 </table>
+<p>Step-by-step instructions for every tool: <a href='wyrm://docs'>Tool documentation</a> (also the <b>?  How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
 <p><b>Proxy</b>, <b>WebSocket</b>, <b>Workflows</b> and <b>Session / auth</b> need the intercepting proxy turned on:
 open <b>Proxy</b> and click <i>Turn on intercepting proxy</i> (it installs a local certificate and restarts Wyrm).</p>
 <p>Drag the panel's edge to resize it, or drag its title to move it to the other side or float it.</p>"""),
@@ -1429,6 +1430,145 @@ or go to System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</li>
                "<p class='top'>Wyrm is made by <b>ByKh R&amp;D Group</b> — <a href='https://bykh.org'>bykh.org</a>"
                " · with <b>HackPi</b>, Ethical Hackers Group.</p></div>")
     return _page("How to use Wyrm", content, HELP_CSS, "help")
+
+
+# ====================================================================== tool documentation (wyrm://docs)
+DOCS_CSS = """
+.help nav .grp{margin:14px 0 4px;padding:0 10px;font-size:11px;letter-spacing:.4px;color:var(--muted);font-weight:600}
+.help nav a.sub{padding-left:24px;font-size:12px}
+.help .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.help .crumb{font-size:12px;color:var(--muted)}
+.help .open{font-size:12px;padding:3px 10px;border:1px solid var(--strong);border-radius:4px}
+.help .open:hover{text-decoration:none;background:var(--hover)}
+.help .needs{background:var(--layer);border-left:3px solid var(--strong);padding:10px 14px;margin:10px 0;font-size:14px}
+.help .tier{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--strong)}
+.help code.blk{display:block;white-space:pre-wrap;word-break:break-all;background:var(--layer);padding:10px 12px;font-size:12px}
+"""
+
+
+def _docs_tool_section(name: str, d: dict, mac: bool) -> str:
+    def keys(s: str) -> str:
+        if mac:
+            s = s.replace("<kbd>Ctrl</kbd>", "<kbd>⌘</kbd>").replace("<kbd>Alt</kbd>", "<kbd>⌥</kbd>") \
+                 .replace("<kbd>Shift</kbd>", "<kbd>⇧</kbd>")
+        return s
+    parent = d.get("parent", "")
+    q = f"t={quote(parent or name, safe='')}" + (f"&amp;s={quote(name, safe='')}" if parent else "")
+    crumb = f"Security panel → {escape(parent)} → {escape(name)}" if parent else f"Security panel → {escape(name)}"
+    out = [f"<section id='{d['slug']}'><h2>{escape(name)}</h2>",
+           f"<div class='meta'><span class='crumb'>{crumb}</span>"
+           f"<a class='open' href='wyrm://do?a=tool&amp;{q}'>Open this tool</a></div>",
+           f"<p>{keys(d['summary'])}</p>"]
+    if d.get("needs"):
+        out.append(f"<div class='needs'><b>Before you start:</b> {keys(d['needs'])}</div>")
+    out.append("<h3>How to use it</h3><ol>" + "".join(f"<li>{keys(s)}</li>" for s in d["steps"]) + "</ol>")
+    if d.get("tips"):
+        out.append("<h3>Tips</h3><ul>" + "".join(f"<li>{keys(s)}</li>" for s in d["tips"]) + "</ul>")
+    if d.get("safety"):
+        out.append(f"<div class='note warn'>{keys(d['safety'])}</div>")
+    return "".join(out) + "</section>"
+
+
+def _docs_ai_section() -> str:
+    from .mcp.prompts import PROMPTS
+    from .mcp.server import DEFAULT_PORT
+    from .mcp.tools import build_tools
+    url = f"http://127.0.0.1:{DEFAULT_PORT}/mcp"
+    tier_txt = {"read": "Read", "probe": "Probe (in scope)", "draft": "Draft (you review)",
+                "active": "Active (asks you each time)"}
+    rows = "".join(f"<tr><td><code>{escape(t.name)}</code></td><td><span class='tier'>{tier_txt[t.tier]}</span></td>"
+                   f"<td>{escape(t.description)}</td></tr>" for t in build_tools())
+    prompts = "".join(f"<tr><td><code>{escape(p['name'])}</code></td><td>{escape(p['description'])}</td></tr>"
+                      for p in PROMPTS)
+    return f"""<section id='ai-agents'><h2>AI agents (MCP)</h2>
+<div class='meta'><span class='crumb'>⋮ → Settings → General → AI agents (MCP)</span></div>
+<p>Wyrm includes a <b>Model Context Protocol (MCP)</b> server, so the AI assistant you already use (Claude Code,
+Claude Desktop, Cursor, VS Code, or a local model through any MCP client) can work <i>with</i> you on an
+authorized engagement: it reads what Wyrm captured, maps the attack surface, runs low-noise checks, verifies
+issues with your approval and drafts findings. <b>Wyrm decides what the AI may do — not the model.</b></p>
+<h3>What the AI is allowed to do</h3>
+<table>
+<tr><td><b>Read</b></td><td>Engagement and scope, in-scope tabs, proxy history (with hints such as
+<i>object-id (IDOR?)</i>, <i>reflects input</i>, <i>verbose error</i>), site map, findings, page structure, plus
+local helpers (decoder, JWT, hash ID, CVE lookup). No traffic to the target.</td></tr>
+<tr><td><b>Probe</b></td><td>Light, passive requests to <b>in-scope hosts only</b>: page security grade,
+robots/sitemap, CORS and clickjacking checks, opening a page; OSINT for in-scope domains (crt.sh, Wayback).
+Rate-limited.</td></tr>
+<tr><td><b>Draft</b></td><td>Findings saved as <b>[AI draft]</b> for you to accept or delete, and requests
+pre-filled in Repeater for you to send. Nothing reaches the target.</td></tr>
+<tr><td><b>Active</b></td><td>Off by default. When you tick <i>Allow active testing tools</i>, the AI may ask to
+replay a request or run an Audit scan on an in-scope target. <b>Each call opens an approval dialog</b> showing
+the request and the AI's reason; deny is always safe. Rate-limited, with a budget of 500 requests per session.</td></tr>
+<tr><td><b>Never</b></td><td>Out-of-scope hosts, personal browsing (no engagement), Tor and private windows,
+brute force, credential attacks, denial of service, destructive or data-stealing payloads.</td></tr>
+</table>
+<h3>Turn it on</h3>
+<ol>
+<li>Create or choose an engagement with a scope (dropdown left of the address bar). Without a scope the AI can't
+see or test anything.</li>
+<li>Open ⋮ → <b>Settings</b> → <b>General</b> → <b>AI agents (MCP)</b> and tick <b>Let AI agents connect to Wyrm</b>.
+Tick <b>Allow active testing tools</b> only if you want the AI to propose requests for your approval.</li>
+<li>Click <b>Save</b>. The server listens on <code>{url}</code> on this computer only and requires the
+<b>Access token</b> shown in Settings.</li>
+<li>Connect your AI client with one of the <b>Copy…</b> buttons (below), then ask it to start, for example with
+the <code>kickoff</code> prompt.</li>
+</ol>
+<h3>Connect a client</h3>
+<p><b>Claude Code</b> — click <i>Copy Claude Code command</i> and run it in a terminal:</p>
+<code class='blk'>claude mcp add --transport http wyrm {url} --header "Authorization: Bearer &lt;token&gt;"</code>
+<p><b>Cursor, VS Code, Windsurf and other clients that support remote/HTTP servers</b> — click <i>Copy JSON
+config</i> and paste it into the client's MCP settings:</p>
+<code class='blk'>{{"mcpServers": {{"wyrm": {{"type": "http", "url": "{url}",
+  "headers": {{"Authorization": "Bearer &lt;token&gt;"}}}}}}}}</code>
+<p><b>Claude Desktop and other stdio-only clients</b> — use Wyrm's own executable as a bridge (no extra software):</p>
+<code class='blk'>{{"mcpServers": {{"wyrm": {{"command": "/Applications/Wyrm Browser.app/Contents/MacOS/Wyrm",
+  "args": ["--mcp-stdio", "--token", "&lt;token&gt;"]}}}}}}</code>
+<p>On Windows use the path to <code>Wyrm.exe</code>; from source use <code>python run.py --mcp-stdio --token …</code>.
+If you have Node.js, <i>Copy stdio config</i> gives an equivalent <code>npx mcp-remote</code> setup.</p>
+<h3>Playbooks (MCP prompts)</h3>
+<p>Your client lists these as prompts or slash commands. Each walks the AI through a sound testing workflow.</p>
+<table>{prompts}</table>
+<h3>Tools the AI gets</h3>
+<table>{rows}</table>
+<h3>Accountability</h3>
+<ul>
+<li>Every connection, tool call, approval and denial is written to <code>mcp-audit.jsonl</code> in Wyrm's data
+folder, so you can show what the AI did during an engagement.</li>
+<li>AI findings stay drafts until you edit them and remove the <b>[AI draft]</b> prefix. Verify before
+reporting.</li>
+<li><b>New token</b> in Settings disconnects every client immediately.</li>
+</ul>
+<div class='note warn'><b>You stay responsible for everything sent to a target.</b> Only enable AI agents for
+engagements you are authorized to test, and read each approval request before clicking Approve.</div>
+</section>"""
+
+
+def render_docs(mac: bool = False) -> str:
+    """wyrm://docs — how to use every Security-panel tool, plus the AI agents (MCP) guide."""
+    from .docs import DOCS
+    from .panels.toolnav import GROUPS
+    nav, body = ["<b>TOOLS</b>"], []
+    for title, items in GROUPS:
+        group = [n for n in items if n in DOCS]
+        if not group:
+            continue
+        nav.append(f"<div class='grp'>{escape(title)}</div>")
+        for n in group:
+            nav.append(f"<a href='#{DOCS[n]['slug']}'>{escape(n)}</a>")
+            body.append(_docs_tool_section(n, DOCS[n], mac))
+            for sub, d in DOCS.items():
+                if d.get("parent") == n:
+                    nav.append(f"<a class='sub' href='#{d['slug']}'>{escape(sub)}</a>")
+                    body.append(_docs_tool_section(sub, d, mac))
+    nav.append("<div class='grp'>AI</div><a href='#ai-agents'>AI agents (MCP)</a>")
+    body.append(_docs_ai_section())
+    content = (f"<nav>{''.join(nav)}</nav><div id='top'><h1>Tool documentation</h1>"
+               "<p class='lead'>How to use each tool in the Security panel, step by step. Open a tool's page with the "
+               "<b>?</b> button at the top of the tool, or from ⋮ → <b>Tool documentation</b>. New to Wyrm? Start "
+               "with the <a href='wyrm://help'>user guide</a>.</p>"
+               f"{''.join(body)}<p class='top'><a href='#top'>Back to top</a> · <a href='wyrm://help'>User guide</a>"
+               " · <a href='wyrm://home'>Start page</a></p></div>")
+    return _page("Tool documentation", content, HELP_CSS + DOCS_CSS, "help")
 
 
 # ====================================================================== history (wyrm://history) — developer: @kwan

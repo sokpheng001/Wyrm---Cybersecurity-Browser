@@ -174,6 +174,8 @@ class MainWindow(
         from ..security import pdtools as _pdt
         _pdt.USER_DIR = self.data_dir / "pdtools-update"
         if not tor:
+            # AI agents (MCP): one loopback server per process, started by the first window if enabled
+            QTimer.singleShot(1500, self._start_mcp)
             QTimer.singleShot(6000, self._update_pd_tools)
             QTimer.singleShot(2500, lambda: self.runner.run(secsearch.recent_kev, self._kev_ready))
             QTimer.singleShot(2500, self._fetch_news)
@@ -237,3 +239,14 @@ class MainWindow(
 
     def toast(self, msg: str, ms: int = 5000):
         self.statusBar().showMessage(msg, ms)
+
+    def _start_mcp(self):
+        """Start the AI-agent (MCP) server if Settings → AI agents has it on (no-op when already running)."""
+        try:
+            from ..mcp import qthost
+            if qthost.SERVER is None and self.settings.value("mcp/enabled", False, type=bool):
+                st = qthost.apply_settings(self.settings)
+                if not st.startswith("Running"):
+                    self.toast(f"AI agents (MCP): {st}", 8000)
+        except Exception as e:  # noqa: BLE001 - never block the browser on this
+            self.toast(f"AI agents (MCP) failed to start: {e}", 8000)

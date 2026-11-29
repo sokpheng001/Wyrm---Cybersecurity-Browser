@@ -650,6 +650,11 @@ class HomeMixin:
             elif do == "scan":
                 self.security.show_tab("Overview")
                 QTimer.singleShot(50, self.security.overview.analyze_current)
+            elif do == "tool":   # "Open this tool" links on wyrm://docs
+                name, sub = params.get("t", ""), params.get("s", "")
+                self.security.show_tab(name)
+                if sub and name == "Tools":
+                    QTimer.singleShot(0, lambda: self.security.tools_tab._select_tool(sub))
             elif do == "recon":
                 self.security.show_tab("Recon")
                 QTimer.singleShot(50, self.security.recon.use_current)

@@ -6,6 +6,16 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **AI agents (MCP).** Connect the AI assistant you already use (Claude Code, Claude Desktop, Cursor, VS Code or
+  any MCP client) to Wyrm so it can work alongside you on an authorized engagement. It reads in-scope traffic
+  (requests flagged as possible IDOR, reflected input, verbose errors and more), the site map, findings and open
+  pages; runs passive checks and recon on in-scope hosts; drafts findings marked [AI draft]; and, if you allow
+  active tools, asks your approval before every request or scan it sends. Built-in playbooks guide the AI through
+  kickoff, traffic triage, safe verification and the report. Wyrm enforces the rules, not the model: in scope only,
+  never personal, Tor or private browsing, rate-limited, with an audit log. Turn it on in Settings → General →
+  AI agents (MCP).
+- **Tool documentation.** A new step-by-step guide for every Security-panel tool (⋮ → Tool documentation, or the
+  "? How to use" button at the top of each tool), with prerequisites, tips and safety notes.
 - Data-fetching panels (Overview, Recon, Scanner, DOM, Audit, Repeater response) now show a shimmering loading
   skeleton while results load, instead of a bare spinner — the wait reads as "content is on its way".
 - Scanner results: the Severity column now appears only when a tool actually reports severities (tools like

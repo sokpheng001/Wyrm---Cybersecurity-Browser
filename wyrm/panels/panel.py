@@ -118,6 +118,7 @@ class SecurityPanel(QDockWidget):
         self.stack = QStackedWidget()
         self._nav_buttons: dict[str, tuple] = {}   # name -> (button, content widget)
         self._pages: dict[str, QScrollArea] = {}   # name -> stack page, created lazily on first show
+        self._outer: dict[str, QWidget] = {}       # name -> docs bar + page (what the stack actually holds)
         for _title, items in self._groups:
             for name in items:
                 self._make_nav_item(name, tabs[name])
@@ -136,6 +137,7 @@ class SecurityPanel(QDockWidget):
     def current_page(self):
         """The visible tab widget (pages are wrapped in scroll areas)."""
         w = self.stack.currentWidget()
+        w = getattr(w, "_scroll", w)   # stack pages are a "?" docs bar above the tab's scroll area
         return w.widget() if isinstance(w, QScrollArea) else w
 
     def _polish_page(self, name):
@@ -221,10 +223,9 @@ class SecurityPanel(QDockWidget):
 
     def _ensure_page(self, name):
         """Wrap this tab's widget in a scroll area and add it to the stack the first time it's shown, then run the
-        one-off per-tab layout pass. Returns the stack page (QScrollArea)."""
-        page = self._pages.get(name)
-        if page is not None:
-            return page
+        one-off per-tab layout pass. Returns the stack page (the "?" docs bar above the QScrollArea)."""
+        if name in self._pages:
+            return self._outer[name]
         widget = self._nav_buttons[name][1]
         page = QScrollArea()  # tall pages scroll instead of squashing; width follows the panel
         page.setWidgetResizable(True)
@@ -234,10 +235,43 @@ class SecurityPanel(QDockWidget):
         if lay is not None:                    # one consistent outer margin + row spacing for every panel page
             lay.setContentsMargins(16, 14, 16, 12)
             lay.setSpacing(10)
-        self.stack.addWidget(page)
+        outer = QWidget()   # a slim bar with the tool's "?" docs link above the scrolling page
+        outer._scroll = page
+        ov = QVBoxLayout(outer)
+        ov.setContentsMargins(0, 0, 0, 0)
+        ov.setSpacing(0)
+        slug = self._docs_slug(name)
+        if slug:
+            bar = QHBoxLayout()
+            bar.setContentsMargins(16, 6, 12, 0)
+            bar.addStretch(1)
+            help_btn = QPushButton("?  How to use", objectName="DocsLink")
+            help_btn.setFlat(True)
+            help_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            help_btn.setToolTip(f"Step-by-step guide for {name} (opens the tool documentation in a new tab)")
+            help_btn.clicked.connect(lambda _c=False, n=name: self.open_docs(n))
+            bar.addWidget(help_btn)
+            ov.addLayout(bar)
+        ov.addWidget(page, 1)
+        self.stack.addWidget(outer)
         self._pages[name] = page
+        self._outer[name] = outer
         self._polish_page(name)
-        return page
+        return outer
+
+    def _docs_slug(self, name: str) -> str:
+        """The wyrm://docs anchor for a tab or sub-tool name ("" when it has no docs, e.g. add-on tabs)."""
+        from ..docs import DOCS
+        return DOCS[name]["slug"] if name in DOCS else ""
+
+    def open_docs(self, name: str):
+        if name == "Tools":   # jump straight to the sub-tool in view (Repeater, Decoder…) when there is one
+            sub = getattr(self.tools_tab, "current_tool", lambda: "")()
+            if sub:
+                name = sub
+        win = self.parentWidget()   # the MainWindow, even while the panel floats (window() would be the dock)
+        if hasattr(win, "open_docs"):
+            win.open_docs(self._docs_slug(name) or self._docs_slug("Tools"))
 
     @staticmethod
     def _fit(w):

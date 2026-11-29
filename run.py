@@ -8,10 +8,15 @@
 
     python run.py [url-or-query]      normal window
     python run.py --tor               private window over the Tor network
+    python run.py --mcp-stdio --token T   stdio bridge to a running Wyrm's MCP server (for AI clients)
 """
 import os
 import sys
 from pathlib import Path
+
+if __name__ == "__main__" and "--mcp-stdio" in sys.argv:   # AI-client bridge: no Qt, no window
+    from wyrm.mcp.bridge import main as _mcp_bridge
+    sys.exit(_mcp_bridge([a for a in sys.argv[1:] if a != "--mcp-stdio"]))
 
 from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QIcon

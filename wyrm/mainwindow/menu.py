@@ -110,6 +110,7 @@ class MenuMixin:
         tools.addAction("Developer tools   F12", lambda: self.inspect(element=False))
         m.addSeparator()
         m.addAction("Help — how to use Wyrm (F1)", self.open_help)
+        m.addAction("Tool documentation", lambda: self.open_docs())
         # Update item shows a count when an update is available/downloaded, and refreshes each time the menu opens.
         self._menu_update_action = m.addAction("Check for updates…", self._update_menu_clicked)
         m.addAction("About Wyrm Browser", self._about)
@@ -139,6 +140,10 @@ class MenuMixin:
     def open_help(self):
         """Built-in user guide in a new tab."""
         self.open_url("wyrm://help", new_tab=True)
+
+    def open_docs(self, slug: str = ""):
+        """How-to documentation for every Security-panel tool (wyrm://docs), optionally at one tool's section."""
+        self.open_url("wyrm://docs" + (f"#{slug}" if slug else ""), new_tab=True)
 
     def _clear_history_confirm(self):
         if QMessageBox.question(self, "Clear history", "Clear the saved search & address-bar history?") \

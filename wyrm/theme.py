@@ -191,6 +191,8 @@ QPushButton#NavItem { background: transparent; border: none; border-left: 3px so
     text-align: left; padding: 8px 12px 8px 14px; color: $muted; font-weight: 400; }
 QPushButton#NavItem:hover { background: $hover; color: $text; }
 QPushButton#NavItem:checked { background: $hover; color: $text; border-left: 3px solid $interactive; font-weight: 600; }
+QPushButton#DocsLink { background: transparent; border: none; color: $muted; font-size: 12px; padding: 2px 6px; }
+QPushButton#DocsLink:hover { color: $interactive; text-decoration: underline; }
 
 /* address-bar suggestion / history dropdown */
 QListView#UrlPopup { background: $layer; border: 1px solid $border; outline: none;

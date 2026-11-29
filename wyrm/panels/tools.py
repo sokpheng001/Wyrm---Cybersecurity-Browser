@@ -63,6 +63,11 @@ class ToolsTab(QWidget):
     def current_tool(self) -> str:
         return self._tool_names[self._stack.currentIndex()]
 
+    def current_tool(self) -> str:
+        """Name of the sub-tool in view (Repeater, Decoder…), for the panel's "?" docs link."""
+        i = self._stack.currentIndex()
+        return self._tool_names[i] if 0 <= i < len(self._tool_names) else ""
+
     def _select_tool(self, name, remember=True):
         if name not in self._tool_names:
             return

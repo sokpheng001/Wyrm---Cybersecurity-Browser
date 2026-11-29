@@ -307,6 +307,7 @@ class SettingsDialog(QDialog):
         self._row(lay, "", test_row, "ai triage test connection")
         self._note(lay, "Powers the human-in-the-loop AI Triage tool (Tools → AI Triage). Non-destructive, "
                         "scope-gated. Leave blank to disable.")
+        self._mcp_section(lay)
         lay.addStretch(1)
         return page
 
@@ -410,6 +411,55 @@ class SettingsDialog(QDialog):
         lay.addStretch(1)
         return page
 
+    def _mcp_section(self, lay):
+        """Settings → AI agents (MCP): let any MCP client (Claude Code/Desktop, Cursor, VS Code…) work with Wyrm."""
+        from .mcp import qthost
+        from .mcp.server import DEFAULT_PORT
+        self._section(lay, "AI agents (MCP)")
+        self.mcp_on = QCheckBox("Let AI agents connect to Wyrm (MCP server, this computer only)")
+        self.mcp_on.setChecked(self.settings.value("mcp/enabled", False, type=bool))
+        self._row(lay, "", self.mcp_on, "mcp ai agent model context protocol claude cursor llm pentest")
+        self.mcp_active = QCheckBox("Allow active testing tools — in scope only, and each request asks you first")
+        self.mcp_active.setChecked(self.settings.value("mcp/active", False, type=bool))
+        self._row(lay, "", self.mcp_active, "mcp active send request audit approval")
+        self.mcp_port = QSpinBox()
+        self.mcp_port.setRange(1024, 65535)
+        self.mcp_port.setValue(self.settings.value("mcp/port", DEFAULT_PORT, type=int) or DEFAULT_PORT)
+        self._row(lay, "Port", self.mcp_port, "mcp port")
+        self.mcp_token = QLineEdit(qthost.token(self.settings))
+        self.mcp_token.setReadOnly(True)
+        self.mcp_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self._row(lay, "Access token", self.mcp_token, "mcp token bearer")
+        btns = QWidget()
+        bh = QHBoxLayout(btns)
+        bh.setContentsMargins(0, 0, 0, 0)
+        for label, kind in (("Copy Claude Code command", "claude_code"), ("Copy JSON config", "json"),
+                            ("Copy stdio config", "stdio")):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _c=False, k=kind: self._mcp_copy(k))
+            bh.addWidget(b)
+        regen = QPushButton("New token")
+        regen.setToolTip("Disconnects every AI client until you give it the new token")
+        regen.clicked.connect(lambda: self.mcp_token.setText(qthost.regenerate_token(self.settings)))
+        bh.addWidget(regen)
+        bh.addStretch(1)
+        self._row(lay, "", btns, "mcp copy config claude code json")
+        self.mcp_status = QLabel(f"Status: {qthost.status()}")
+        self.mcp_status.setObjectName("Muted")
+        self._row(lay, "", self.mcp_status, "mcp status")
+        self._note(lay, "AI can read in-scope traffic, site map, findings and pages, run passive checks on in-scope "
+                        "hosts, and file findings marked [AI draft]. It never sees personal, Tor or private browsing, "
+                        "and never touches out-of-scope hosts. Every call is logged to mcp-audit.jsonl in Wyrm's data "
+                        "folder. How to connect each AI client: ⋮ → Tool documentation → AI agents (MCP).")
+
+    def _mcp_copy(self, kind):
+        from PySide6.QtGui import QGuiApplication
+        from .mcp import qthost
+        url = f"http://127.0.0.1:{self.mcp_port.value()}/mcp"
+        QGuiApplication.clipboard().setText(qthost.client_config(url, self.mcp_token.text())[kind])
+        self.mcp_status.setText("Copied. Paste it into your AI client" +
+                                ("" if self.mcp_on.isChecked() else " — and tick “Let AI agents connect” above, then Save"))
+
     def _pick_download_folder(self):
         from PySide6.QtWidgets import QFileDialog
         d = QFileDialog.getExistingDirectory(self, "Choose download folder", self.dl_folder.text())
@@ -441,6 +491,13 @@ class SettingsDialog(QDialog):
         from . import secretstore
         secretstore.set(s, "ai/api_key", self.ai_key.text())   # OS keyring (F4); never plain text in QSettings
         s.setValue("ai/model", self.ai_model.text().strip())
+        mcp_before = (s.value("mcp/enabled", False, type=bool), s.value("mcp/port", 0, type=int))
+        s.setValue("mcp/enabled", self.mcp_on.isChecked())
+        s.setValue("mcp/active", self.mcp_active.isChecked())
+        s.setValue("mcp/port", self.mcp_port.value())
+        if mcp_before != (self.mcp_on.isChecked(), self.mcp_port.value()):
+            from .mcp import qthost
+            self.win.toast(f"AI agents (MCP): {qthost.apply_settings(s)}", 8000)
         s.setValue("privacy/https_only", self.https_only.isChecked())
         s.setValue("privacy/geo_mode", self.geo_mode.currentData())
         s.setValue("privacy/geo_lat", self.geo_lat.text().strip())

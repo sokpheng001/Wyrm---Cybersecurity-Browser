@@ -21,7 +21,7 @@ from .security import secsearch
 
 # start-page actions the page already applies itself (client-side tile removal, in-place toggle): aborting the
 # wyrm://do request keeps the current page — no reload, no extra history entry.
-_STAY_ACTIONS = {"sc-del-url", "sc-edit-url", "topsite-hide",
+_STAY_ACTIONS = {"sc-del-url", "sc-edit-url", "topsite-hide", "tool",
                  "weather-toggle", "location-toggle", "topsites-toggle"}
 
 SCHEME = b"wyrm"
@@ -178,6 +178,8 @@ class HiddenSchemeHandler(QWebEngineUrlSchemeHandler):
             self._reply(job, pages.render_frametest(unquote(target)))
         elif host == "help":  # built-in user guide
             self._reply(job, pages.render_help(sys.platform == "darwin"))
+        elif host == "docs":  # per-tool documentation (how to use each Security-panel tool + AI agents)
+            self._reply(job, pages.render_docs(sys.platform == "darwin"))
         elif host == "welcome":  # first-run welcome screen
             self._reply(job, pages.render_welcome())
         elif host == "assets":  # bundled fonts for internal pages
