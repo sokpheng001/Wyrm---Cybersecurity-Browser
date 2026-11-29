@@ -430,9 +430,14 @@ DOCS: dict[str, dict] = {
         "parent": "Tools",
         "summary": "AI-assisted review of a request/response, API schema or source code. It suggests likely issues "
                    "and benign verification steps, and sends no requests to the target.",
-        "needs": "Your own AI API key in <b>Settings → General → AI Triage</b>. An engagement scope is "
-                 "recommended so the analysis stays on authorized targets.",
+        "needs": "An AI model set up in <b>Settings → General → AI model</b>: any provider works (Anthropic, "
+                 "OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama or LM Studio "
+                 "model, or any OpenAI-compatible endpoint). An engagement scope is recommended so the analysis "
+                 "stays on authorized targets.",
         "steps": [
+            "In <b>Settings → General → AI model</b>, choose a <b>Provider</b>, enter your <b>API key</b> (not "
+            "needed for local models) and a <b>Model</b> id, then click <b>Test connection</b>. For a self-hosted "
+            "or other server choose <b>Custom (OpenAI-compatible)</b> and set its <b>Base URL</b>.",
             "Open <b>Tools</b> → <b>AI Triage</b>.",
             "Paste content into the box, or click <b>Load last Repeater request</b>.",
             "Click <b>Analyze (non-destructive)</b>.",
@@ -440,6 +445,9 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "If it fails, check the key and model with <b>Test connection</b> in Settings.",
+            "Use <b>Extra headers</b> and <b>Extra parameters</b> (JSON) for anything a provider needs, e.g. "
+            "<code>{\"temperature\": 0.2}</code> or a gateway's own header.",
+            "Each provider keeps its own key, so you can switch between models without retyping keys.",
         ],
         "safety": "The pasted content is sent to the AI provider you configured. Remove secrets and personal "
                   "data you are not allowed to share.",

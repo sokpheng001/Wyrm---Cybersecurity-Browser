@@ -14,6 +14,11 @@ most important points first. Each build of a version adds an "Also in this build
   kickoff, traffic triage, safe verification and the report. Wyrm enforces the rules, not the model: in scope only,
   never personal, Tor or private browsing, rate-limited, with an audit log. Turn it on in Settings → General →
   AI agents (MCP).
+- **Any AI model.** AI Triage is no longer Claude-only: choose Anthropic, OpenAI, Google Gemini, OpenRouter, Groq,
+  Mistral, DeepSeek, xAI, a local Ollama or LM Studio model, or any OpenAI-compatible endpoint (Custom + base URL)
+  in Settings → General → AI model. Every connection detail is a setting — base URL, API key (one per provider,
+  kept in the system keyring), model, extra headers and extra request parameters as JSON. The AI agents (MCP)
+  guide now spells out the three parameters any MCP client needs, whatever model it runs.
 - **Tool documentation.** A new step-by-step guide for every Security-panel tool (⋮ → Tool documentation, or the
   "? How to use" button at the top of each tool), with prerequisites, tips and safety notes.
 - Data-fetching panels (Overview, Recon, Scanner, DOM, Audit, Repeater response) now show a shimmering loading

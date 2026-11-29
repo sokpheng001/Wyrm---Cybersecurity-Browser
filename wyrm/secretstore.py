@@ -113,7 +113,12 @@ def is_encrypted(stored: str) -> bool:
 # --------------------------------------------------------------------- OS keyring (F4)
 SERVICE = "Wyrm"
 # QSettings key -> keyring username. Only these secrets go to the keyring; anything else keeps the old path.
-KEYRING_ACCOUNTS = {"ai/api_key": "ai_api_key"}
+KEYRING_ACCOUNTS = {"ai/api_key": "ai_api_key"}   # Anthropic (the original AI key)
+# one keyring entry per other AI provider (Settings → AI model; see security/aiproviders.PROVIDERS)
+KEYRING_ACCOUNTS.update({f"ai/api_key_{p}": f"ai_api_key_{p}" for p in (
+    "openai", "gemini", "openrouter", "groq", "mistral", "deepseek", "xai", "ollama", "lmstudio", "custom")})
+KEYRING_ACCOUNTS["mcp/token"] = "mcp_token"     # AI-agents (MCP) access token
+KEYRING_ACCOUNTS["ai/headers"] = "ai_headers"   # extra AI headers often carry a gateway key: keyring, not settings
 _session: dict[str, str] = {}   # fallback when no keyring backend exists: memory only, never disk
 _backend_override = None        # tests inject a backend here
 

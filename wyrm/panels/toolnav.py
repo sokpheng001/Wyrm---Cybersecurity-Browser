@@ -74,7 +74,8 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
         "Match & Replace": ("Rewrite requests and responses on the fly", "rewrite rules replace header"),
         "Comparer": ("Diff two requests or responses", "diff compare"),
         "Sequencer": ("Measure how random session tokens are", "random entropy token"),
-        "AI Triage": ("AI-assisted review of a request (scope-gated, you approve)", "ai llm triage"),
+        "AI Triage": ("AI-assisted review of a request with any AI model (scope-gated, you approve)",
+                      "ai llm triage openai gpt gemini claude ollama local model"),
     },
 }
 

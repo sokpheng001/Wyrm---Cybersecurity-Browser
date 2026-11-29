@@ -1482,9 +1482,10 @@ def _docs_ai_section() -> str:
                       for p in PROMPTS)
     return f"""<section id='ai-agents'><h2>AI agents (MCP)</h2>
 <div class='meta'><span class='crumb'>⋮ → Settings → General → AI agents (MCP)</span></div>
-<p>Wyrm includes a <b>Model Context Protocol (MCP)</b> server, so the AI assistant you already use (Claude Code,
-Claude Desktop, Cursor, VS Code, or a local model through any MCP client) can work <i>with</i> you on an
-authorized engagement: it reads what Wyrm captured, maps the attack surface, runs low-noise checks, verifies
+<p>Wyrm includes a <b>Model Context Protocol (MCP)</b> server. MCP is an open standard, so it works with
+<b>any AI model</b>: Claude, GPT, Gemini, Llama, Qwen, Mistral, DeepSeek or a model running locally. The model
+connects through any MCP client (Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, Continue,
+Cline, or a local-model app with MCP support), and works <i>with</i> you on an authorized engagement: it reads what Wyrm captured, maps the attack surface, runs low-noise checks, verifies
 issues with your approval and drafts findings. <b>Wyrm decides what the AI may do — not the model.</b></p>
 <h3>What the AI is allowed to do</h3>
 <table>
@@ -1514,9 +1515,15 @@ Tick <b>Allow active testing tools</b> only if you want the AI to propose reques
 the <code>kickoff</code> prompt.</li>
 </ol>
 <h3>Connect a client</h3>
+<p>Every client needs the same few parameters, whatever model it runs:</p>
+<table>
+<tr><td><b>Transport</b></td><td>Streamable HTTP (or stdio through the bridge below)</td></tr>
+<tr><td><b>URL</b></td><td><code>{url}</code> (the port is set in Settings)</td></tr>
+<tr><td><b>Header</b></td><td><code>Authorization: Bearer &lt;token&gt;</code> (the Access token from Settings)</td></tr>
+</table>
 <p><b>Claude Code</b> — click <i>Copy Claude Code command</i> and run it in a terminal:</p>
 <code class='blk'>claude mcp add --transport http wyrm {url} --header "Authorization: Bearer &lt;token&gt;"</code>
-<p><b>Cursor, VS Code, Windsurf and other clients that support remote/HTTP servers</b> — click <i>Copy JSON
+<p><b>Cursor, VS Code, Windsurf, Gemini CLI and other clients that support remote/HTTP servers</b> — click <i>Copy JSON
 config</i> and paste it into the client's MCP settings:</p>
 <code class='blk'>{{"mcpServers": {{"wyrm": {{"type": "http", "url": "{url}",
   "headers": {{"Authorization": "Bearer &lt;token&gt;"}}}}}}}}</code>
@@ -1525,6 +1532,9 @@ config</i> and paste it into the client's MCP settings:</p>
   "args": ["--mcp-stdio", "--token", "&lt;token&gt;"]}}}}}}</code>
 <p>On Windows use the path to <code>Wyrm.exe</code>; from source use <code>python run.py --mcp-stdio --token …</code>.
 If you have Node.js, <i>Copy stdio config</i> gives an equivalent <code>npx mcp-remote</code> setup.</p>
+<p><b>Your own program, any model's API</b>: MCP is plain JSON-RPC, so any script can list Wyrm's tools
+(<code>tools/list</code>), hand them to whichever model's API it calls (OpenAI, Gemini, Claude, Ollama…) and
+run the tool calls the model picks with <code>tools/call</code>, using the URL and header above.</p>
 <h3>Playbooks (MCP prompts)</h3>
 <p>Your client lists these as prompts or slash commands. Each walks the AI through a sound testing workflow.</p>
 <table>{prompts}</table>

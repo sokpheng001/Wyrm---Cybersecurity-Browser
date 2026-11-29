@@ -276,13 +276,26 @@ class SettingsDialog(QDialog):
         dl_h.addWidget(browse)
         self._row(lay, "Save files to", dl_row, "download folder location")
         self._note(lay, "When “Ask where to save” is off, files go straight to this folder.")
-        self._section(lay, "AI Triage")
+        self._section(lay, "AI model")
         from . import secretstore
-        self.ai_key = QLineEdit(secretstore.get(self.settings, "ai/api_key"))
+        from .security import aiproviders as _aip
+        self.ai_provider = QComboBox()
+        for key, (label, *_rest) in _aip.PROVIDERS.items():
+            self.ai_provider.addItem(label, key)
+        cur = self.settings.value("ai/provider", _aip.DEFAULT_PROVIDER, type=str)
+        self.ai_provider.setCurrentIndex(max(0, self.ai_provider.findData(cur)))
+        self._row(lay, "Provider", self.ai_provider, "ai llm provider openai gemini ollama openrouter groq mistral "
+                                                     "deepseek xai lm studio local model any")
+        self.ai_base = QLineEdit(self.settings.value("ai/base_url", "", type=str))
+        self._row(lay, "Base URL", self.ai_base, "ai endpoint base url api server")
+        # one key per provider: switching provider shows that provider's key (unsaved edits are kept until Save)
+        self._ai_keys = {k: secretstore.get(self.settings, _aip.key_setting(k)) for k in _aip.PROVIDERS}
+        self._ai_key_for = self.ai_provider.currentData()
+        self.ai_key = QLineEdit(self._ai_keys.get(self._ai_key_for, ""))
         self.ai_key.setEchoMode(QLineEdit.EchoMode.Password)
         kr_ok, kr_text = secretstore.keyring_status()   # F4: OS keyring, never plain text on disk
-        self.ai_key.setPlaceholderText("API key (stored in your system keyring)" if kr_ok
-                                       else "API key (kept for this session only)")
+        self._ai_key_hint = ("API key (stored in your system keyring)" if kr_ok
+                             else "API key (kept for this session only)")
         self._row(lay, "API key", self.ai_key, "ai triage llm key")
         if kr_ok:
             self._note(lay, kr_text + ".")
@@ -291,10 +304,18 @@ class SettingsDialog(QDialog):
             warn.setWordWrap(True)
             warn.setStyleSheet("color:#da1e28")
             lay.addWidget(warn)
-        from .security import triage as _triage
         self.ai_model = QLineEdit(self.settings.value("ai/model", "", type=str))
-        self.ai_model.setPlaceholderText(f"Model id (blank = {_triage.DEFAULT_MODEL})")
         self._row(lay, "Model", self.ai_model, "ai triage llm model")
+        self.ai_headers = QPlainTextEdit(secretstore.get(self.settings, "ai/headers"))   # keyring: may hold a key
+        self.ai_headers.setPlaceholderText('Optional extra HTTP headers as JSON, e.g. {"HTTP-Referer": "https://…"}')
+        self.ai_headers.setFixedHeight(54)
+        self._row(lay, "Extra headers", self.ai_headers, "ai headers json custom")
+        self.ai_params = QPlainTextEdit(self.settings.value("ai/params", "", type=str))
+        self.ai_params.setPlaceholderText('Optional extra request fields as JSON, e.g. {"temperature": 0.2}')
+        self.ai_params.setFixedHeight(54)
+        self._row(lay, "Extra parameters", self.ai_params, "ai parameters json temperature top_p custom")
+        self.ai_provider.currentIndexChanged.connect(lambda _i: self._ai_provider_changed())
+        self._ai_provider_changed()
         test_row = QWidget()   # F5: Test connection
         th = QHBoxLayout(test_row)
         th.setContentsMargins(0, 0, 0, 0)
@@ -305,8 +326,9 @@ class SettingsDialog(QDialog):
         th.addWidget(self.ai_test)
         th.addWidget(self.ai_test_result, 1)
         self._row(lay, "", test_row, "ai triage test connection")
-        self._note(lay, "Powers the human-in-the-loop AI Triage tool (Tools → AI Triage). Non-destructive, "
-                        "scope-gated. Leave blank to disable.")
+        self._note(lay, "Any AI model works: Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a "
+                        "local Ollama / LM Studio model, or any OpenAI-compatible endpoint (choose Custom and set its "
+                        "base URL). Powers AI Triage (Tools → AI Triage): non-destructive and scope-gated.")
         self._mcp_section(lay)
         lay.addStretch(1)
         return page
@@ -466,18 +488,43 @@ class SettingsDialog(QDialog):
         if d:
             self.dl_folder.setText(d)
 
+    def _ai_provider_changed(self):
+        from .security import aiproviders as _aip
+        self._ai_keys[self._ai_key_for] = self.ai_key.text()   # keep what was typed for the previous provider
+        key = self.ai_provider.currentData()
+        self._ai_key_for = key
+        label, style, base, needs_key, model_hint = _aip.PROVIDERS[key]
+        self.ai_key.setText(self._ai_keys.get(key, ""))
+        self.ai_key.setPlaceholderText(self._ai_key_hint + ("" if needs_key else " — optional for this provider"))
+        self.ai_base.setPlaceholderText(base or "https://your-server/v1 (OpenAI-compatible)")
+        self.ai_model.setPlaceholderText(f"blank = {_aip.ANTHROPIC_DEFAULT_MODEL}" if key == "anthropic" else model_hint)
+
+    def _ai_config(self):
+        """An AIConfig from the (unsaved) fields, for Test connection and Save."""
+        from .security import aiproviders as _aip
+        return _aip.AIConfig(self.ai_provider.currentData(), self.ai_key.text().strip(), self.ai_model.text().strip(),
+                             self.ai_base.text().strip(),
+                             _aip.parse_json_object(self.ai_headers.toPlainText(), "Extra headers"),
+                             _aip.parse_json_object(self.ai_params.toPlainText(), "Extra parameters"))
+
     def _test_ai(self):
-        from .security import triage
-        key, model = self.ai_key.text().strip(), self.ai_model.text().strip() or triage.DEFAULT_MODEL
-        self.ai_test.setEnabled(False)
+        from .security import aiproviders as _aip
         self.ai_test_result.setStyleSheet("")
+        try:
+            cfg = self._ai_config()
+            _aip.validate(cfg)
+        except _aip.AIError as e:
+            self.ai_test_result.setStyleSheet("color:#da1e28")
+            self.ai_test_result.setText(f"Failed — {e.reason}")
+            return
+        self.ai_test.setEnabled(False)
         self.ai_test_result.setText("Testing…")
 
         def done(ok, r):
             self.ai_test.setEnabled(True)
             self.ai_test_result.setStyleSheet("color:#24a148" if ok else "color:#da1e28")
             self.ai_test_result.setText(str(r) if ok else f"Failed — {r}")
-        self.win.runner.run(lambda: triage.test_connection(key, model), done)
+        self.win.runner.run(lambda: _aip.test_connection(cfg), done)
 
     def _save(self):
         s = self.settings
@@ -489,8 +536,26 @@ class SettingsDialog(QDialog):
             s.setValue("updates/freeze", self.freeze_updates.isChecked())
         s.setValue("sec/auto", self.autoanalyze.isChecked())
         from . import secretstore
-        secretstore.set(s, "ai/api_key", self.ai_key.text())   # OS keyring (F4); never plain text in QSettings
+        from .security import aiproviders as _aip
+        self._ai_keys[self._ai_key_for] = self.ai_key.text()
+        for prov, key in self._ai_keys.items():   # OS keyring (F4); never plain text in QSettings
+            if key != secretstore.get(s, _aip.key_setting(prov)):
+                secretstore.set(s, _aip.key_setting(prov), key)
+        s.setValue("ai/provider", self.ai_provider.currentData())
+        s.setValue("ai/base_url", self.ai_base.text().strip())
         s.setValue("ai/model", self.ai_model.text().strip())
+        for name, box in (("headers", self.ai_headers), ("params", self.ai_params)):
+            txt = box.toPlainText().strip()
+            try:
+                _aip.parse_json_object(txt, name)
+            except _aip.AIError as e:
+                self.win.toast(f"AI model: {e.reason} — that field was not saved", 8000)
+                continue
+            if name == "headers":   # may carry a gateway key → OS keyring, never plain settings
+                if txt != secretstore.get(s, "ai/headers"):
+                    secretstore.set(s, "ai/headers", txt)
+            else:
+                s.setValue(f"ai/{name}", txt)
         mcp_before = (s.value("mcp/enabled", False, type=bool), s.value("mcp/port", 0, type=int))
         s.setValue("mcp/enabled", self.mcp_on.isChecked())
         s.setValue("mcp/active", self.mcp_active.isChecked())

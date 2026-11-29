@@ -61,9 +61,6 @@ class ToolsTab(QWidget):
         self._select_tool(last if last in self._tool_names else "Repeater", remember=False)
 
     def current_tool(self) -> str:
-        return self._tool_names[self._stack.currentIndex()]
-
-    def current_tool(self) -> str:
         """Name of the sub-tool in view (Repeater, Decoder…), for the panel's "?" docs link."""
         i = self._stack.currentIndex()
         return self._tool_names[i] if 0 <= i < len(self._tool_names) else ""
@@ -111,13 +108,16 @@ class ToolsTab(QWidget):
         scope = ", ".join(eng.scope) if eng and eng.scope else ""
         self.tr_scope.setText(f"Authorized scope: <b>{escape(scope) or 'none set — set an engagement scope first'}</b> · "
                               "analysis only, no requests are sent, benign verification steps only.")
-        from .. import secretstore
-        key = secretstore.get(self.win.settings, "ai/api_key")
-        model = (self.win.settings.value("ai/model", "", type=str) or triage.DEFAULT_MODEL)
-        if not key:
-            self.tr_out.setHtml("<p>No API key set. Add one in <b>Settings → General → AI Triage</b> "
-                                "(your own API key, stored only on this device).</p>")
+        from ..security import aiproviders
+        cfg = aiproviders.config_from_settings(self.win.settings)
+        try:
+            aiproviders.validate(cfg)
+        except aiproviders.AIError as e:
+            self.tr_out.setHtml(f"<p>{escape(e.reason)}</p><p style='color:#8d8d8d'>Any provider works — Claude, "
+                                "OpenAI, Gemini, OpenRouter, a local Ollama/LM Studio model or any OpenAI-compatible "
+                                "endpoint: <b>Settings → General → AI model</b>.</p>")
             return
+        self.tr_scope.setText(self.tr_scope.text() + f" · Model: <b>{escape(cfg.label())}</b>")
         content = self.tr_in.toPlainText()
         self.tr_go.setEnabled(False)
         self.tr_busy.start("Analyzing…")
@@ -133,8 +133,8 @@ class ToolsTab(QWidget):
                     else "Triage failed"
                 reason = getattr(r, "reason", None) or str(r) or type(r).__name__
                 self.tr_out.setHtml(f"<p style='color:#da1e28'><b>{escape(head)}</b> — {escape(reason)}</p>"
-                                    "<p style='color:#8d8d8d'>Check Settings → AI (Test connection).</p>")
-        self.win.runner.run(lambda: triage.triage(content, scope, key, model), done)
+                                    "<p style='color:#8d8d8d'>Check Settings → General → AI model (Test connection).</p>")
+        self.win.runner.run(lambda: triage.triage_with(cfg, content, scope), done)
 
     # ---------------------------------------------------------------- Comparer
     def _comparer(self):
