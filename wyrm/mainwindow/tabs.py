@@ -116,6 +116,46 @@ class TabsMixin:
         lbl = getattr(self, "_zoom_pct_lbl", None)
         if lbl is not None:
             lbl.setText(f"{pct}%")
+        self._remember_site_zoom(v, z)   # per-site zoom memory (like Chrome)
+
+    # ---- per-site zoom: remember a site's zoom and re-apply it when you return (http/https only)
+    def _zoom_domain(self, view) -> str:
+        url = view.url() if view is not None else None
+        if url is None or url.scheme() not in ("http", "https"):
+            return ""
+        from ..linkguard import registered_domain
+        return registered_domain(url.host() or "")
+
+    def _site_zoom_map(self) -> dict:
+        m = getattr(self, "_site_zoom", None)
+        if m is None:
+            import json
+            try:
+                m = json.loads(self.settings.value("zoom/sites", "{}") or "{}")
+            except (ValueError, TypeError):
+                m = {}
+            self._site_zoom = m = m if isinstance(m, dict) else {}
+        return m
+
+    def _remember_site_zoom(self, view, z: float):
+        dom = self._zoom_domain(view)
+        if not dom:
+            return
+        import json
+        m = self._site_zoom_map()
+        if abs(z - 1.0) < 0.001:
+            m.pop(dom, None)   # back to default: forget it
+        else:
+            m[dom] = z
+        self.settings.setValue("zoom/sites", json.dumps(m))
+
+    def _apply_site_zoom(self, view):
+        dom = self._zoom_domain(view)
+        if not dom:
+            return
+        z = self._site_zoom_map().get(dom)
+        if z and abs(view.zoomFactor() - z) > 0.001:
+            view.setZoomFactor(z)
 
     def _loading(self, view, on: bool):
         (self._loading_views.add if on else self._loading_views.discard)(view)
@@ -591,6 +631,7 @@ class TabsMixin:
         if ok:
             if self.history_db is not None and view.url().scheme() in ("http", "https"):
                 self.history_db.record(view.url().toString(), view.title())
+            self._apply_site_zoom(view)   # restore this site's remembered zoom
             self._apply_cosmetics(view)
             self._sitemap_links(view)
             QTimer.singleShot(4000, lambda v=view: self._index_of(v) >= 0 and self._apply_cosmetics(v))  # late content
