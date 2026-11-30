@@ -229,6 +229,7 @@ class MainWindow(
             self._session_timer = QTimer(self)
             self._session_timer.timeout.connect(self._save_session)
             self._session_timer.start(20_000)
+            self._maybe_show_whats_new()
         if not self.ephemeral:  # load enabled Wyrm add-ons (never let a broken one block startup)
             try:
                 from ..addons import loader as _addon_loader

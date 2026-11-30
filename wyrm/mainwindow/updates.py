@@ -19,6 +19,22 @@ from ..updater import _ver_tuple
 class UpdatesMixin:
     """Update checks and the one-click Update button. (Mixed into MainWindow.)"""
 
+    def _maybe_show_whats_new(self):
+        """Pop the 'What's new' dialog once, the first launch after the build changed (i.e. just after an update).
+        Not on a fresh install (the welcome tab covers that) and never from a source/dev run."""
+        try:
+            cur = f"{__version__}+{__build__}"
+            last = self.settings.value("whatsnew/last_build", "", type=str)
+            self.settings.setValue("whatsnew/last_build", cur)   # remember, so it shows only once per build
+            if not last or last == cur or not __build__:
+                return   # first install, unchanged, or a dev run (build 0) → don't pop
+            from .. import updater
+            if updater.current_changes():   # only pop when there are actual release notes to show
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(1400, self._show_whats_new)   # after the window has settled
+        except Exception:  # noqa: BLE001 — a what's-new popup must never block startup
+            pass
+
     def _check_updates(self, manual=True):
         from .. import updater
         if manual:
