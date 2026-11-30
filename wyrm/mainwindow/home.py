@@ -432,7 +432,9 @@ class HomeMixin:
         lst = self._shortcuts()
         if 0 <= i < len(lst):
             lst.pop(i)
-            self._save_shortcuts(lst, refresh_page=False)   # no visible page reload on delete
+            # live-patch the start page's shortcut grid (data-live='sc') so the tile updates smoothly, without
+            # the full reload the bookmark-bar delete used to leave the start page stale instead of refreshing
+            self._save_shortcuts(lst, refresh_page=True)
 
     def _edit_shortcut_url(self, url: str):
         """Edit a top-level start-page shortcut (name + address) found by its URL, then reflect it on the page."""
@@ -481,7 +483,7 @@ class HomeMixin:
             if ok and url.strip():
                 u = url.strip()
                 s["url"] = u if "://" in u else "https://" + u
-        self._save_shortcuts(lst, refresh_page=False)
+        self._save_shortcuts(lst, refresh_page=True)   # live-patch the start page so the rename shows at once
 
     def _current_http_url(self) -> str:
         v = self.current_view()
