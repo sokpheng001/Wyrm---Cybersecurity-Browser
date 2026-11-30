@@ -760,6 +760,8 @@ class HomeMixin:
                 "topsites_on": self.settings.value("home/topsites", True, type=bool),
                 "shortcuts": None if self.tor else self._shortcuts_with_icons(),
                 "weather": getattr(self, "_weather", None),
+                # enabled but not fetched yet → the start page shows a loading skeleton until it arrives
+                "weather_loading": (not self.tor) and self._wx_enabled() and not getattr(self, "_weather", None),
                 "vid_url": self._bg_video_url(),
                 "tor": bool(self.tor), "private": self.private}
 

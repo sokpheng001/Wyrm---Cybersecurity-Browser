@@ -278,6 +278,12 @@ main.home{max-width:760px;padding-top:7vh;text-align:center}
 .infobar .wx .temp{font-weight:600}
 .infobar .wx .loc{color:var(--muted);font-size:13px;text-decoration:none;cursor:pointer}
 .infobar .wx .loc:hover{text-decoration:underline}
+.infobar .wx.wxskel{display:inline-flex;align-items:center;gap:10px}
+.infobar .wx.wxskel .skw{display:inline-block;height:13px;border-radius:7px;
+    background:linear-gradient(90deg,rgba(128,128,128,.18) 25%,rgba(128,128,128,.34) 37%,rgba(128,128,128,.18) 63%);
+    background-size:400% 100%;animation:wxshimmer 1.3s ease-in-out infinite}
+body.hasbg .infobar .wx.wxskel .skw{background:linear-gradient(90deg,rgba(255,255,255,.25) 25%,rgba(255,255,255,.5) 37%,rgba(255,255,255,.25) 63%);background-size:400% 100%}
+@keyframes wxshimmer{0%{background-position:100% 0}100%{background-position:0 0}}
 body.hasbg .infobar .clock,body.hasbg .infobar .wx{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 body.hasbg .infobar .date,body.hasbg .infobar .wx .loc{color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.5)}
 form.big{max-width:620px;margin:0 auto;position:relative;display:block}
@@ -686,6 +692,11 @@ def render_home(ctx: dict) -> str:
                      f"title='Wrong place? Click to set your city'>· {escape(loc)} ✎</a>" if loc else
                      "<a class='loc' href='wyrm://do?a=weather-place' title='Set your city'>· Set location</a>")
         wx_html = f"<div class='wx'>{cond}{place}</div>" if (cond or place) else ""
+    elif ctx.get("weather_loading") and (wx_on or loc_on):
+        # weather/location is still being fetched — show a shimmering skeleton instead of empty space
+        bars = ((f"<span class='skw' style='width:20px'></span>" if wx_on else "")
+                + (f"<span class='skw' style='width:84px'></span>" if loc_on else ""))
+        wx_html = (f"<div class='wx wxskel' aria-busy='true' title='Loading weather…'>{bars}</div>")
     infobar = ("<div class='infobar'><div class='blk'><span class='clock' id='wyrm-clock'>--:--</span>"
                "<span class='date' id='wyrm-date'></span></div>"
                + "<span data-live='wx' style='display:contents'>"
@@ -730,7 +741,10 @@ def render_home(ctx: dict) -> str:
         + "<p class='foot'>Only test systems you own or are explicitly authorized to test.</p>"
         + "<p class='credit'>Built by <a href='https://bykh.org' title='bykh.org'><b>ByKh R&amp;D Group</b></a>"
           " · <b>HackPi</b> — Ethical Hackers Group · <a href='https://bykh.org'>bykh.org</a></p>"
-        + f"<p class='copy'><a href='wyrm://help'>How to use Wyrm</a> · © {_years()} ByKh R&amp;D Group</p>"
+        + ("<p class='copy'><a href='wyrm://help'>How to use Wyrm</a>"
+           " · <a href='wyrm://docs'>Tool documentation</a>"
+           " · <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>"
+           f" · © {_years()} ByKh R&amp;D Group</p>")
     )
     if ctx.get("tor"):   # Tor window: purple + onion watermark background instead of a web photo
         html = _page("New tab", body, HOME_CSS + TOR_BG_CSS, "home")
