@@ -237,6 +237,8 @@ class TabsMixin:
             m.addAction("Duplicate tab", lambda _c=False, j=i: self.duplicate_tab(j))
             m.addAction("Unpin tab" if self._is_pinned(view) else "Pin tab",
                         lambda _c=False, j=i: self.toggle_pin_tab(j))
+            a_copy = m.addAction("Copy tab address", lambda _c=False, v=view: self._copy_tab_url(v))
+            a_copy.setEnabled(view is not None and view.url().toString().startswith(("http", "wyrm", "file")))
             muted = view.page().isAudioMuted() if view is not None else False
             m.addAction("Unmute tab" if muted else "Mute tab", lambda _c=False, v=view: self._toggle_mute(v))
             m.addSeparator()
@@ -255,6 +257,8 @@ class TabsMixin:
             m.addAction("Close tab", lambda _c=False, j=i: self.close_tab(j))
             a_other = m.addAction("Close other tabs", lambda _c=False, j=i: self.close_other_tabs(j))
             a_other.setEnabled(n > 1)
+            a_left = m.addAction("Close tabs to the left", lambda _c=False, j=i: self.close_tabs_to_left(j))
+            a_left.setEnabled(any(not self._is_pinned(self.tabbar.tabData(j)) for j in range(i)))
             a_right = m.addAction("Close tabs to the right", lambda _c=False, j=i: self.close_tabs_to_right(j))
             a_right.setEnabled(i < n - 1)
         m.addAction("Close all tabs", self.close_all_tabs)
@@ -384,6 +388,18 @@ class TabsMixin:
         for j in range(self.tabbar.count() - 1, i, -1):
             if not self._is_pinned(self.tabbar.tabData(j)):
                 self.close_tab(j)
+
+    def close_tabs_to_left(self, i: int):
+        for j in range(i - 1, -1, -1):
+            if not self._is_pinned(self.tabbar.tabData(j)):
+                self.close_tab(j)
+
+    def _copy_tab_url(self, view):
+        from PySide6.QtGui import QGuiApplication
+        u = view.url().toString() if view is not None else ""
+        if u:
+            QGuiApplication.clipboard().setText(u)
+            self.toast("Tab address copied")
 
     def _cycle_tab(self, step: int):
         n = self.tabbar.count()
