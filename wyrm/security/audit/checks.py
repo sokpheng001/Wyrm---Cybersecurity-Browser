@@ -29,6 +29,15 @@ _SQL_ERRORS = re.compile("|".join([
 _PASSWD = re.compile(r"root:.*?:0:0:", re.S)
 _WININI = re.compile(r"\[(fonts|extensions|mci extensions)\]", re.I)
 
+# NoSQL / MongoDB-driver errors that leak when an operator or broken query reaches the database (require the
+# baseline NOT to show them, so we only flag errors our payload caused)
+_NOSQL_ERRORS = re.compile("|".join([
+    r"MongoError", r"MongoServerError", r"MongoNetworkError", r"MongoParseError", r"MongooseError",
+    r"BSONTypeError", r"BSONError", r"\bCastError\b", r"E11000 duplicate key",
+    r"\$where", r"\$regex", r"failed to parse", r"\bunterminated string\b",
+    r"SyntaxError: Unexpected (token|end of input)", r"couldn't connect to server",
+]), re.I)
+
 
 def _finding(check, point, payload, evidence, confidence, resp):
     return {"check": check.key, "title": check.title, "severity": check.severity, "confidence": confidence,
@@ -108,6 +117,42 @@ class SqlBlindBoolean:
                 return _finding(self, point, tp,
                                 "A TRUE condition returned the original page while a FALSE condition changed it — "
                                 "boolean-based blind SQL injection.", "firm", rt)
+        return None
+
+
+class NoSqlInjection:
+    """NoSQL (MongoDB-style) injection via a value. Two signals, both safe and fast:
+    1) error-based — a payload that breaks the query leaks a Mongo/driver error the baseline didn't show;
+    2) boolean-based — a JS string-concatenation that's always TRUE returns the original page while an always-FALSE
+       one changes it, the same differential used for blind SQLi."""
+
+    key, title, severity = "nosqli", "NoSQL injection", "high"
+
+    def run(self, point, build, send, baseline, rand, oob=None):
+        if point.get("loc") not in ("query", "body-form", "json", "path"):
+            return None
+        base = point.get("value", "")
+        base_text = baseline.get("text", "") if baseline else ""
+        # 1) error-based: operators / quotes that a string-built Mongo query mishandles
+        if not _NOSQL_ERRORS.search(base_text):
+            for inj in ('\'"{', "' || '1'=='1", '";return true;var x="'):
+                r = send(*build(base + inj))
+                if r and _NOSQL_ERRORS.search(r["text"]) and not _NOSQL_ERRORS.search(base_text):
+                    m = _NOSQL_ERRORS.search(r["text"])
+                    return _finding(self, point, base + inj,
+                                    f"A NoSQL/MongoDB error appeared after injecting {inj!r}: …{m.group(0)[:100]}…",
+                                    "firm", r)
+        # 2) boolean-based: TRUE ~ original page, FALSE differs (string JS-concatenation context)
+        if baseline:
+            for tp, fp in ((f"{base}' || '1'=='1", f"{base}' || '1'=='2"),
+                           (f'{base}" || "1"=="1', f'{base}" || "1"=="2')):
+                rt, rf = send(*build(tp)), send(*build(fp))
+                if not rt or not rf:
+                    continue
+                if _similar(rt, baseline) and not _similar(rf, baseline) and not _similar(rt, rf):
+                    return _finding(self, point, tp,
+                                    "An always-TRUE expression returned the original page while an always-FALSE one "
+                                    "changed it — the value reaches a NoSQL query whose logic we control.", "firm", rt)
         return None
 
 
@@ -474,9 +519,9 @@ class CorsMisconfig:
 
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
-    return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based), Ssti(),
-            PathTraversal(), OpenRedirect(), CrlfInjection(), CorsMisconfig(), HostHeaderInjection(),
-            GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based)]
+    return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
+            NoSqlInjection(), Ssti(), PathTraversal(), OpenRedirect(), CrlfInjection(), CorsMisconfig(),
+            HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based)]
 
 
 ALL_CHECKS = standard(True)

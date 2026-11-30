@@ -14,6 +14,11 @@ ADVICE = {
     "sqli": ("Use parameterised queries / prepared statements — never build SQL by string concatenation — and run "
              "the database with a least-privilege account.",
              ["https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"]),
+    "nosqli": ("Don't build NoSQL queries from raw user input: validate/cast types (reject objects where a string "
+               "is expected, so operators like $ne/$gt can't be injected), use the driver's parameterised query "
+               "APIs, and never pass user data into $where or server-side JavaScript.",
+               ["https://owasp.org/www-community/Injection_Flaws",
+                "https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Injection_Prevention_Cheat_Sheet.html"]),
     "ssti": ("Never pass user input into template source; use a logic-less/sandboxed template engine and pass user "
              "data only as context variables.",
              ["https://portswigger.net/web-security/server-side-template-injection"]),

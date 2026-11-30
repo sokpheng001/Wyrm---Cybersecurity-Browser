@@ -535,3 +535,50 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{len(fns) - failed}/{len(fns)} passed")
     sys.exit(1 if failed else 0)
+
+
+# ---------------------------------------------------------------- NoSQL injection
+def test_nosql_error_based_detected():
+    c = chk.NoSqlInjection()
+    def send(url, headers, body):
+        # the error-based payloads append characters that break a string-built Mongo query
+        err = any(p in url for p in ("%27%22%7B", "'\"{", "return true", "%7C%7C"))
+        text = "MongoServerError: unterminated string" if ("'" in url or '"' in url or "||" in url) else "ok"
+        return {"status": 200, "headers": {}, "text": text, "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?q=1"}
+    f = c.run({"loc": "query", "name": "q", "value": "1"}, lambda p: ("http://t/?q=" + p, {}, None),
+              send, baseline=base, rand="abc")
+    assert f is not None and f["check"] == "nosqli" and f["severity"] == "high"
+
+
+def test_nosql_boolean_based_detected():
+    c = chk.NoSqlInjection()
+    base_text = "welcome user " * 50
+    def send(url, headers, body):
+        # TRUE expression ("1'=='1" / "1\"==\"1") returns the original page; FALSE ("=='2") returns a short page
+        true_hit = ("1'=='1" in url) or ('1"=="1' in url)
+        false_hit = ("1'=='2" in url) or ('1"=="2' in url)
+        if true_hit:
+            text = base_text
+        elif false_hit:
+            text = "no results"
+        else:
+            text = base_text
+        return {"status": 200, "headers": {}, "text": text, "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": base_text, "location": "", "url": "http://t/?q=x"}
+    f = c.run({"loc": "query", "name": "q", "value": "x"}, lambda p: ("http://t/?q=" + p, {}, None),
+              send, baseline=base, rand="abc")
+    assert f is not None and f["check"] == "nosqli"
+
+
+def test_nosql_no_false_positive_on_stable_page():
+    c = chk.NoSqlInjection()
+    def send(url, headers, body):
+        return {"status": 200, "headers": {}, "text": "same page always", "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": "same page always", "location": "", "url": "http://t/?q=1"}
+    assert c.run({"loc": "query", "name": "q", "value": "1"}, lambda p: ("http://t/?q=" + p, {}, None),
+                 send, baseline=base, rand="abc") is None
+
+
+def test_nosqli_registered_in_standard_set():
+    assert any(getattr(c, "key", "") == "nosqli" for c in chk.standard(True))
