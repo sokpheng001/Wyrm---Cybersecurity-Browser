@@ -19,6 +19,9 @@ ADVICE = {
                "APIs, and never pass user data into $where or server-side JavaScript.",
                ["https://owasp.org/www-community/Injection_Flaws",
                 "https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Injection_Prevention_Cheat_Sheet.html"]),
+    "xpathi": ("Don't build XPath expressions from raw input: use parameterised/precompiled XPath with variable "
+               "binding, and validate/escape input. Prefer querying by a safe, typed key.",
+               ["https://owasp.org/www-community/attacks/XPATH_Injection"]),
     "ldapi": ("Escape LDAP special characters in user input per RFC 4515 (use the platform's LDAP encoding helper), "
               "validate input against an allowlist, and bind/search with a least-privilege service account.",
               ["https://cheatsheetseries.owasp.org/cheatsheets/LDAP_Injection_Prevention_Cheat_Sheet.html"]),

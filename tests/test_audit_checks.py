@@ -606,3 +606,19 @@ def test_ldap_no_finding_without_error():
 
 def test_ldapi_registered_in_standard_set():
     assert any(getattr(c, "key", "") == "ldapi" for c in chk.standard(True))
+
+
+# ---------------------------------------------------------------- XPath injection
+def test_xpath_injection_error_based_detected():
+    c = chk.XpathInjection()
+    def send(url, headers, body):
+        text = "XPathException: A closing bracket expected" if ("'" in url or '"' in url or "1=1" in url) else "ok"
+        return {"status": 200, "headers": {}, "text": text, "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?u=a"}
+    f = c.run({"loc": "query", "name": "u", "value": "a"}, lambda p: ("http://t/?u=" + p, {}, None),
+              send, baseline=base, rand="abc")
+    assert f is not None and f["check"] == "xpathi" and f["severity"] == "high"
+
+
+def test_xpathi_registered_in_standard_set():
+    assert any(getattr(c, "key", "") == "xpathi" for c in chk.standard(True))

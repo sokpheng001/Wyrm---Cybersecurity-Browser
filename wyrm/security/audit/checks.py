@@ -29,6 +29,14 @@ _SQL_ERRORS = re.compile("|".join([
 _PASSWD = re.compile(r"root:.*?:0:0:", re.S)
 _WININI = re.compile(r"\[(fonts|extensions|mci extensions)\]", re.I)
 
+# XPath engine errors that leak when a crafted expression reaches an XML query
+_XPATH_ERRORS = re.compile("|".join([
+    r"XPathException", r"org\.apache\.xpath", r"Expression must evaluate to a node-set",
+    r"A closing bracket expected", r"xmlXPathEval", r"SimpleXMLElement::xpath", r"Warning:\s*\w*xpath",
+    r"Invalid (XPath|expression|predicate)", r"MS\.Internal\.Xml", r"System\.Xml\.XPath",
+    r"XPathEvalError", r"unknown error in XPath",
+]), re.I)
+
 # LDAP server/library errors that leak when a crafted filter reaches the directory
 _LDAP_ERRORS = re.compile("|".join([
     r"javax\.naming\.NameNotFoundException", r"javax\.naming\.directory", r"LDAPException",
@@ -125,6 +133,35 @@ class SqlBlindBoolean:
                 return _finding(self, point, tp,
                                 "A TRUE condition returned the original page while a FALSE condition changed it — "
                                 "boolean-based blind SQL injection.", "firm", rt)
+        return None
+
+
+class XpathInjection:
+    """XPath injection via a value: inject expression metacharacters that break a string-built XPath query and look
+    for an XPath engine error the baseline didn't show. Error-based (firm), plus a boolean differential."""
+
+    key, title, severity = "xpathi", "XPath injection", "high"
+
+    def run(self, point, build, send, baseline, rand, oob=None):
+        if point.get("loc") not in ("query", "body-form", "json", "path"):
+            return None
+        base = point.get("value", "")
+        base_text = baseline.get("text", "") if baseline else ""
+        if not _XPATH_ERRORS.search(base_text):
+            for inj in ("'", '"', "')] | //*[1=1 or '1'='1", "' or '1'='1"):
+                r = send(*build(base + inj))
+                if r and _XPATH_ERRORS.search(r["text"]):
+                    m = _XPATH_ERRORS.search(r["text"])
+                    return _finding(self, point, base + inj,
+                                    f"An XPath error appeared after injecting {inj!r}: …{m.group(0)[:100]}…",
+                                    "firm", r)
+        if baseline:   # boolean differential (string context)
+            for tp, fp in ((f"{base}' or '1'='1", f"{base}' or '1'='2"),):
+                rt, rf = send(*build(tp)), send(*build(fp))
+                if rt and rf and _similar(rt, baseline) and not _similar(rf, baseline) and not _similar(rt, rf):
+                    return _finding(self, point, tp,
+                                    "An always-TRUE expression returned the original page while an always-FALSE one "
+                                    "changed it — the value reaches an XPath query whose logic we control.", "firm", rt)
         return None
 
 
@@ -550,7 +587,8 @@ class CorsMisconfig:
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
-            NoSqlInjection(), LdapInjection(), Ssti(), PathTraversal(), OpenRedirect(), CrlfInjection(), CorsMisconfig(),
+            NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
+            CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based)]
 
 
