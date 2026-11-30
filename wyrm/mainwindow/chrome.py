@@ -125,9 +125,6 @@ class ChromeMixin:
         self.addAction(self._act_newtab)
         self._shell_buttons = {b_new}
         row.addWidget(b_new)
-        b_tabsearch = self._tool("search", "Search tabs (Ctrl+Shift+A)", self._open_tab_search)
-        self._shell_buttons.add(b_tabsearch)
-        row.addWidget(b_tabsearch)
         row.addStretch(1)
         if winframe.IS_WINDOWS:  # caption buttons live in the tab strip, like Chrome/Edge
             self.b_min = self._tool("win_min", "Minimize", self.showMinimized)
