@@ -259,8 +259,16 @@ class TabsMixin:
             a_right.setEnabled(i < n - 1)
         m.addAction("Close all tabs", self.close_all_tabs)
         m.addSeparator()
-        a_reopen = m.addAction("Reopen closed tab", self.reopen_closed_tab)
-        a_reopen.setEnabled(bool(self._closed_tabs))
+        if len(self._closed_tabs) > 1:
+            sub = m.addMenu("Reopen closed tab")
+            sub.addAction("Last closed  (Ctrl+Shift+T)", self.reopen_closed_tab)
+            sub.addSeparator()
+            for pos_i, rec in enumerate(reversed(self._closed_tabs[-10:])):  # newest first
+                label = (rec.get("title") or rec.get("url", ""))[:48]
+                sub.addAction(label, lambda _c=False, k=pos_i: self.reopen_tab_at(k))
+        else:
+            a_reopen = m.addAction("Reopen closed tab", self.reopen_closed_tab)
+            a_reopen.setEnabled(bool(self._closed_tabs))
         m.exec(self.tabbar.mapToGlobal(pos))
 
     def duplicate_tab(self, i: int):
