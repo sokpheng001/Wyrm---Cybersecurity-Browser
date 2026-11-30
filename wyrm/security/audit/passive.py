@@ -92,6 +92,8 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add(f"Cookie without Secure flag: {name}", _sev.default("cookie-no-secure"), c[:120])
         if "httponly" not in low:
             add(f"Cookie without HttpOnly flag: {name}", _sev.default("cookie-no-httponly"), c[:120])
+        if "samesite" not in low:   # no SameSite ⇒ sent on cross-site requests, so weaker CSRF defense
+            add(f"Cookie without SameSite attribute: {name}", _sev.default("cookie-no-samesite"), c[:120])
     if _ERROR_SIG.search(text):
         add("Verbose error / stack trace", "low", "The response body contains a stack trace or verbose error.")
     for name, sev, rx in _DEBUG_SIG:

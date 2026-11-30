@@ -23,6 +23,7 @@ DEFAULTS = {
     "missing-nosniff": "low",
     "cookie-no-secure": "medium",
     "cookie-no-httponly": "low",
+    "cookie-no-samesite": "low",
     "server-version": "info",
     "powered-by": "info",
 }
