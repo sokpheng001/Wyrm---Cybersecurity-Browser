@@ -136,11 +136,42 @@ class TabsMixin:
         i = self._index_of(view)
         if i >= 0:
             muted = view.page().isAudioMuted()
-            self.tabbar.setTabText(i, ("🔇 " if muted else "") + (title or "New tab"))
+            if self._is_pinned(view):
+                self.tabbar.setTabText(i, "🔇" if muted else "")   # pinned tabs are icon-only (compact, like Chrome)
+            else:
+                self.tabbar.setTabText(i, ("🔇 " if muted else "") + (title or "New tab"))
             self.tabbar.setTabToolTip(i, title)
             self._vtab_refresh_row(view)   # mirror the title into the left tab list
             if view is self.current_view():
                 self._set_window_title(title)
+
+    # ---------------------------------------------------------------- pinned tabs
+    @staticmethod
+    def _is_pinned(view) -> bool:
+        return bool(getattr(view, "pinned", False))
+
+    def _pinned_count(self) -> int:
+        return sum(1 for i in range(self.tabbar.count()) if self._is_pinned(self.tabbar.tabData(i)))
+
+    def _resort_pinned(self):
+        """Keep pinned tabs on the left, in their relative order, then the rest."""
+        order = [self.tabbar.tabData(i) for i in range(self.tabbar.count())]
+        desired = [v for v in order if self._is_pinned(v)] + [v for v in order if not self._is_pinned(v)]
+        self.tabbar.blockSignals(True)
+        for want, view in enumerate(desired):
+            cur = self._index_of(view)
+            if cur != want and cur >= 0:
+                self.tabbar.moveTab(cur, want)
+        self.tabbar.blockSignals(False)
+        self._sync_vtabs()
+
+    def toggle_pin_tab(self, i: int):
+        view = self.tabbar.tabData(i) if 0 <= i < self.tabbar.count() else None
+        if view is None:
+            return
+        view.pinned = not self._is_pinned(view)
+        self._resort_pinned()
+        self._set_tab_text(view, view.title())   # icon-only when pinned, full title when unpinned
 
     def _toggle_mute(self, view):
         if view is None:
@@ -204,6 +235,8 @@ class TabsMixin:
             m.addAction("Reload tab", lambda _c=False, v=view: v.reload() if v is not None else None)
             m.addAction("Hard reload (bypass cache)", lambda _c=False, v=view: self._hard_reload_view(v))
             m.addAction("Duplicate tab", lambda _c=False, j=i: self.duplicate_tab(j))
+            m.addAction("Unpin tab" if self._is_pinned(view) else "Pin tab",
+                        lambda _c=False, j=i: self.toggle_pin_tab(j))
             muted = view.page().isAudioMuted() if view is not None else False
             m.addAction("Unmute tab" if muted else "Mute tab", lambda _c=False, v=view: self._toggle_mute(v))
             m.addSeparator()
@@ -272,6 +305,8 @@ class TabsMixin:
             self.tabbar.setTabIcon(idx, icon)
         self.tabbar.setCurrentIndex(idx)
         self.stack.setCurrentWidget(view)
+        if self._is_pinned(view):      # a moved pinned tab stays pinned in its new window
+            self._resort_pinned()
         self._sync_vtabs()
         self._set_tab_text(view, view.title())
 
@@ -325,18 +360,22 @@ class TabsMixin:
                 w.close_tab(j)
 
     def close_all_tabs(self):
-        """Close every tab; the last one resets to Home so the window stays open (all are kept for Ctrl+Shift+T)."""
+        """Close every unpinned tab; pinned tabs stay. The window keeps at least one tab (Home)."""
         for j in range(self.tabbar.count() - 1, -1, -1):   # high → low so indices stay valid
-            self.close_tab(j)
+            if not self._is_pinned(self.tabbar.tabData(j)):
+                self.close_tab(j)
 
     def close_other_tabs(self, i: int):
-        for j in range(self.tabbar.count() - 1, -1, -1):   # high → low so indices stay valid; keep tab i
-            if j != i:
+        keep = self.tabbar.tabData(i)
+        for j in range(self.tabbar.count() - 1, -1, -1):   # keep tab i and any pinned tab
+            v = self.tabbar.tabData(j)
+            if v is not keep and not self._is_pinned(v):
                 self.close_tab(j)
 
     def close_tabs_to_right(self, i: int):
         for j in range(self.tabbar.count() - 1, i, -1):
-            self.close_tab(j)
+            if not self._is_pinned(self.tabbar.tabData(j)):
+                self.close_tab(j)
 
     def _cycle_tab(self, step: int):
         n = self.tabbar.count()
