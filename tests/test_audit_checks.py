@@ -582,3 +582,27 @@ def test_nosql_no_false_positive_on_stable_page():
 
 def test_nosqli_registered_in_standard_set():
     assert any(getattr(c, "key", "") == "nosqli" for c in chk.standard(True))
+
+
+# ---------------------------------------------------------------- LDAP injection
+def test_ldap_injection_error_based_detected():
+    c = chk.LdapInjection()
+    def send(url, headers, body):
+        text = "javax.naming.NameNotFoundException: bad filter" if ")(" in url or "|&" in url else "ok"
+        return {"status": 200, "headers": {}, "text": text, "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?u=a"}
+    f = c.run({"loc": "query", "name": "u", "value": "a"}, lambda p: ("http://t/?u=" + p, {}, None),
+              send, baseline=base, rand="abc")
+    assert f is not None and f["check"] == "ldapi" and f["severity"] == "high"
+
+
+def test_ldap_no_finding_without_error():
+    c = chk.LdapInjection()
+    send = lambda url, h, b: {"status": 200, "headers": {}, "text": "normal page", "location": "", "url": url}
+    base = {"status": 200, "headers": {}, "text": "normal page", "location": "", "url": "http://t/?u=a"}
+    assert c.run({"loc": "query", "name": "u", "value": "a"}, lambda p: ("http://t/?u=" + p, {}, None),
+                 send, baseline=base, rand="abc") is None
+
+
+def test_ldapi_registered_in_standard_set():
+    assert any(getattr(c, "key", "") == "ldapi" for c in chk.standard(True))

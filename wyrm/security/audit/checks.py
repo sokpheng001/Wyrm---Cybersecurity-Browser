@@ -29,6 +29,14 @@ _SQL_ERRORS = re.compile("|".join([
 _PASSWD = re.compile(r"root:.*?:0:0:", re.S)
 _WININI = re.compile(r"\[(fonts|extensions|mci extensions)\]", re.I)
 
+# LDAP server/library errors that leak when a crafted filter reaches the directory
+_LDAP_ERRORS = re.compile("|".join([
+    r"javax\.naming\.NameNotFoundException", r"javax\.naming\.directory", r"LDAPException",
+    r"com\.sun\.jndi\.ldap", r"Invalid DN syntax", r"Bad search filter", r"Protocol error",
+    r"supplied argument is not a valid ldap", r"ldap_(search|bind|query)\(\)", r"Object does not exist",
+    r"IPWorksASP\.LDAP", r"System\.DirectoryServices", r"\bInvalid attribute\b",
+]), re.I)
+
 # NoSQL / MongoDB-driver errors that leak when an operator or broken query reaches the database (require the
 # baseline NOT to show them, so we only flag errors our payload caused)
 _NOSQL_ERRORS = re.compile("|".join([
@@ -117,6 +125,28 @@ class SqlBlindBoolean:
                 return _finding(self, point, tp,
                                 "A TRUE condition returned the original page while a FALSE condition changed it — "
                                 "boolean-based blind SQL injection.", "firm", rt)
+        return None
+
+
+class LdapInjection:
+    """LDAP injection via a value: inject filter metacharacters that break a string-built LDAP search and look for
+    a directory/library error the baseline didn't show. Error-based only (firm), so no risky blind probing."""
+
+    key, title, severity = "ldapi", "LDAP injection", "high"
+
+    def run(self, point, build, send, baseline, rand, oob=None):
+        if point.get("loc") not in ("query", "body-form", "json", "path"):
+            return None
+        base = point.get("value", "")
+        if baseline and _LDAP_ERRORS.search(baseline.get("text", "")):
+            return None   # the app already shows an LDAP error without us
+        for inj in (")(|(cn=*)", "*)(uid=*))(|(uid=*", "*()|&'", ")(objectClass=*"):
+            r = send(*build(base + inj))
+            if r and _LDAP_ERRORS.search(r["text"]):
+                m = _LDAP_ERRORS.search(r["text"])
+                return _finding(self, point, base + inj,
+                                f"An LDAP error appeared after injecting {inj!r}: …{m.group(0)[:100]}…",
+                                "firm", r)
         return None
 
 
@@ -520,7 +550,7 @@ class CorsMisconfig:
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
-            NoSqlInjection(), Ssti(), PathTraversal(), OpenRedirect(), CrlfInjection(), CorsMisconfig(),
+            NoSqlInjection(), LdapInjection(), Ssti(), PathTraversal(), OpenRedirect(), CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based)]
 
 
