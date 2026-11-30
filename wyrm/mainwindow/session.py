@@ -19,13 +19,14 @@ class SessionMixin:
     """Session: reopen tabs at start, window title, close confirmation. (Mixed into MainWindow.)"""
 
     # ---------------------------------------------------------------- session (reopen tabs) + close confirmation
-    def _session_urls(self) -> list[str]:
-        urls = []
+    def _session_urls(self) -> list:
+        out = []
         for i in range(self.tabbar.count()):
-            u = self.tabbar.tabData(i).url().toString()
+            view = self.tabbar.tabData(i)
+            u = view.url().toString()
             if u and u != "about:blank" and not u.startswith(("data:", "view-source:")):
-                urls.append(u)
-        return urls
+                out.append({"url": u, "pinned": self._is_pinned(view)})
+        return out
 
     def _save_session(self):
         if self.ephemeral or getattr(self, "_new_window", False) \
@@ -39,13 +40,24 @@ class SessionMixin:
         if self.ephemeral or not self.settings.value("general/restore_tabs", False, type=bool):
             return False   # respect "Reopen last session's tabs on startup"
         try:
-            urls = [u for u in json.loads(self.settings.value("session/tabs", "[]") or "[]") if isinstance(u, str)]
+            raw = json.loads(self.settings.value("session/tabs", "[]") or "[]")
         except ValueError:
-            urls = []
-        if not urls:
+            raw = []
+        # entries are {"url", "pinned"} (new) or a bare url string (older sessions)
+        items = [({"url": e, "pinned": False} if isinstance(e, str) else e) for e in raw
+                 if isinstance(e, (str, dict)) and (e if isinstance(e, str) else e.get("url"))]
+        if not items:
             return False
-        for u in urls[:50]:
-            self.new_tab(QUrl(u))
+        for e in items[:50]:
+            view = self.new_tab(QUrl(e["url"]))
+            if e.get("pinned"):
+                view.pinned = True
+        if self._pinned_count():
+            self._resort_pinned()
+            for i in range(self.tabbar.count()):   # apply the icon-only look to restored pinned tabs now
+                v = self.tabbar.tabData(i)
+                if self._is_pinned(v):
+                    self._set_tab_text(v, v.title())
         cur = self.settings.value("session/current", 0, type=int)
         if 0 <= cur < self.tabbar.count():
             self.tabbar.setCurrentIndex(cur)
