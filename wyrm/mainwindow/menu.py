@@ -355,6 +355,10 @@ class MenuMixin:
                 __import__("PySide6.QtCore", fromlist=["QTimer"]).QTimer.singleShot(
                     50, self.security.overview.analyze_current))),
             ("Add finding for this page", "report issue", lambda: self.add_finding_dialog()),
+            ("Crawl + scan this site", "audit spider vulnerability active", lambda: (
+                self.security.show_tab("Audit"), self.security.audit._run_crawl())),
+            ("Scan in-scope traffic", "audit vulnerability active", lambda: (
+                self.security.show_tab("Audit"), self.security.audit._run_site())),
             ("Clear browsing data", "history cookies cache privacy", self.clear_browsing_data),
             ("History", "visited", self.open_history),
             ("Settings", "preferences options config", self._open_settings),

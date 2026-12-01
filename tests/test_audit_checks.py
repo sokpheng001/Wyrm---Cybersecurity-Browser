@@ -805,3 +805,14 @@ def test_jwt_none_skipped_without_token():
 
 def test_jwt_none_registered():
     assert any(getattr(c, "key", "") == "jwt-none" for c in chk.standard(True))
+
+
+def test_every_check_is_well_formed():
+    from wyrm.security.audit import advice as _advice
+    for c in chk.standard(True):
+        assert getattr(c, "key", None), f"{type(c).__name__} missing key"
+        assert getattr(c, "title", None), f"{type(c).__name__} missing title"
+        assert getattr(c, "severity", None) in ("critical", "high", "medium", "low", "info"), type(c).__name__
+        assert hasattr(c, "run") or hasattr(c, "run_request"), f"{type(c).__name__} has no run/run_request"
+        tip, refs = _advice.advice(c.key)
+        assert tip and isinstance(refs, list), f"no remediation advice for check key {c.key!r}"
