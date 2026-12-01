@@ -355,6 +355,7 @@ class MenuMixin:
                 __import__("PySide6.QtCore", fromlist=["QTimer"]).QTimer.singleShot(
                     50, self.security.overview.analyze_current))),
             ("Add finding for this page", "report issue", lambda: self.add_finding_dialog()),
+            ("Add this site to engagement scope", "scope target authorize", self.add_current_to_scope),
             ("Crawl + scan this site", "audit spider vulnerability active", lambda: (
                 self.security.show_tab("Audit"), self.security.audit._run_crawl())),
             ("Scan in-scope traffic", "audit vulnerability active", lambda: (

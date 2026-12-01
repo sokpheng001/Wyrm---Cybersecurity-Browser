@@ -225,6 +225,27 @@ class EngagementMixin:
         elif data is not None and data >= 0:
             self.set_engagement(self.store.engagement(data) if data else None)
 
+    def add_current_to_scope(self):
+        """Add the current page's host to the active engagement's scope (pentest workflow helper)."""
+        eng = self.engagement
+        if not eng:
+            self.toast("No active engagement — create or pick one first (engagement selector, top-left).", 4000)
+            return
+        v = self.current_view()
+        host = v.url().host() if v and v.url().scheme() in ("http", "https") else ""
+        if not host:
+            self.toast("Open an http(s) page to add its host to scope.", 3000)
+            return
+        if host in eng.scope:
+            self.toast(f"{host} is already in scope.", 3000)
+            return
+        eng.scope.append(host)
+        self.store.save_engagement(eng)
+        self._update_scope_badge()
+        if hasattr(self, "_refresh_engagement_ui"):
+            self._refresh_engagement_ui()
+        self.toast(f"Added {host} to the scope of '{eng.name}'.")
+
     def _update_scope_badge(self):
         v = self.current_view()
         eng = self.engagement
