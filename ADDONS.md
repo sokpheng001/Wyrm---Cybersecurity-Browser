@@ -51,6 +51,8 @@ Traffic hooks need the intercepting proxy to be on (Security → Proxy).
 | `ctx.on_request(fn)` | `fn(req)` runs before each request is sent. Mutate `req["method"]`, `req["path"]`, `req["headers"]` (list of `(name, value)`), `req["body"]` (bytes). |
 | `ctx.on_response(fn)` | `fn(flow)` runs before the page sees the response. Mutate `flow["status"]`, `flow["resp_headers"]`, `flow["resp_body"]` (bytes). |
 | `ctx.on_response_observed(fn)` | `fn(flow)` runs after each response (passive; for detection/metrics). |
+| `ctx.add_scan_check(check)` | Register a custom check with the active scanner. It runs alongside the built-ins at Fast/Thorough intensity (see *Custom scanner checks* below). |
+| `ctx.flows()` | A read-only snapshot (a copy) of the proxy's captured flows, oldest first; empty when the intercepting proxy is off. Mutating it doesn't affect Wyrm. |
 | `ctx.add_tab(name, widget)` | Add a PySide6 `QWidget` as a tab under **ADD-ONS** in the Security panel. |
 | `ctx.add_finding(**kwargs)` | Open Wyrm's "add finding" dialog (needs an engagement). |
 | `ctx.toast(msg)` | Show a status-bar message. |
@@ -64,10 +66,52 @@ Traffic hooks need the intercepting proxy to be on (Security → Proxy).
 - **req**: `{"scheme", "host", "port", "method", "path", "headers": [(k, v)…], "body": bytes}`
 - **flow**: the above request fields plus `{"url", "status", "reason", "resp_headers": [(k, v)…], "resp_body": bytes, "ms"}`
 
-## Example
+## Custom scanner checks
 
-A complete example lives in [`examples/addons/example-addon`](examples/addons/example-addon): it tags every
-request, counts pages with no Content-Security-Policy, and adds a tab.
+An add-on can contribute its own check to the active scanner with `ctx.add_scan_check(check)`. The check is any
+object with **either or both** of these methods; return a finding `dict` (or `None`):
+
+```python
+class WeakCacheCheck:
+    key = "weak-cache"          # short id, used to de-duplicate findings
+    title = "Sensitive page is cacheable"
+    severity = "low"
+
+    # Called once per request. `baseline` is the response the engine already fetched for this
+    # request — reuse it when you only need to inspect the response, so you make no extra request.
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if not baseline:
+            return None
+        cc = baseline.get("headers", {}).get("cache-control", "").lower()
+        if "no-store" not in cc and "private" not in cc:
+            return {"check": self.key, "title": self.title, "severity": self.severity,
+                    "confidence": "firm", "loc": "response", "param": "", "payload": "",
+                    "evidence": f"Cache-Control: {cc or '(absent)'}", "status": baseline.get("status"), "url": url}
+        return None
+
+def register(ctx):
+    ctx.add_scan_check(WeakCacheCheck())
+```
+
+The other form, `run(point, build, send, baseline, rand, oob)`, is called **once per insertion point** (query/body
+parameter) so you can inject a payload and compare — use it for parameter-level checks. `send(url, headers, body)`
+performs one extra in-scope request and returns `{"status", "headers" (lower-cased dict), "text", "location",
+"url"}`; prefer `baseline` when you don't need a fresh request. Custom checks run at the **Fast** and **Thorough**
+intensities (not Passive), only against in-scope targets. Keep every check safe and non-destructive.
+
+A complete, runnable check lives in
+[`examples/addons/permissions-policy-check`](examples/addons/permissions-policy-check).
+
+## Examples
+
+Three complete, runnable add-ons live under [`examples/addons/`](examples/addons):
+
+- [`example-addon`](examples/addons/example-addon) — tags every request, counts pages with no
+  Content-Security-Policy, and adds a tab.
+- [`endpoint-tracker`](examples/addons/endpoint-tracker) — watches responses passively
+  (`ctx.on_response_observed`), remembers every `(host, path)` seen, and announces new endpoints.
+- [`permissions-policy-check`](examples/addons/permissions-policy-check) — registers a custom scanner check
+  (`ctx.add_scan_check`) that flags responses with no Permissions-Policy header.
 
 ## Notes & limits
 

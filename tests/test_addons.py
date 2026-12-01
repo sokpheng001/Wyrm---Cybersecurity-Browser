@@ -33,6 +33,17 @@ class _MyCheck:
                 "status": 200, "url": url}
 
 
+def test_documented_ctx_api_surface_exists():
+    """Every ctx member listed in ADDONS.md's API table must exist on AddonContext, so the docs can't drift."""
+    ctx, _win = _ctx()
+    for name in ("on_request", "on_response", "on_response_observed", "add_scan_check", "flows",
+                 "add_tab", "add_finding", "toast", "log", "save"):
+        assert callable(getattr(ctx, name, None)), f"AddonContext is missing documented method: {name}"
+    for name in ("storage", "win", "meta", "name", "id"):
+        assert hasattr(ctx, name), f"AddonContext is missing documented attribute: {name}"
+    assert isinstance(ctx.storage, dict)
+
+
 def test_add_scan_check_is_stored_on_the_window():
     ctx, win = _ctx()
     ctx.add_scan_check(_MyCheck())
