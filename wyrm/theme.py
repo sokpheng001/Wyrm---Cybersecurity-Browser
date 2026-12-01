@@ -162,6 +162,13 @@ QLabel#UrlIcon { background: transparent; }
 LoadingBar { background: $layer; }
 #OfflineBanner { background: $banner; border-left: 3px solid $banner_border; }
 #OfflineBanner QLabel { color: $banner_text; }
+#CmdPalette { background: $bg; border: 1px solid $border; border-radius: 10px; }
+#CmdPalette QLineEdit#CmdInput { padding: 9px 11px; font-size: 15px; border: 1px solid $border;
+    border-radius: 8px; background: $field; color: $text; }
+#CmdPalette QListWidget#CmdList { background: transparent; border: none; outline: none; font-size: 13.5px; }
+#CmdPalette QListWidget#CmdList::item { padding: 8px 10px; border-radius: 6px; color: $text; }
+#CmdPalette QListWidget#CmdList::item:selected,
+#CmdPalette QListWidget#CmdList::item:hover { background: $hover; color: $text; }
 #TabSearchPopup { background: $bg; border: 1px solid $border; border-radius: 10px; }
 #TabSearchPopup QLineEdit#TabSearchInput { padding: 8px 10px; font-size: 14px; border: 1px solid $border;
     border-radius: 8px; background: $field; color: $text; }

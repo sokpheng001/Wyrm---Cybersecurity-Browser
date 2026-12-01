@@ -258,6 +258,52 @@ class MenuMixin:
         outer.addLayout(foot)
         d.exec()
 
+    def _open_command_palette(self):
+        pal = getattr(self, "_cmd_palette", None)
+        if pal is None:
+            from .palette import CommandPalette
+            pal = self._cmd_palette = CommandPalette(self)
+        pal.popup()
+
+    def _command_list(self):
+        """Commands shown in the Ctrl+K palette: (label, search keywords, callable)."""
+        from ..panels import toolnav
+        cmds = [
+            ("New tab", "open create", self._new_tab_focus),
+            ("New window", "open", self.open_new_window),
+            ("New private window", "incognito privacy", self.open_private_window),
+            ("New Tor window", "anonymous onion privacy", self.open_tor_window),
+            ("Reopen closed tab", "restore undo", self.reopen_closed_tab),
+            ("Search tabs", "switch find tab", self._open_tab_search),
+            ("Reload page", "refresh", self._reload_or_stop),
+            ("Hard reload (bypass cache)", "refresh force", self._hard_reload),
+            ("Find in page", "search text", self._show_find),
+            ("Zoom in", "bigger larger", lambda: self._zoom(0.1)),
+            ("Zoom out", "smaller", lambda: self._zoom(-0.1)),
+            ("Reset zoom to 100%", "zoom default", lambda: self._zoom(0)),
+            ("Toggle full screen", "fullscreen f11", self._toggle_fullscreen),
+            ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
+            ("Print page", "pdf", self._print_page),
+            ("View page source", "html source", lambda: self.current_view() and self.open_url(
+                "view-source:" + self.current_view().url().toString(), new_tab=True)),
+            ("Scan this page (security)", "analyze grade overview", lambda: (
+                self.security.show_tab("Overview"),
+                __import__("PySide6.QtCore", fromlist=["QTimer"]).QTimer.singleShot(
+                    50, self.security.overview.analyze_current))),
+            ("Add finding for this page", "report issue", lambda: self.add_finding_dialog()),
+            ("Clear browsing data", "history cookies cache privacy", self.clear_browsing_data),
+            ("History", "visited", self.open_history),
+            ("Settings", "preferences options config", self._open_settings),
+            ("What's new", "changelog release", self._show_whats_new),
+            ("User guide (How to use)", "help docs", lambda: self.open_url("wyrm://help", new_tab=True)),
+            ("Tool documentation", "docs how to use tools", lambda: self.open_url("wyrm://docs", new_tab=True)),
+        ]
+        names = {n for _t, items in toolnav.GROUPS for n in items}
+        for name in names:   # open any security tool by name
+            info = toolnav.TOOL_INFO.get(name, ("", ""))
+            cmds.append((f"Open {name}", "tool security " + info[1], lambda n=name: self.security.show_tab(n)))
+        return cmds
+
     def _open_settings(self):
         SettingsDialog(self).exec()
 
