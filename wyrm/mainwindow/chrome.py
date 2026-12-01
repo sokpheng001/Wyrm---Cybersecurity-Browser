@@ -212,6 +212,15 @@ class ChromeMixin:
         self.urlbar.setTextMargins(28, 0, 28, 0)   # reserve room for the lock (left) and the star (right)
         self.urlbar.installEventFilter(self)
         n.addWidget(self.urlbar, 1, Qt.AlignmentFlag.AlignVCenter)
+        # zoom indicator: only visible when the page zoom isn't 100%; click it to reset to 100% (like Chrome)
+        self.zoom_badge = QLabel(objectName="ZoomBadge")
+        self.zoom_badge.setFixedHeight(24)
+        self.zoom_badge.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.zoom_badge.setToolTip("Reset zoom to 100%")
+        self.zoom_badge.installEventFilter(self)
+        self.zoom_badge.hide()
+        n.addSpacing(6)
+        n.addWidget(self.zoom_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         self.scope_badge = QLabel(objectName="ScopeBadge")
         self.scope_badge.setFixedHeight(24)
         self.scope_badge.hide()
@@ -916,6 +925,10 @@ class ChromeMixin:
         elif obj is getattr(self, "bm_star", None) and ev.type() == QEvent.Type.MouseButtonPress \
                 and ev.button() == Qt.MouseButton.LeftButton:
             self._toggle_bookmark_current()
+            return True
+        elif obj is getattr(self, "zoom_badge", None) and ev.type() == QEvent.Type.MouseButtonPress \
+                and ev.button() == Qt.MouseButton.LeftButton:
+            self._zoom(0)   # reset this page to 100%
             return True
         elif obj is getattr(self, "security", None) and ev.type() == QEvent.Type.Resize:
             if not getattr(self, "_window_resizing", False):

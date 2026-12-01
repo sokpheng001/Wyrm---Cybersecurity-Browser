@@ -117,6 +117,20 @@ class TabsMixin:
         if lbl is not None:
             lbl.setText(f"{pct}%")
         self._remember_site_zoom(v, z)   # per-site zoom memory (like Chrome)
+        self._update_zoom_badge()
+
+    def _update_zoom_badge(self):
+        """Show the URL-bar zoom badge only when the current page isn't at 100%."""
+        badge = getattr(self, "zoom_badge", None)
+        if badge is None:
+            return
+        v = self.current_view()
+        pct = int(round((v.zoomFactor() if v else 1.0) * 100))
+        if pct == 100:
+            badge.hide()
+        else:
+            badge.setText(f"🔍 {pct}%")
+            badge.show()
 
     # ---- per-site zoom: remember a site's zoom and re-apply it when you return (http/https only)
     def _zoom_domain(self, view) -> str:
@@ -525,6 +539,7 @@ class TabsMixin:
         h = v.history()
         self.b_back.setEnabled(h.canGoBack())
         self.b_fwd.setEnabled(h.canGoForward())
+        self._update_zoom_badge()
         self._update_scope_badge()
         if hasattr(self, "_refresh_bm_star"):   # URL-bar bookmark star reflects the new page (L-9)
             self._refresh_bm_star()

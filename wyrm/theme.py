@@ -155,6 +155,9 @@ QComboBox#Engagement { font-weight: 600; }
 QComboBox#Engine:hover, QComboBox#Engagement:hover { background: $hover; }
 QComboBox#Engine:focus, QComboBox#Engagement:focus { border: 1px solid $focus; }
 QLabel#ScopeBadge { border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+QLabel#ZoomBadge { border-radius: 12px; padding: 2px 10px; font-size: 12px; background: $layer2; color: $text;
+    border: 1px solid $border; }
+QLabel#ZoomBadge:hover { background: $hover; }
 QLabel#UrlIcon { background: transparent; }
 LoadingBar { background: $layer; }
 #OfflineBanner { background: $banner; border-left: 3px solid $banner_border; }
