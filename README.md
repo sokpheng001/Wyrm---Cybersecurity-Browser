@@ -5,7 +5,7 @@ Chromium engine, built-in ad/malware/phishing protection, Tor windows, anti-fing
 panel of tools for **authorized** web security testing.
 
 Built by **[ByKh R&D Group](https://bykh.org)** and **HackPi — Ethical Hackers Group** · Website: [bykh.org](https://bykh.org)
-Copyright © 2023–present ByKh R&D Group · Version 0.3.0
+Copyright © 2023–present ByKh R&D Group · Version 0.5.0
 
 ### History
 
@@ -116,6 +116,10 @@ rm -rf ~/.local/opt/wyrm ~/.local/bin/Wyrm ~/.local/share/applications/wyrm.desk
 
 ### Browse
 - Chromium engine, tabs in a custom title bar, downloads, DevTools (`F12` / `Ctrl+Shift+I`), view-source (`Ctrl+U`)
+- **Command palette** (`Ctrl+K`): run any action or open any tool — including recent tabs and history — by typing
+- **Reader mode** (`Ctrl+Alt+R`): a clean, distraction-free article view with adjustable text size
+- **Pinned & colour-coded tabs**, drag a tab out to a new window or onto another to merge; tab search (`Ctrl+Shift+A`)
+- **Force dark mode on websites**, per-site zoom memory, and a **keyboard-shortcut cheat-sheet** (`Ctrl+/`)
 - **Address bar** understands URLs, plain searches, bangs (`!g !ddg !cve !edb !shodan !crt !h1 !r`), and
   identifiers — type a `CVE-…`, `CWE-…` or `T####` and it goes straight to the right place
 - **History** page (⋮ → History, `⌘Y` / `Ctrl+H`): visited pages by day, search, remove; address-bar autocomplete
@@ -158,8 +162,11 @@ rm -rf ~/.local/opt/wyrm ~/.local/bin/Wyrm ~/.local/share/applications/wyrm.desk
 - **Site map**: host/path tree built from observed traffic
 - **Recon**: subdomains (crt.sh), Wayback URLs, robots/sitemap/security.txt, and **ProjectDiscovery Chaos** —
   search public bug-bounty programs and load their published subdomains (passive, no API key; developer: Oda)
-- **Tools**: Decoder · JWT · Hash · **Repeater** (per-tab sessions, raw edit, raw/preview, copy-as-cURL) ·
-  **Match & Replace** · **Comparer** · **Sequencer** (token entropy) · **AI Triage**
+- **Tools**: **Decoder** (Base64/URL/hex/HTML, JWT decode, gzip/deflate, smart-decode) · **JWT** · **Hash**
+  (multi-algorithm, HMAC, weak-password hint) · **Repeater** (per-tab sessions, raw edit, raw/preview,
+  **Copy as** cURL/Python/fetch/PowerShell, **Paste raw**) · **Match & Replace** (import/export rule sets) ·
+  **Comparer** (side-by-side + inline diff) · **Sequencer** (token entropy) · **AI Triage**.
+  Right-click selected text on a page → send it to the Decoder or Hash tool
 - **Intercepting proxy** (Proxy tab; developers: Kwan, Oda): routes the browser's own traffic through a local
   Burp/Caido-style proxy that terminates HTTPS with a local CA. Full request/response history **with bodies** and
   full-text search; **Intercept requests** to pause, edit or drop *any* request (XHR and API calls too), and
@@ -174,12 +181,22 @@ rm -rf ~/.local/opt/wyrm ~/.local/bin/Wyrm ~/.local/share/applications/wyrm.desk
 - **Add-ons** (Security panel → Add-ons): extend Wyrm with Python plugins — rewrite traffic, add tabs, file
   findings — like Burp BApps / Caido plugins. See [ADDONS.md](ADDONS.md) and `examples/addons/`
 - **Audit** (Security panel → Audit): active vulnerability scan — right-click a Proxy flow or use Repeater's
-  **Active scan** for one request, or **Scan in-scope traffic** to audit everything you've browsed. Fuzzes each
-  parameter for reflected XSS, SQLi, SSTI, path traversal, open redirect, CRLF, **SSRF (via OOB)** and **OS command
-  injection**, plus passive checks; results stream in and add to Findings. In-scope hosts only.
+  **Active scan** for one request, **Scan in-scope traffic**, or **Crawl + scan** (follows links/forms and mines
+  API endpoints from inline JS). Fuzzes each parameter, URL path segment, cookie and header for reflected XSS,
+  SQLi (error/blind-boolean/blind-time), **NoSQL / LDAP / XPath** injection, SSTI, path traversal, open redirect,
+  CRLF, **SSRF (via OOB)**, OS command injection, XXE, CORS & host-header injection, GraphQL introspection,
+  **dangerous HTTP methods**, **CSRF-enforcement**, and **exposed sensitive files** (.git/.env/backups/API specs) —
+  plus passive checks (security headers incl. CSP/HSTS/Referrer-Policy/Permissions-Policy, cookie flags, SRI,
+  directory listing, secrets, weak JWTs, mixed content). Scope-gated, concurrent, rate-limited; results stream in
+  and add to Findings.
 - **AI Triage**: a scope-gated, human-in-the-loop, non-destructive assistant that analyzes a request/response
-  or code and proposes findings, safe verification steps, and remediation (bring your own API key, Settings → AI)
-- **Findings → report**: export HTML or Markdown
+  or code and proposes findings, safe verification steps, and remediation. Use any model — Anthropic, OpenAI,
+  Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, local Ollama/LM Studio or any OpenAI-compatible endpoint
+  (Settings → AI model; keys kept in the OS keyring)
+- **AI agents (MCP)**: connect an MCP client (Claude Code/Desktop, Cursor, VS Code…) so an AI can work alongside
+  you on an authorized engagement — reads in-scope traffic/site map/findings, runs passive checks and recon,
+  and asks approval before any active request. Scope-enforced and audit-logged (Settings → General → AI agents)
+- **Findings → report**: export HTML, Markdown, JSON or CSV
 - **Security Search** (default engine): CVE/CWE/IP/domain/hash intel, ranked by real-world risk
   (CISA KEV → EPSS → CVSS), with recon and bug-bounty pivots
 
