@@ -213,6 +213,7 @@ class MainWindow(
         if geo:
             self.restoreGeometry(geo)
         self.apply_theme(self.theme_mode)
+        self._apply_web_dark()   # force-dark for websites (if enabled in settings)
         QGuiApplication.styleHints().colorSchemeChanged.connect(
             lambda *_: self.theme_mode == "system" and self.apply_theme("system"))
         self._refresh_engagement_ui()

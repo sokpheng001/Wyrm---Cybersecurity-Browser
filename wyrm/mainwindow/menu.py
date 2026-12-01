@@ -58,6 +58,10 @@ class MenuMixin:
             act.setChecked(mode == self.theme_mode)
             group.addAction(act)
             self._theme_actions[mode] = act
+        tm.addSeparator()
+        dk = tm.addAction("Dark mode on websites", self._toggle_web_dark)
+        dk.setCheckable(True)
+        dk.setChecked(bool(self.settings.value("ui/force_dark", False, type=bool)))
         vm = m.addMenu("Layout")
         a = vm.addAction("Bookmarks bar", self._toggle_bookmarks_bar)
         a.setCheckable(True)
@@ -302,6 +306,7 @@ class MenuMixin:
             ("Reset zoom to 100%", "zoom default", lambda: self._zoom(0)),
             ("Toggle full screen", "fullscreen f11", self._toggle_fullscreen),
             ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
+            ("Toggle dark mode on websites", "theme night", self._toggle_web_dark),
             ("Print page", "pdf", self._print_page),
             ("Save page as…", "download html", self._save_page),
             ("View page source", "html source", lambda: self.current_view() and self.open_url(

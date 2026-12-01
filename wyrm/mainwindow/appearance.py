@@ -19,6 +19,26 @@ from ..ui.common import make_icon
 class AppearanceMixin:
     """Light/dark theme and Red/Blue team mode. (Mixed into MainWindow.)"""
 
+    # ---- force dark mode on websites (Chromium auto-dark) ----
+    def _apply_web_dark(self):
+        from PySide6.QtWebEngineCore import QWebEngineSettings
+        wa = QWebEngineSettings.WebAttribute
+        prof = getattr(self, "profile", None)
+        if not hasattr(wa, "ForceDarkMode") or prof is None:
+            return
+        on = bool(self.settings.value("ui/force_dark", False, type=bool))
+        prof.settings().setAttribute(wa.ForceDarkMode, on)   # applies to pages in this window's profile
+
+    def _toggle_web_dark(self):
+        on = not bool(self.settings.value("ui/force_dark", False, type=bool))
+        self.settings.setValue("ui/force_dark", on)
+        self._apply_web_dark()
+        v = self.current_view()
+        if v is not None and v.url().scheme() in ("http", "https"):
+            v.reload()   # re-render the open page with the new setting
+        self.toast("Dark mode for websites: ON — reload pages to apply" if on
+                   else "Dark mode for websites: OFF")
+
     # ================================================================ theme / settings
     def _effective_theme(self) -> str:
         if self.theme_mode in ("dark", "light", "hacker"):
