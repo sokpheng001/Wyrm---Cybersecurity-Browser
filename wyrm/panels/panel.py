@@ -132,7 +132,8 @@ class SecurityPanel(QDockWidget):
         h.addWidget(col)
         h.addWidget(self.stack, 1)
         self.setWidget(root)
-        self.show_tab("Shields")
+        last = (self._settings.value("panel/last_tool", "Shields") if self._settings else "Shields")
+        self.show_tab(last if last in self._nav_buttons else "Shields")   # reopen where the user left off
 
     def current_page(self):
         """The visible tab widget (pages are wrapped in scroll areas)."""
@@ -179,6 +180,8 @@ class SecurityPanel(QDockWidget):
         page = self._ensure_page(name)      # build this tab's stack page the first time it's shown (lazy)
         self.stack.setCurrentWidget(page)
         self.nav.ensureWidgetVisible(btn)   # QA-U8: scroll the active nav item into view so it looks selected
+        if self._settings is not None:
+            self._settings.setValue("panel/last_tool", name)   # reopen on this tool next launch
 
     def show_tab(self, name):
         self.show()
