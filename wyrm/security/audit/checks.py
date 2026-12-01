@@ -584,6 +584,36 @@ class CorsMisconfig:
         return None
 
 
+class CsrfTokenEnforcement:
+    """Defensive check: a state-changing form carries a CSRF-token field, so blank it and resend once. If the server
+    still accepts the request (same success page, not 401/403), the token isn't actually enforced. Tentative — the
+    tester should confirm; it sends one extra scope-gated request, like the other active checks."""
+
+    key, title, severity = "csrf", "CSRF token not enforced", "medium"
+    _TOKEN = re.compile(r"(csrf|xsrf|authenticity|_token|nonce)", re.I)
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if method.upper() not in ("POST", "PUT", "PATCH", "DELETE") or not body or not baseline:
+            return None
+        ct = next((v for k, v in (headers or {}).items() if k.lower() == "content-type"), "").lower()
+        if "application/x-www-form-urlencoded" not in ct and "=" not in body:
+            return None
+        from urllib.parse import parse_qsl, urlencode
+        pairs = parse_qsl(body, keep_blank_values=True)
+        tok = [k for k, v in pairs if self._TOKEN.search(k) and v]
+        if not pairs or not tok:
+            return None
+        tampered = urlencode([(k, "" if (self._TOKEN.search(k) and v) else v) for k, v in pairs])
+        r = send(url, headers, tampered)
+        if r and r.get("status") not in (401, 403) and _similar(r, baseline):
+            return {"check": self.key, "title": self.title, "severity": self.severity, "confidence": "tentative",
+                    "loc": "request", "param": ", ".join(tok), "payload": "(token field blanked)",
+                    "evidence": f"The request was still accepted after blanking the token field(s) {', '.join(tok)} "
+                                "— CSRF protection may be missing or not enforced. Verify manually.",
+                    "status": r.get("status"), "url": url}
+        return None
+
+
 class DangerousHttpMethods:
     """Request-level: ask the server which methods it allows (OPTIONS) and whether TRACE is enabled. Safe, read-only
     probes — TRACE just echoes the request (Cross-Site Tracing) and OPTIONS is a metadata query; we never send
@@ -626,7 +656,7 @@ def standard(time_based: bool = True) -> list:
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
-            DangerousHttpMethods()]
+            DangerousHttpMethods(), CsrfTokenEnforcement()]
 
 
 ALL_CHECKS = standard(True)

@@ -19,6 +19,9 @@ ADVICE = {
                "APIs, and never pass user data into $where or server-side JavaScript.",
                ["https://owasp.org/www-community/Injection_Flaws",
                 "https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Injection_Prevention_Cheat_Sheet.html"]),
+    "csrf": ("Enforce an anti-CSRF token on every state-changing request (synchronizer-token or double-submit), "
+             "reject requests whose token is missing or wrong, and set session cookies to SameSite=Lax/Strict.",
+             ["https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"]),
     "http-methods": ("Disable HTTP methods the app doesn't need (especially TRACE and WebDAV verbs like PUT/DELETE) "
                      "at the web server, and require authentication/authorization for any that stay.",
                      ["https://owasp.org/www-community/attacks/Cross_Site_Tracing"]),

@@ -665,3 +665,35 @@ def test_http_methods_quiet_when_safe():
 
 def test_http_methods_registered():
     assert any(getattr(c, "key", "") == "http-methods" for c in chk.standard(True))
+
+
+# ---------------------------------------------------------------- CSRF enforcement
+def test_csrf_not_enforced_detected():
+    c = chk.CsrfTokenEnforcement()
+    base = {"status": 200, "headers": {}, "text": "Saved! " * 40, "url": "http://t/save"}
+    def send(u, h, b):
+        # server accepts the request even with the token blanked → same success page
+        return {"status": 200, "headers": {}, "text": "Saved! " * 40, "url": u}
+    f = c.run_request("POST", "http://t/save", {"content-type": "application/x-www-form-urlencoded"},
+                      "name=bob&csrf_token=abc123", send, base, "r")
+    assert f is not None and f["check"] == "csrf" and f["severity"] == "medium"
+
+
+def test_csrf_enforced_no_finding():
+    c = chk.CsrfTokenEnforcement()
+    base = {"status": 200, "headers": {}, "text": "Saved! " * 40, "url": "http://t/save"}
+    def send(u, h, b):
+        return {"status": 403, "headers": {}, "text": "Forbidden: bad CSRF token", "url": u}
+    assert c.run_request("POST", "http://t/save", {"content-type": "application/x-www-form-urlencoded"},
+                         "name=bob&csrf_token=abc123", send, base, "r") is None
+
+
+def test_csrf_skipped_without_token_field():
+    c = chk.CsrfTokenEnforcement()
+    base = {"status": 200, "headers": {}, "text": "ok", "url": "http://t/"}
+    assert c.run_request("POST", "http://t/", {"content-type": "application/x-www-form-urlencoded"},
+                         "name=bob&age=3", lambda u, h, b: base, base, "r") is None
+
+
+def test_csrf_registered():
+    assert any(getattr(c, "key", "") == "csrf" for c in chk.standard(True))
