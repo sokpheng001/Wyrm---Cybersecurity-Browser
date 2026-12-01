@@ -22,6 +22,10 @@ class MenuMixin:
 
     def _build_menu(self) -> QMenu:
         m = QMenu(self)
+        # shortcut (Ctrl+K) is bound on the window; show it in the label only, so it isn't an ambiguous 2nd binding
+        _ck = QKeySequence("Ctrl+K").toString(QKeySequence.SequenceFormat.NativeText)
+        m.addAction(f"Command palette…   {_ck}", self._open_command_palette)
+        m.addSeparator()
         m.addAction(self._act_newtab)   # the single Ctrl+T action (bound once on the window — see chrome.py)
         m.addAction("New window", self.open_new_window, QKeySequence("Ctrl+N"))
         a = m.addAction("New Tor window", self.open_tor_window, QKeySequence("Ctrl+Alt+N"))

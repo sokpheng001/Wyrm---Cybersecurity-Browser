@@ -178,6 +178,9 @@ class BrowserView(QWebEngineView):
         if clean_target.startswith("http"):
             menu.addAction("Copy clean link (no trackers)",
                            lambda u=clean_target: QGuiApplication.clipboard().setText(linkguard.strip_tracking(u)))
+        # copy the current page as a Markdown link [title](url) — handy for writing up findings/notes
+        if not link and self.url().toString().startswith("http"):
+            menu.addAction("Copy page as Markdown link", self._copy_page_markdown)
         # a link under the cursor → also offer our smart link check
         if link:
             menu.addSeparator()
@@ -194,6 +197,13 @@ class BrowserView(QWebEngineView):
         insp = menu.addAction("Inspect", lambda: self.win.inspect(self))
         insp.setShortcut(QKeySequence("Ctrl+Shift+I"))
         menu.exec(event.globalPos())
+
+    def _copy_page_markdown(self):
+        title = (self.title() or self.url().toString()).replace("[", "(").replace("]", ")")
+        QGuiApplication.clipboard().setText(f"[{title}]({self.url().toString()})")
+        win = getattr(self, "win", None)
+        if win is not None and hasattr(win, "toast"):
+            win.toast("Copied page as a Markdown link")
 
     def _scan_this_page(self):
         from PySide6.QtCore import QTimer
