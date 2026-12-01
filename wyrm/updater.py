@@ -157,8 +157,48 @@ def whats_new(notes: str, limit: int = 12) -> list[str]:
     return out[:limit]
 
 
+_NOISE_TYPES = ("chore", "docs", "test", "tests", "style", "ci", "build", "refactor", "revert")
+_CC_PREFIX = re.compile(r"^(feat|fix|perf|chore|docs|test|tests|style|ci|build|refactor|revert)"
+                        r"(\([^)]*\))?!?:\s*", re.I)
+
+
+def _per_build_changes(limit: int) -> list[str]:
+    """This build's own change list, bundled as wyrm/_buildchanges.txt (commit subjects written at build time).
+    Returns user-facing lines (feat/fix/perf), de-conventional-ized — so each build shows its real changes,
+    not the static CHANGELOG section (which never moves while the version is frozen)."""
+    from pathlib import Path
+    for base in (getattr(sys, "_MEIPASS", None), Path(__file__).resolve().parent.parent):
+        if not base:
+            continue
+        try:
+            raw = (Path(base) / "wyrm" / "_buildchanges.txt").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        out, seen = [], set()
+        for line in raw.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            m = _CC_PREFIX.match(line)
+            if m and m.group(1).lower() in _NOISE_TYPES:
+                continue   # skip chore/docs/test/etc. — not user-facing
+            clean = _CC_PREFIX.sub("", line).strip()
+            clean = clean[:1].upper() + clean[1:] if clean else clean
+            if clean and clean.lower() not in seen:
+                seen.add(clean.lower())
+                out.append(clean)
+            if len(out) >= limit:
+                break
+        if out:
+            return out
+    return []
+
+
 def current_changes(limit: int = 20) -> list[str]:
-    """'What's new' bullet lines for the running version, read from the bundled CHANGELOG.md (shown in About)."""
+    """'What's new' bullet lines: this build's own changes if bundled, else the CHANGELOG section for the version."""
+    per_build = _per_build_changes(limit)
+    if per_build:
+        return per_build
     from pathlib import Path
     from . import __version__
     txt = None

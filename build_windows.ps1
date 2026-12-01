@@ -34,6 +34,15 @@ Invoke-Step $py tools\fetch_pdtools.py   # bundle the ProjectDiscovery tools
 $sha = ""; try { $sha = (git rev-parse --short HEAD) 2>$null } catch {}
 $ts = (Get-Date -Format "yyyy-MM-dd HH:mm")
 "SHA = `"$sha`"`nBUILD_TIME = `"$ts`"`n" | Out-File -FilePath wyrm\_buildinfo.py -Encoding utf8
+# This build's own change list for the in-app "What's new" (so each build shows its real changes, not the static
+# CHANGELOG section). Commits since the last release tag, else the last 20.
+$changes = @()
+try { $last = (git describe --tags --abbrev=0) 2>$null } catch { $last = "" }
+try {
+    if ($last) { $changes = (git log "$last..HEAD" --no-merges --format=%s) 2>$null }
+    if (-not $changes) { $changes = (git log -20 --no-merges --format=%s) 2>$null }
+} catch {}
+($changes | Select-Object -First 20) -join "`n" | Out-File -FilePath wyrm\_buildchanges.txt -Encoding utf8
 Invoke-Step $py -m PyInstaller --noconfirm --clean --log-level WARN wyrm.spec
 
 # Optional Authenticode signing. Set SIGN_PFX (path to a code-signing .pfx) and SIGN_PFX_PASSWORD.

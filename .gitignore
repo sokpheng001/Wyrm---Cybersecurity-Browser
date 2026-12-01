@@ -22,5 +22,6 @@ wyrm/assets/video/
 
 # QA-H1: generated at build time
 wyrm/_buildinfo.py
+wyrm/_buildchanges.txt
 # QA fixture request log
 tests/fixtures/*.log
