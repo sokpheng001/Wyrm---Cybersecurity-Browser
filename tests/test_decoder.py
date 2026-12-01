@@ -66,6 +66,13 @@ def test_smart_decode_jwt_does_not_false_match_dotted_text():
     assert all(op != "JWT decode" for op, _ in t.smart_decode("1.2.3"))
 
 
+def test_smart_decode_decompresses_a_gzip_base64_blob():
+    blob = base64.b64encode(gzip.compress(b"compressed secret data")).decode()
+    steps = t.smart_decode(blob)
+    assert any(op == "Gzip decompress" for op, _ in steps)
+    assert steps[-1][1] == "compressed secret data"
+
+
 def test_smart_decode_still_chains_url_then_base64():
     from urllib.parse import quote
     inner = base64.b64encode(b"hello").decode()      # aGVsbG8=

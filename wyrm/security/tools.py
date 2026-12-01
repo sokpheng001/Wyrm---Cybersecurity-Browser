@@ -122,6 +122,15 @@ def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
             d = _b64d(cur)
             if not d.startswith("hex:") and d.isprintable():
                 nxt = ("Base64 decode", d)
+            else:   # base64 of binary — is it gzip? (magic 1f 8b) decompress it; high-precision, so safe to auto-apply
+                try:
+                    raw = _b64_bytes(cur)
+                    if raw[:2] == b"\x1f\x8b":
+                        dec = _as_text(gzip.decompress(raw))
+                        if not dec.startswith("hex:"):
+                            nxt = ("Gzip decompress", dec)
+                except (binascii.Error, OSError, EOFError, zlib.error, ValueError):
+                    pass
         elif re.search(r"&(#\d+|#x[0-9a-f]+|[a-z]+);", cur, re.I):
             nxt = ("HTML entity decode", html.unescape(cur))
         elif re.fullmatch(r"(?:[0-9a-fA-F]{2})+", cur) and len(cur) >= 8:
