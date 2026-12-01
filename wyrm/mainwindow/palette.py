@@ -36,8 +36,25 @@ class CommandPalette(QWidget):
         v.addWidget(self.list)
         self._cmds: list = []
 
+    def _recent(self) -> list:
+        import json
+        try:
+            v = json.loads(self.win.settings.value("palette/recent", "[]") or "[]")
+            return [str(x) for x in v] if isinstance(v, list) else []
+        except (ValueError, TypeError, AttributeError):
+            return []
+
+    def _remember(self, label: str):
+        import json
+        try:
+            rec = [label] + [x for x in self._recent() if x != label]
+            self.win.settings.setValue("palette/recent", json.dumps(rec[:15]))
+        except Exception:  # noqa: BLE001
+            pass
+
     def popup(self):
         self._cmds = self.win._command_list()
+        self._recent_labels = self._recent()
         self.search.clear()
         self._filter("")
         g = self.win.geometry()
@@ -48,16 +65,26 @@ class CommandPalette(QWidget):
     def _filter(self, text):
         q = (text or "").lower().strip()
         words = q.split()
+        recent = getattr(self, "_recent_labels", [])
         self.list.clear()
         ranked = []
         for i, (label, keys, _fn) in enumerate(self._cmds):
             hay = (label + " " + keys).lower()
             if words and not all(w in hay for w in words):
                 continue
-            score = 0 if (words and label.lower().startswith(words[0])) else 1
-            ranked.append((score, i, label))
-        ranked.sort(key=lambda t: (t[0], t[1]))
-        for _s, i, label in ranked[:40]:
+            # recency index: smaller = used more recently; commands never run sort after those that have
+            rank = recent.index(label) if label in recent else len(recent) + i
+            if not words:
+                score = 0           # empty query → pure most-recently-used order (then original order)
+            elif label.lower().startswith(words[0]):
+                score = 0
+            elif any(p.startswith(words[0]) for p in label.lower().split()):
+                score = 1
+            else:
+                score = 2
+            ranked.append((score, rank, i, label))
+        ranked.sort(key=lambda t: (t[0], t[1], t[2]))
+        for _s, _r, i, label in ranked[:40]:
             it = QListWidgetItem(label)
             it.setData(Qt.ItemDataRole.UserRole, i)
             self.list.addItem(it)
@@ -69,6 +96,7 @@ class CommandPalette(QWidget):
         self.close()
         if idx is None:
             return
+        self._remember(self._cmds[idx][0])   # float this command up next time
         try:
             self._cmds[idx][2]()
         except Exception:  # noqa: BLE001 — a command must never crash the browser
