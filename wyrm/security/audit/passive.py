@@ -78,6 +78,9 @@ def check_response(url: str, resp: dict) -> list[dict]:
     if "x-content-type-options" not in H:
         add("Missing X-Content-Type-Options: nosniff", _sev.default("missing-nosniff"),
             "Responses can be MIME-sniffed by the browser.")
+    if html and "referrer-policy" not in H:
+        add("Missing Referrer-Policy", _sev.default("missing-referrer-policy"),
+            "No Referrer-Policy header — full URLs (which may carry tokens/IDs) can leak to other sites via Referer.")
     if https and "strict-transport-security" not in H:
         add("Missing HSTS", _sev.default("missing-hsts"), "No Strict-Transport-Security header on an HTTPS response.")
     srv = str(H.get("server", ""))
