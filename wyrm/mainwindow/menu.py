@@ -288,6 +288,7 @@ class MenuMixin:
             ("Toggle full screen", "fullscreen f11", self._toggle_fullscreen),
             ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
             ("Print page", "pdf", self._print_page),
+            ("Save page as…", "download html", self._save_page),
             ("View page source", "html source", lambda: self.current_view() and self.open_url(
                 "view-source:" + self.current_view().url().toString(), new_tab=True)),
             ("Scan this page (security)", "analyze grade overview", lambda: (

@@ -425,6 +425,7 @@ class ChromeMixin:
             (["Ctrl+Shift+R", "Ctrl+F5"], self._hard_reload),
             (["Ctrl+Shift+A"], self._open_tab_search),
             (["Ctrl+K", "Ctrl+Shift+P"], self._open_command_palette),
+            (["Ctrl+S"], self._save_page),
             (["F11"], self._toggle_fullscreen),
             (["F1"], self.open_help),
             (["Ctrl+Shift+N"], self.open_private_window),
