@@ -219,6 +219,15 @@ class TabsMixin:
         self.tabbar.blockSignals(False)
         self._sync_vtabs()
 
+    TAB_COLORS = [("Blue", "#4c8dff"), ("Green", "#24a148"), ("Red", "#da1e28"),
+                  ("Amber", "#f1b000"), ("Purple", "#a56eff"), ("Teal", "#009d9a")]
+
+    def _set_tab_color(self, view, color):
+        """Tag a tab with a colour strip (lightweight grouping), or None to clear it."""
+        if view is not None:
+            view.tab_color = color
+            self.tabbar.update()
+
     def toggle_pin_tab(self, i: int):
         view = self.tabbar.tabData(i) if 0 <= i < self.tabbar.count() else None
         if view is None:
@@ -293,6 +302,11 @@ class TabsMixin:
                         lambda _c=False, j=i: self.toggle_pin_tab(j))
             a_copy = m.addAction("Copy tab address", lambda _c=False, v=view: self._copy_tab_url(v))
             a_copy.setEnabled(view is not None and view.url().toString().startswith(("http", "wyrm", "file")))
+            cmenu = m.addMenu("Tab color")
+            for cname, chex in self.TAB_COLORS:
+                cmenu.addAction(cname, lambda _c=False, v=view, h=chex: self._set_tab_color(v, h))
+            cmenu.addSeparator()
+            cmenu.addAction("None", lambda _c=False, v=view: self._set_tab_color(v, None))
             muted = view.page().isAudioMuted() if view is not None else False
             m.addAction("Unmute tab" if muted else "Mute tab", lambda _c=False, v=view: self._toggle_mute(v))
             m.addSeparator()

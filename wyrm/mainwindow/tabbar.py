@@ -11,6 +11,7 @@ Dragging a tab stays a normal reorder inside the strip (Qt handles it). Dragging
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QApplication, QTabBar
 
 _TEAR_MARGIN = 60   # px past the strip edge before a drag counts as "tear this tab off into a new window"
@@ -25,6 +26,24 @@ class TearOffTabBar(QTabBar):
         if e.button() == Qt.MouseButton.LeftButton:
             self._press_index = self.tabAt(e.position().toPoint())
         super().mousePressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        # draw a 3px colour strip at the top of any tab the user has assigned a colour (lightweight tab grouping)
+        p = None
+        for i in range(self.count()):
+            view = self.tabData(i)
+            color = getattr(view, "tab_color", None) if view is not None else None
+            if not color:
+                continue
+            r = self.tabRect(i)
+            if r.isNull():
+                continue
+            if p is None:
+                p = QPainter(self)
+            p.fillRect(r.left() + 3, r.top() + 2, r.width() - 6, 3, QColor(color))
+        if p is not None:
+            p.end()
 
     def _torn_off(self, pos) -> bool:
         # true when the pointer is dragged clear of the strip (so it's a tear-off, not an in-strip reorder)

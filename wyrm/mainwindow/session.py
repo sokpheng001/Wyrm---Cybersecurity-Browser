@@ -25,7 +25,8 @@ class SessionMixin:
             view = self.tabbar.tabData(i)
             u = view.url().toString()
             if u and u != "about:blank" and not u.startswith(("data:", "view-source:")):
-                out.append({"url": u, "pinned": self._is_pinned(view)})
+                out.append({"url": u, "pinned": self._is_pinned(view),
+                            "color": getattr(view, "tab_color", None)})
         return out
 
     def _save_session(self):
@@ -52,6 +53,8 @@ class SessionMixin:
             view = self.new_tab(QUrl(e["url"]))
             if e.get("pinned"):
                 view.pinned = True
+            if e.get("color"):
+                view.tab_color = e["color"]
         if self._pinned_count():
             self._resort_pinned()
             for i in range(self.tabbar.count()):   # apply the icon-only look to restored pinned tabs now
