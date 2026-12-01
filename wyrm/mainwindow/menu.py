@@ -337,6 +337,18 @@ class MenuMixin:
             url = v.url().toString()
             cmds.append((f"Switch to tab: {title}", "tab " + url,
                          lambda view=v: self.tabbar.setCurrentIndex(self._index_of(view))))
+        hist = getattr(self, "history_db", None)   # jump to a recently-visited page
+        if hist is not None and not self.tor and not self.private:
+            try:
+                for e in hist.entries(limit=40):
+                    u = e.get("url", "")
+                    if not u.startswith("http"):
+                        continue
+                    label = (e.get("title") or u)[:70]
+                    cmds.append((f"History: {label}", "history visited " + u,
+                                 lambda url=u: self.open_url(url, new_tab=True)))
+            except Exception:  # noqa: BLE001 — history is best-effort
+                pass
         return cmds
 
     def _open_settings(self):
