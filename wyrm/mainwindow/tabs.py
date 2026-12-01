@@ -472,6 +472,19 @@ class TabsMixin:
     def _toggle_fullscreen(self):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
 
+    def _toggle_reader(self):
+        """Reader mode: a clean, distraction-free view of the current article (toggles an in-page overlay)."""
+        v = self.current_view()
+        if v is None or v.url().scheme() not in ("http", "https"):
+            self.toast("Reader mode works on web articles.", 3000)
+            return
+        from ..browser.scripts import READER_JS
+
+        def done(res):
+            if res == "none":
+                self.toast("Couldn't find an article to show in reader mode.", 3000)
+        v.page().runJavaScript(READER_JS, 0, done)
+
     def _open_tab_search(self):
         """Ctrl+Shift+A: quick switcher across all open tabs (this window + same-profile windows)."""
         pop = getattr(self, "_tab_search_popup", None)

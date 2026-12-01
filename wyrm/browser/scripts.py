@@ -23,6 +23,7 @@ def _load(name: str) -> str:
 
 
 CITESEE_JS = _load("citesee.js")
+READER_JS = _load("reader.js")   # on-demand reader-mode overlay (run in the page's context)
 
 YOUTUBE_JS = _load("youtube.js")
 

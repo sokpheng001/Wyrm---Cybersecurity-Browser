@@ -1,0 +1,72 @@
+// Wyrm — reader mode (runs in the page's own context; no privileged chrome, so page content stays sandboxed).
+// Toggles a clean, distraction-free overlay built from the page's main article. Returns 'open' | 'closed' | 'none'.
+(function () {
+  var ID = "wyrm-reader-overlay";
+  var ex = document.getElementById(ID);
+  if (ex) { ex.remove(); document.documentElement.style.overflow = ""; return "closed"; }
+
+  function textLen(el) { try { return (el.innerText || "").length; } catch (e) { return 0; } }
+  var art = document.querySelector("article") || document.querySelector("main")
+            || document.querySelector("[role=main]");
+  if (!art) {                       // no semantic container: pick the densest block of paragraphs
+    var best = null, bestScore = 0, cands = document.querySelectorAll("div,section");
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i], ps = c.querySelectorAll("p").length;
+      if (ps < 2) continue;
+      var score = textLen(c) * Math.min(ps, 30);
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    art = best;
+  }
+  if (!art || textLen(art) < 200) return "none";
+
+  var title = ((document.querySelector("h1") || {}).innerText || document.title || "").trim();
+  var clone = art.cloneNode(true);
+  clone.querySelectorAll("script,style,noscript,iframe,form,button,input,select,textarea,nav,aside,"
+    + "header,footer,svg,video,audio,[role=navigation],[aria-hidden=true]").forEach(function (n) { n.remove(); });
+  clone.querySelectorAll("*").forEach(function (n) {
+    var s = (((n.className && n.className.toString ? n.className.toString() : "") + " " + (n.id || "")).toLowerCase());
+    if (/\b(ad|ads|advert|share|social|comment|promo|sidebar|related|newsletter|cookie|popup|subscribe)\b/.test(s))
+      n.remove();
+  });
+  clone.querySelectorAll("img").forEach(function (im) {
+    im.setAttribute("style", "max-width:100%;height:auto;border-radius:8px;margin:14px 0");
+    im.removeAttribute("onerror"); im.removeAttribute("onload");
+  });
+
+  var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var ov = document.createElement("div"); ov.id = ID;
+  ov.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;overflow:auto;"
+    + "background:" + (dark ? "#16161a" : "#faf9f7") + ";color:" + (dark ? "#e8e8ea" : "#1a1a1a")
+    + ";-webkit-font-smoothing:antialiased");
+  var bar = document.createElement("div");
+  bar.setAttribute("style", "position:fixed;top:14px;right:18px;z-index:1");
+  var close = document.createElement("button");
+  close.textContent = "✕ Close reader";
+  close.setAttribute("style", "font:14px system-ui,sans-serif;padding:7px 14px;border-radius:8px;border:1px solid "
+    + (dark ? "#444" : "#ccc") + ";background:" + (dark ? "#26262c" : "#fff") + ";color:inherit;cursor:pointer");
+  function shut() { var o = document.getElementById(ID); if (o) { o.remove(); document.documentElement.style.overflow = ""; } }
+  close.onclick = shut;
+  bar.appendChild(close);
+
+  var wrap = document.createElement("div");
+  wrap.setAttribute("style", "max-width:720px;margin:0 auto;padding:64px 24px 120px;"
+    + "font:19px/1.75 Georgia,'Times New Roman',serif");
+  var h = document.createElement("h1");
+  h.textContent = title;
+  h.setAttribute("style", "font:700 34px/1.25 system-ui,sans-serif;margin:0 0 26px");
+  wrap.appendChild(h);
+  wrap.insertAdjacentHTML("beforeend", clone.innerHTML);   // page's own content; scripts don't run via innerHTML
+  wrap.querySelectorAll("[onclick],[onload],[onerror],[onmouseover]").forEach(function (n) {
+    n.removeAttribute("onclick"); n.removeAttribute("onload"); n.removeAttribute("onerror"); n.removeAttribute("onmouseover");
+  });
+  wrap.querySelectorAll("a").forEach(function (a) { a.setAttribute("style", "color:" + (dark ? "#6ea8fe" : "#0b57d0")); });
+
+  ov.appendChild(bar); ov.appendChild(wrap);
+  document.documentElement.style.overflow = "hidden";
+  document.body.appendChild(ov);
+  document.addEventListener("keydown", function esc(e) {
+    if (e.key === "Escape") { shut(); document.removeEventListener("keydown", esc); }
+  });
+  return "open";
+})();

@@ -109,6 +109,7 @@ class MenuMixin:
         tools.addAction(za)
         tools.aboutToShow.connect(self._refresh_zoom_pct)
         tools.addAction("Full screen   F11", self._toggle_fullscreen)
+        tools.addAction("Reader mode   Ctrl+Alt+R", self._toggle_reader)
         tools.addSeparator()
         tools.addAction("Print…   Ctrl+P", self._print_page)
         tools.addAction("Save page as…", self._save_page)
@@ -307,6 +308,7 @@ class MenuMixin:
             ("Toggle full screen", "fullscreen f11", self._toggle_fullscreen),
             ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
             ("Toggle dark mode on websites", "theme night", self._toggle_web_dark),
+            ("Reader mode", "article read distraction-free clean", self._toggle_reader),
             ("Print page", "pdf", self._print_page),
             ("Save page as…", "download html", self._save_page),
             ("View page source", "html source", lambda: self.current_view() and self.open_url(
