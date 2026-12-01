@@ -536,8 +536,12 @@ class TabsMixin:
                                         theme.PALETTES[self.theme_name]["icon"]))
         self._update_shield_button()
         sec = getattr(self, "security", None)   # the one shared panel tracks the active tab's page-specific view
-        if sec is not None and not sec.isHidden() and sec.current_page() is sec.overview:
-            sec.overview.reflect_current()
+        if sec is not None and not sec.isHidden():
+            cur = sec.current_page()
+            if cur is sec.overview:
+                sec.overview.reflect_current()
+            elif cur is sec.dom:
+                sec.dom.reflect_current()
         self._analyze_paper(v, count_visit=False)
 
     def _sync_chrome(self):

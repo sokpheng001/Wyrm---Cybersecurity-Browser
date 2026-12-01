@@ -70,6 +70,20 @@ class DomTab(QWidget):
         v.addLayout(br)
         self._show()
 
+    def reflect_current(self):
+        """Keep the shared DOM panel pointing at the active tab: on a tab switch, clear stale results for the
+        previous page and prompt a re-scan (DOM analysis is heavier, so it's not auto-run)."""
+        view = self.win.current_view()
+        url = view.url().toString() if view else ""
+        if url == getattr(self, "url", None):
+            return
+        self.url = None
+        self.tree.clear()
+        if url.startswith("http"):
+            self.counts.setText("Press <b>Analyze this page</b> to scan the current tab's DOM.")
+        else:
+            self.counts.setText("Open an http(s) page to analyze it.")
+
     def analyze_current(self):
         view = self.win.current_view()
         if not view:
