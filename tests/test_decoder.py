@@ -46,6 +46,35 @@ def test_binary_output_falls_back_to_hex():
     assert t.transform("Gzip decompress (base64 in)", blob).startswith("hex: ")
 
 
+def _jwt(header, payload):
+    def seg(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return seg(header) + "." + seg(payload) + "."
+
+
+def test_smart_decode_recognizes_a_jwt():
+    tok = _jwt({"alg": "HS256", "typ": "JWT"}, {"sub": "42", "role": "admin"})
+    steps = t.smart_decode(tok)
+    assert steps and steps[0][0] == "JWT decode"
+    assert '"role": "admin"' in steps[0][1]
+    assert len(steps) == 1   # terminal: the decoded JSON isn't fed back through another decoder
+
+
+def test_smart_decode_jwt_does_not_false_match_dotted_text():
+    # a dotted, base64url-looking-but-not-JWT string must not be reported as a JWT
+    assert all(op != "JWT decode" for op, _ in t.smart_decode("abc.def.ghi"))
+    assert all(op != "JWT decode" for op, _ in t.smart_decode("1.2.3"))
+
+
+def test_smart_decode_still_chains_url_then_base64():
+    from urllib.parse import quote
+    inner = base64.b64encode(b"hello").decode()      # aGVsbG8=
+    steps = t.smart_decode(quote(inner, safe=""))     # URL-encoded base64 → URL decode, then Base64 decode
+    ops = [op for op, _ in steps]
+    assert "URL decode" in ops and "Base64 decode" in ops
+    assert steps[-1][1] == "hello"
+
+
 def test_bad_input_never_raises():
     for name in ("Gzip decompress (base64 in)", "Zlib/Deflate decompress (base64 in)",
                  "JWT decode", "Base64 decode"):

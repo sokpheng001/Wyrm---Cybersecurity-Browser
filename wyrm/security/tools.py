@@ -95,12 +95,28 @@ def transform(name: str, s: str) -> str:
         return f"[error] {e}"
 
 
+def _looks_like_jwt(s: str) -> bool:
+    """True only for a real JWT: header.payload[.signature] where both header and payload are base64url JSON and
+    the header is a JSON object carrying alg/typ. Strict enough that 'a.b.c' or a dotted version string won't match,
+    and that _jwt_decode (which json.loads both segments) can't raise on what this accepts."""
+    parts = s.split(".")
+    if len(parts) not in (2, 3) or not all(re.fullmatch(r"[A-Za-z0-9_-]+", p) for p in parts[:2]):
+        return False
+    try:
+        header, payload = json.loads(_b64d(parts[0])), json.loads(_b64d(parts[1]))
+    except (ValueError, binascii.Error):
+        return False
+    return isinstance(header, dict) and ("alg" in header or "typ" in header) and isinstance(payload, (dict, list))
+
+
 def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
-    """Repeatedly apply the decoder that seems to fit (URL → Base64 → HTML → hex)."""
+    """Repeatedly apply the decoder that seems to fit (JWT → URL → Base64 → HTML → hex)."""
     steps, cur = [], s.strip()
     for _ in range(max_steps):
         nxt = None
-        if re.search(r"%[0-9a-fA-F]{2}", cur):
+        if _looks_like_jwt(cur):
+            nxt = ("JWT decode", _jwt_decode(cur))   # terminal: the decoded JSON isn't fed back in
+        elif re.search(r"%[0-9a-fA-F]{2}", cur):
             nxt = ("URL decode", unquote(cur))
         elif re.fullmatch(r"(?:[A-Za-z0-9+/_\-]{4})+(?:[A-Za-z0-9+/_\-]{2,3}=?=?)?", cur) and len(cur) >= 8:
             d = _b64d(cur)
