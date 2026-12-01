@@ -629,6 +629,9 @@ class SensitiveFiles:
         "/web.config": (re.compile(r"<configuration", re.I), "medium"),
         "/server-status": (re.compile(r"Apache Server Status|Server uptime", re.I), "medium"),
         "/phpinfo.php": (re.compile(r">phpinfo\(\)<|PHP Version", re.I), "medium"),
+        "/swagger.json": (re.compile(r'"swagger"\s*:|"openapi"\s*:', re.I), "medium"),
+        "/openapi.json": (re.compile(r'"openapi"\s*:', re.I), "medium"),
+        "/api-docs": (re.compile(r'"swagger"\s*:|"openapi"\s*:', re.I), "medium"),
         "/.well-known/security.txt": (re.compile(r"Contact:", re.I), "info"),
     }
 
