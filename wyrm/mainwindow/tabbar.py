@@ -30,20 +30,14 @@ class TearOffTabBar(QTabBar):
     def paintEvent(self, e):
         super().paintEvent(e)
         # draw a 3px colour strip at the top of any tab the user has assigned a colour (lightweight tab grouping)
-        p = None
-        for i in range(self.count()):
-            view = self.tabData(i)
-            color = getattr(view, "tab_color", None) if view is not None else None
-            if not color:
-                continue
-            r = self.tabRect(i)
-            if r.isNull():
-                continue
-            if p is None:
-                p = QPainter(self)
-            p.fillRect(r.left() + 3, r.top() + 2, r.width() - 6, 3, QColor(color))
-        if p is not None:
-            p.end()
+        colored = [(i, getattr(self.tabData(i), "tab_color", None)) for i in range(self.count())]
+        colored = [(i, c) for i, c in colored if c and not self.tabRect(i).isNull()]
+        if not colored:
+            return
+        with QPainter(self) as p:
+            for i, color in colored:
+                r = self.tabRect(i)
+                p.fillRect(r.left() + 3, r.top() + 2, r.width() - 6, 3, QColor(color))
 
     def _torn_off(self, pos) -> bool:
         # true when the pointer is dragged clear of the strip (so it's a tear-off, not an in-strip reorder)
