@@ -262,6 +262,20 @@ class MenuMixin:
         outer.addLayout(foot)
         d.exec()
 
+    def _copy_all_tab_urls(self):
+        from PySide6.QtGui import QGuiApplication
+        urls = []
+        for i in range(self.tabbar.count()):
+            v = self.tabbar.tabData(i)
+            u = v.url().toString() if v else ""
+            if u.startswith("http"):
+                urls.append(u)
+        if urls:
+            QGuiApplication.clipboard().setText("\n".join(urls))
+            self.toast(f"Copied {len(urls)} tab URL(s)")
+        else:
+            self.toast("No web pages open to copy")
+
     def _open_command_palette(self):
         pal = getattr(self, "_cmd_palette", None)
         if pal is None:
@@ -279,6 +293,7 @@ class MenuMixin:
             ("New Tor window", "anonymous onion privacy", self.open_tor_window),
             ("Reopen closed tab", "restore undo", self.reopen_closed_tab),
             ("Search tabs", "switch find tab", self._open_tab_search),
+            ("Copy all tab URLs", "export links targets", self._copy_all_tab_urls),
             ("Reload page", "refresh", self._reload_or_stop),
             ("Hard reload (bypass cache)", "refresh force", self._hard_reload),
             ("Find in page", "search text", self._show_find),
