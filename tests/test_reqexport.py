@@ -60,6 +60,30 @@ def test_powershell_escapes_quotes_and_splits_content_type():
     assert "Invoke-WebRequest" in out
 
 
+def test_raw_http_request_line_host_and_length():
+    out = reqexport.to_code(REQ, "HTTP (raw)")
+    assert out.startswith("POST /login HTTP/1.1\r\n")
+    assert "Host: api.test\r\n" in out                 # kept, unlike the scripting exports
+    assert f"Content-Length: {len(REQ['body'].encode())}\r\n" in out   # recomputed to match the body
+    assert out.endswith("\r\n\r\n" + REQ["body"])
+    assert out.count("Content-Length:") == 1           # the stale '13' header is dropped, not duplicated
+
+
+def test_raw_http_adds_host_from_url_and_keeps_query():
+    req = {"method": "GET", "url": "https://x.test:8443/a?b=1&c=2", "headers": {}, "body": ""}
+    out = reqexport.to_code(req, "HTTP (raw)")
+    assert out.startswith("GET /a?b=1&c=2 HTTP/1.1\r\n")
+    assert "Host: x.test:8443\r\n" in out              # derived from the URL when absent from headers
+
+
+def test_raw_http_round_trips_through_parse_raw():
+    out = reqexport.to_code(REQ, "HTTP (raw)")
+    back = reqexport.parse_raw(out)
+    assert back["method"] == "POST"
+    assert back["url"] == "https://api.test/login"
+    assert back["body"] == REQ["body"]
+
+
 def test_unknown_language_raises():
     with pytest.raises(ValueError):
         reqexport.to_code(REQ, "COBOL")

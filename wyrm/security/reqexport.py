@@ -14,10 +14,11 @@ captured in the browser from a script or a terminal, the way Repeater/DevTools "
 from __future__ import annotations
 
 import json
+from urllib.parse import urlsplit
 
 from .tools import to_curl
 
-LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "PowerShell"]
+LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "PowerShell", "HTTP (raw)"]
 
 # headers a client computes for itself; exporting them only breaks the copy (wrong length, stale host after edits)
 _SKIP = {"content-length", "host", "connection", "accept-encoding"}
@@ -60,10 +61,33 @@ def _ps(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"   # PowerShell single-quoted: only ' needs doubling
 
 
+def _raw_http(req: dict) -> str:
+    """Serialize the request as a raw HTTP/1.1 message — the inverse of parse_raw. Unlike the scripting exports,
+    this keeps the Host header (required by HTTP/1.1) and recomputes Content-Length so it matches the body,
+    so the result can be pasted straight into Repeater/Intruder or another raw-request tool."""
+    method = (req.get("method") or "GET").upper()
+    url, body = req.get("url", ""), req.get("body") or ""
+    u = urlsplit(url)
+    target = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    headers = dict(req.get("headers") or {})
+    lines = [f"{method} {target} HTTP/1.1"]
+    if not any(k.lower() == "host" for k in headers) and u.hostname:
+        lines.append("Host: " + u.hostname + (f":{u.port}" if u.port else ""))
+    for k, v in headers.items():
+        if k.lower() == "content-length":   # recomputed below so it always matches the body
+            continue
+        lines.append(f"{k}: {v}")
+    if body:
+        lines.append(f"Content-Length: {len(body.encode('utf-8'))}")
+    return "\r\n".join(lines) + "\r\n\r\n" + body
+
+
 def to_code(req: dict, lang: str) -> str:
     method = (req.get("method") or "GET").upper()
     url, body = req.get("url", ""), req.get("body") or ""
     hdrs = _export_headers(req)
+    if lang == "HTTP (raw)":
+        return _raw_http(req)
     if lang == "cURL":
         return to_curl(method, url, hdrs, body or None)
     if lang == "Python (requests)":
