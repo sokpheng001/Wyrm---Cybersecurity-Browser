@@ -105,6 +105,26 @@ class OverviewTab(QWidget):
         if self.auto.isChecked() and self.win.engagement and self.win.engagement.in_scope(host):
             self.analyze_current()
 
+    def reflect_current(self):
+        """Keep the single Overview panel tracking the active tab: when the user switches tabs (and is looking at
+        Overview), show which page is current and, if auto-analyze is on and the page already changed, analyze it."""
+        view = self.win.current_view()
+        url = view.url().toString() if view else ""
+        if not url.startswith("http"):
+            self.target.setText("Open an http(s) page to analyze it.")
+            self._paint_grade("–")
+            self.summary.setText("")
+            return
+        if url == getattr(self, "url", None):
+            return                               # already showing this page
+        if self.auto.isChecked():
+            self.analyze_current()
+        else:                                    # show which page is current; let the user press Analyze
+            self.target.setText(f"<b>{escape(urlparse(url).hostname or url)}</b><br><span style='color:gray'>"
+                                f"{escape(url[:120])}</span>")
+            self._paint_grade("–")
+            self.summary.setText("Press <b>Analyze this page</b> for the current tab.")
+
     def analyze_current(self):
         view = self.win.current_view()
         if not view:

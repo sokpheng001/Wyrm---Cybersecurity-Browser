@@ -535,6 +535,9 @@ class TabsMixin:
         self.b_reload.setIcon(make_icon("stop" if v in self._loading_views else "reload",
                                         theme.PALETTES[self.theme_name]["icon"]))
         self._update_shield_button()
+        sec = getattr(self, "security", None)   # the one shared panel tracks the active tab's page-specific view
+        if sec is not None and not sec.isHidden() and sec.current_page() is sec.overview:
+            sec.overview.reflect_current()
         self._analyze_paper(v, count_visit=False)
 
     def _sync_chrome(self):
