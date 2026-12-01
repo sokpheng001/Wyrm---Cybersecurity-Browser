@@ -22,6 +22,10 @@ ADVICE = {
     "csrf": ("Enforce an anti-CSRF token on every state-changing request (synchronizer-token or double-submit), "
              "reject requests whose token is missing or wrong, and set session cookies to SameSite=Lax/Strict.",
              ["https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"]),
+    "exposed-file": ("Don't deploy VCS metadata (.git/.svn), environment files (.env), editor/OS files (.DS_Store) "
+                     "or backups to the web root; block them at the server and remove them from the document root. "
+                     "Rotate any credentials that were exposed.",
+                     ["https://owasp.org/www-community/attacks/Forced_browsing"]),
     "http-methods": ("Disable HTTP methods the app doesn't need (especially TRACE and WebDAV verbs like PUT/DELETE) "
                      "at the web server, and require authentication/authorization for any that stay.",
                      ["https://owasp.org/www-community/attacks/Cross_Site_Tracing"]),

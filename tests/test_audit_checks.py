@@ -697,3 +697,50 @@ def test_csrf_skipped_without_token_field():
 
 def test_csrf_registered():
     assert any(getattr(c, "key", "") == "csrf" for c in chk.standard(True))
+
+
+# ---------------------------------------------------------------- sensitive files
+def _file_send(files):
+    """bound-send whose .send_method('GET',u,..) returns a 200 with body for paths in `files`, else 404."""
+    def bound(u, h, b):
+        return {"status": 200, "headers": {}, "text": "", "url": u}
+    def sm(m, u, h, b):
+        for path, body in files.items():
+            if u.endswith(path):
+                return {"status": 200, "headers": {}, "text": body, "url": u}
+        return {"status": 404, "headers": {}, "text": "not found", "url": u}
+    bound.send_method = sm
+    return bound
+
+
+def test_exposed_git_detected():
+    c = chk.SensitiveFiles()
+    f = c.run_request("GET", "https://t/app", {}, "", _file_send({"/.git/HEAD": "ref: refs/heads/main\n"}),
+                      {}, "r")
+    assert f is not None and f["check"] == "exposed-file" and f["param"] == "/.git/HEAD"
+
+
+def test_exposed_env_detected():
+    c = chk.SensitiveFiles()
+    f = c.run_request("GET", "https://t/", {}, "", _file_send({"/.env": "SECRET_KEY=abc\nDB_PASS=x\n"}), {}, "r")
+    assert f is not None and f["severity"] == "high"
+
+
+def test_no_false_positive_on_spa_catchall():
+    c = chk.SensitiveFiles()
+    # every path returns a 200 HTML app shell with no signature match → nothing flagged
+    def bound(u, h, b): return {"status": 200, "headers": {}, "text": "<html>app</html>", "url": u}
+    def sm(m, u, h, b): return {"status": 200, "headers": {}, "text": "<html>app</html>", "url": u}
+    bound.send_method = sm
+    assert c.run_request("GET", "https://t/", {}, "", bound, {}, "r") is None
+
+
+def test_exposed_file_probes_each_origin_once():
+    c = chk.SensitiveFiles()
+    send = _file_send({"/.git/HEAD": "ref: refs/heads/main"})
+    assert c.run_request("GET", "https://t/a", {}, "", send, {}, "r") is not None
+    assert c.run_request("GET", "https://t/b", {}, "", send, {}, "r") is None   # same origin: not re-probed
+
+
+def test_exposed_file_registered():
+    assert any(getattr(c, "key", "") == "exposed-file" for c in chk.standard(True))

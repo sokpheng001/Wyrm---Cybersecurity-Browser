@@ -614,6 +614,51 @@ class CsrfTokenEnforcement:
         return None
 
 
+class SensitiveFiles:
+    """Probe a small set of well-known sensitive paths at the target's origin (/.git/HEAD, /.env, backups, status
+    pages) and report any that are actually exposed — a common, high-impact finding. Each hit is confirmed by a
+    content signature so SPA catch-all 200s don't cause false positives. Probed once per origin, with GET."""
+
+    key, title, severity = "exposed-file", "Sensitive file exposed", "high"
+    # path -> (regex the body must match, severity)
+    _PATHS = {
+        "/.git/HEAD": (re.compile(r"^ref:\s+refs/|^[0-9a-f]{40}", re.I), "high"),
+        "/.env": (re.compile(r"(?m)^[A-Z][A-Z0-9_]+\s*=", ), "high"),
+        "/.svn/entries": (re.compile(r"^\d+\s"), "medium"),
+        "/.DS_Store": (re.compile(r"Bud1", re.I), "low"),
+        "/web.config": (re.compile(r"<configuration", re.I), "medium"),
+        "/server-status": (re.compile(r"Apache Server Status|Server uptime", re.I), "medium"),
+        "/phpinfo.php": (re.compile(r">phpinfo\(\)<|PHP Version", re.I), "medium"),
+        "/.well-known/security.txt": (re.compile(r"Contact:", re.I), "info"),
+    }
+
+    def __init__(self):
+        self._done = set()   # origins already probed (benign if raced under concurrency)
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        send_method = getattr(send, "send_method", None)
+        if send_method is None:
+            return None
+        from urllib.parse import urlsplit, urlunsplit
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return None
+        origin = (parts.scheme, parts.netloc)
+        if origin in self._done:
+            return None
+        self._done.add(origin)
+        for path, (sig, sev) in self._PATHS.items():
+            u = urlunsplit((parts.scheme, parts.netloc, path, "", ""))
+            r = send_method("GET", u, headers, "")
+            if r and r.get("status") == 200 and sig.search(r.get("text", "") or ""):
+                return {"check": self.key, "title": self.title, "severity": sev, "confidence": "firm",
+                        "loc": "path", "param": path, "payload": "GET " + path,
+                        "evidence": f"{path} is reachable and returns its expected content — it should not be "
+                                    "web-accessible." if sev != "info" else f"{path} is published (informational).",
+                        "status": 200, "url": u}
+        return None
+
+
 class DangerousHttpMethods:
     """Request-level: ask the server which methods it allows (OPTIONS) and whether TRACE is enabled. Safe, read-only
     probes — TRACE just echoes the request (Cross-Site Tracing) and OPTIONS is a metadata query; we never send
@@ -656,7 +701,7 @@ def standard(time_based: bool = True) -> list:
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
-            DangerousHttpMethods(), CsrfTokenEnforcement()]
+            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles()]
 
 
 ALL_CHECKS = standard(True)
