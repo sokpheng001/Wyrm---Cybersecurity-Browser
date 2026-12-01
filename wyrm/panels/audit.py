@@ -72,12 +72,12 @@ class AuditTab(QWidget):
         self._ui_refresh.timeout.connect(self._flush_ui_refresh)
 
         v = QVBoxLayout(self)
+        from ..security.audit import checks as _checks
+        _covers = ", ".join(_checks.catalog())   # auto-generated so it never drifts from the real check set
         intro = QLabel("<b>Audit</b> — active vulnerability scan of one request. From the <b>Proxy</b> history or "
-                       "<b>Repeater</b>, right-click → <b>Scan this request</b>. It fuzzes each parameter and URL "
-                       "path segment for reflected XSS, SQL injection (error / blind boolean / blind time-based), "
-                       "command injection, SSRF (incl. cloud metadata), SSTI, path traversal, XXE, CORS and "
-                       "host-header injection, GraphQL introspection, open redirect and CRLF — plus passive checks "
-                       "for exposed secrets, tokens, cards, weak JWTs, mixed content and missing CSRF tokens. "
+                       "<b>Repeater</b>, right-click → <b>Scan this request</b>. It fuzzes each parameter, URL path "
+                       "segment, cookie and header for: " + _covers + " — plus passive checks for exposed secrets, "
+                       "tokens, cards, weak JWTs, mixed content, security headers and more. "
                        "Active scanning only runs on hosts in your engagement scope.")
         intro.setObjectName("Muted")
         intro.setWordWrap(True)

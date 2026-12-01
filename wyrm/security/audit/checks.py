@@ -705,3 +705,16 @@ def standard(time_based: bool = True) -> list:
 
 
 ALL_CHECKS = standard(True)
+
+
+def catalog() -> list[str]:
+    """Distinct active-check titles (for 'what this scans for' UI/docs), in run order, de-duplicated — the SQLi
+    variants collapse to one entry."""
+    seen, out = set(), []
+    for c in ALL_CHECKS:
+        t = getattr(c, "title", "")
+        base = t.split(" (")[0]   # "SQL injection (error-based)" → "SQL injection"
+        if base and base not in seen:
+            seen.add(base)
+            out.append(base)
+    return out

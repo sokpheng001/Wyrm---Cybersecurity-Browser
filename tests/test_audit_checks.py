@@ -744,3 +744,10 @@ def test_exposed_file_probes_each_origin_once():
 
 def test_exposed_file_registered():
     assert any(getattr(c, "key", "") == "exposed-file" for c in chk.standard(True))
+
+
+def test_catalog_lists_distinct_checks():
+    cat = chk.catalog()
+    assert "NoSQL injection" in cat and "XPath injection" in cat and "Sensitive file exposed" in cat
+    assert cat.count("SQL injection") == 1          # error/blind variants collapse to one entry
+    assert len(cat) == len(set(cat)) and len(cat) >= 15
