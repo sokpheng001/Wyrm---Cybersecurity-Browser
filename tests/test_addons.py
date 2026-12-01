@@ -132,3 +132,27 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{len(fns) - failed}/{len(fns)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_example_endpoint_tracker_addon():
+    import types as _t
+    from PySide6.QtWidgets import QApplication
+    from wyrm.security import mitm
+    app = QApplication.instance() or QApplication([])          # QTreeWidget needs a QApplication
+    fake = _t.SimpleNamespace(request_rewriters=[], response_rewriters=[], response_observers=[], flows=[])
+    old = mitm.ACTIVE
+    mitm.ACTIVE = fake
+    try:
+        mod = _load_example(os.path.join("endpoint-tracker", "main.py"))
+        ctx, win = _ctx()
+        mod.register(ctx)
+        assert fake.response_observers, "add-on attached a response observer"
+        observe = fake.response_observers[0]
+        observe({"url": "https://shop.test/api/cart"})
+        observe({"url": "https://shop.test/api/cart"})          # duplicate: not added twice
+        observe({"url": "https://shop.test/login"})
+        eps = ctx.storage["endpoints"]["shop.test"]
+        assert sorted(eps) == ["/api/cart", "/login"]
+        assert ctx._tabs and ctx._tabs[0][0] == "Endpoints"     # it added a tab
+    finally:
+        mitm.ACTIVE = old

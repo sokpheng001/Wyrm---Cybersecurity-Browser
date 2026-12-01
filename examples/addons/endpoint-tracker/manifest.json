@@ -1,0 +1,8 @@
+{
+  "name": "Endpoint Tracker",
+  "version": "1.0.0",
+  "entry": "main.py",
+  "author": "ByKh R&D Group",
+  "description": "Records every URL path seen per host and notifies you the first time a new endpoint appears while you browse; lists them all in a tab.",
+  "permissions": ["proxy", "ui"]
+}
