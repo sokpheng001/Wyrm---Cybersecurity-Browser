@@ -21,6 +21,16 @@ def test_lists_are_non_empty_and_stringy():
         assert p.META[name].strip()
 
 
+def test_scanner_injection_families_have_intruder_payloads():
+    """Keep the Intruder payload sets in parity with the active scanner's injection checks — every family the
+    scanner tests for should also have payloads a tester can fuzz with by hand."""
+    families = ("XSS", "SQL injection", "NoSQL injection", "LDAP injection", "XPath injection",
+                "Command injection", "SSTI", "CRLF injection", "XXE")
+    names = set(p.LISTS)
+    for fam in families:
+        assert any(n == fam or n.startswith(fam + " ") for n in names), f"no Intruder payload set for {fam}"
+
+
 def test_numbers_ranges():
     assert p.numbers(1, 5) == ["1", "2", "3", "4", "5"]
     assert p.numbers(0, 10, 5) == ["0", "5", "10"]
