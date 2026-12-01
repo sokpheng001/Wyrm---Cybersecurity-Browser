@@ -22,6 +22,10 @@ ADVICE = {
     "csrf": ("Enforce an anti-CSRF token on every state-changing request (synchronizer-token or double-submit), "
              "reject requests whose token is missing or wrong, and set session cookies to SameSite=Lax/Strict.",
              ["https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"]),
+    "jwt-none": ("Reject tokens whose header alg is 'none' and pin the expected algorithm server-side; verify every "
+                 "JWT's signature with the correct key before trusting any claim. Never let the token choose the "
+                 "algorithm.",
+                 ["https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html"]),
     "exposed-file": ("Don't deploy VCS metadata (.git/.svn), environment files (.env), editor/OS files (.DS_Store) "
                      "or backups to the web root; block them at the server and remove them from the document root. "
                      "Rotate any credentials that were exposed.",

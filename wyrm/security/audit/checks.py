@@ -614,6 +614,71 @@ class CsrfTokenEnforcement:
         return None
 
 
+_JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*")
+
+
+def _b64url_nopad(raw: bytes) -> str:
+    import base64
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+class JwtNoneAlg:
+    """Defensive check: if the request authenticates with a JWT, forge an unsigned copy (alg:none, same payload,
+    empty signature) and resend once. If the server still accepts it (same success page, not 401/403), it isn't
+    verifying the signature — a critical auth bypass. One scope-gated request; the token value is only weakened,
+    never escalated."""
+
+    key, title, severity = "jwt-none", "JWT accepted with alg:none (signature not verified)", "high"
+
+    def _find_jwt(self, headers, body):
+        for k, v in (headers or {}).items():
+            if k.lower() == "authorization":
+                m = _JWT_RE.search(v)
+                if m:
+                    return ("header", k, v, m.group(0))
+            if k.lower() == "cookie":
+                m = _JWT_RE.search(v)
+                if m:
+                    return ("cookie", k, v, m.group(0))
+        return None
+
+    def _forge(self, jwt: str) -> str | None:
+        import base64
+        import json
+        parts = jwt.split(".")
+        if len(parts) < 2:
+            return None
+        try:
+            pad = parts[1] + "=" * (-len(parts[1]) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(pad))
+        except Exception:  # noqa: BLE001
+            return None
+        header = _b64url_nopad(json.dumps({"alg": "none", "typ": "JWT"}).encode())
+        body = _b64url_nopad(json.dumps(payload, separators=(",", ":")).encode())
+        return f"{header}.{body}."   # empty signature
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if not baseline:
+            return None
+        found = self._find_jwt(headers, body)
+        if not found:
+            return None
+        loc, key, val, jwt = found
+        forged = self._forge(jwt)
+        if not forged or forged == jwt:
+            return None
+        h = dict(headers)
+        h[key] = val.replace(jwt, forged)
+        r = send(url, h, body)
+        if r and r.get("status") not in (401, 403) and _similar(r, baseline):
+            return {"check": self.key, "title": self.title, "severity": "high", "confidence": "firm",
+                    "loc": "request", "param": key, "payload": "alg:none forged token",
+                    "evidence": f"The request was still accepted with a JWT re-signed as alg:none (in {loc} "
+                                f"{key}) — the server isn't verifying the token signature. Critical auth bypass.",
+                    "status": r.get("status"), "url": url}
+        return None
+
+
 class SensitiveFiles:
     """Probe a small set of well-known sensitive paths at the target's origin (/.git/HEAD, /.env, backups, status
     pages) and report any that are actually exposed — a common, high-impact finding. Each hit is confirmed by a
@@ -704,7 +769,7 @@ def standard(time_based: bool = True) -> list:
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
-            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles()]
+            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg()]
 
 
 ALL_CHECKS = standard(True)

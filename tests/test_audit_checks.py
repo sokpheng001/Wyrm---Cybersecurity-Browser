@@ -768,3 +768,40 @@ def test_subdomain_takeover_no_false_positive():
     from wyrm.security.audit import passive
     r = {"status": 404, "headers": {}, "text": "<html>Page not found</html>", "set_cookie": []}
     assert not any("takeover" in f["title"].lower() for f in passive.check_response("https://t/", r))
+
+
+# ---------------------------------------------------------------- JWT alg:none
+def _mk_bearer_jwt(payload):
+    import base64, json
+    def b(d): return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return b({"alg": "HS256", "typ": "JWT"}) + "." + b(payload) + ".sIgNaTuRe"
+
+
+def test_jwt_none_accepted_flagged():
+    c = chk.JwtNoneAlg()
+    jwt = _mk_bearer_jwt({"sub": "admin"})
+    base = {"status": 200, "headers": {}, "text": "Welcome admin " * 30, "url": "http://t/me"}
+    def send(u, h, b):
+        # server accepts the forged alg:none token → same success page
+        return {"status": 200, "headers": {}, "text": "Welcome admin " * 30, "url": u}
+    f = c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", send, base, "r")
+    assert f is not None and f["check"] == "jwt-none" and f["severity"] == "high"
+
+
+def test_jwt_none_rejected_no_finding():
+    c = chk.JwtNoneAlg()
+    jwt = _mk_bearer_jwt({"sub": "admin"})
+    base = {"status": 200, "headers": {}, "text": "Welcome admin " * 30, "url": "http://t/me"}
+    def send(u, h, b):
+        return {"status": 401, "headers": {}, "text": "Unauthorized", "url": u}
+    assert c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", send, base, "r") is None
+
+
+def test_jwt_none_skipped_without_token():
+    c = chk.JwtNoneAlg()
+    base = {"status": 200, "headers": {}, "text": "ok", "url": "http://t/"}
+    assert c.run_request("GET", "http://t/", {}, "", lambda u, h, b: base, base, "r") is None
+
+
+def test_jwt_none_registered():
+    assert any(getattr(c, "key", "") == "jwt-none" for c in chk.standard(True))
