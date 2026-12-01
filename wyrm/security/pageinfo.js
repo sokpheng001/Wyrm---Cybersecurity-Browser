@@ -15,6 +15,11 @@
   const scripts = Array.from(document.scripts);
   r.scripts = scripts.map((s) => s.src).filter(Boolean).slice(0, 200);
   r.inline = scripts.filter((s) => !s.src).map((s) => s.textContent.slice(0, 150000)).slice(0, 40);
+  // cross-origin scripts loaded without Subresource Integrity (a compromised CDN could serve malicious code)
+  r.noSri = scripts.filter(function (s) {
+    if (!s.src || s.integrity) return false;
+    try { return new URL(s.src).origin !== location.origin; } catch (e) { return false; }
+  }).map((s) => s.src).slice(0, 60);
   const meta = document.querySelector("meta[name=generator]");
   r.generator = meta ? meta.content : "";
 

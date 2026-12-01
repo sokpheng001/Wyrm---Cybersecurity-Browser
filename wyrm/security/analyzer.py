@@ -274,6 +274,12 @@ def check_page(page: dict) -> list[dict]:
     if js_sess:
         out.append(issue("Cookies", "Session-like cookies readable from JavaScript", "medium",
                          "These cookies lack HttpOnly, so an XSS can steal them.", ", ".join(js_sess)))
+    no_sri = page.get("noSri", [])
+    if no_sri:
+        out.append(issue(P, "External script without Subresource Integrity (SRI)", "low",
+                         "Cross-origin <script> tags are loaded without an integrity hash — if that host (e.g. a "
+                         "CDN) is compromised, it can serve malicious code to this page. Add an integrity + "
+                         "crossorigin attribute.", "; ".join(no_sri[:6])))
     return out
 
 

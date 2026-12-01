@@ -46,3 +46,15 @@ if __name__ == "__main__":
             failed += 1; print(f"FAIL {fn.__name__}"); traceback.print_exc()
     print(f"\n{len(fns) - failed}/{len(fns)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_external_script_without_sri_flagged():
+    out = check_page({"noSri": ["https://cdn.example.com/lib.js"]})
+    titles = [i["title"] for i in out]
+    assert any("Subresource Integrity" in t for t in titles), titles
+    sri = next(i for i in out if "Subresource Integrity" in i["title"])
+    assert sri["severity"] == "low"
+
+
+def test_no_sri_finding_when_all_scripts_have_integrity():
+    assert not any("Subresource Integrity" in i["title"] for i in check_page({"noSri": []}))
