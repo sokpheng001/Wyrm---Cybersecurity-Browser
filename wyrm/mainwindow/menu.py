@@ -322,6 +322,14 @@ class MenuMixin:
         for name in names:   # open any security tool by name
             info = toolnav.TOOL_INFO.get(name, ("", ""))
             cmds.append((f"Open {name}", "tool security " + info[1], lambda n=name: self.security.show_tab(n)))
+        for i in range(self.tabbar.count()):   # switch to any open tab
+            v = self.tabbar.tabData(i)
+            if v is None:
+                continue
+            title = (self.tabbar.tabText(i) or v.title() or "Tab").strip() or "Tab"
+            url = v.url().toString()
+            cmds.append((f"Switch to tab: {title}", "tab " + url,
+                         lambda view=v: self.tabbar.setCurrentIndex(self._index_of(view))))
         return cmds
 
     def _open_settings(self):
