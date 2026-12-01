@@ -170,6 +170,11 @@ class BrowserView(QWebEngineView):
                                lambda q=sel, e=web: self.win.open_url(e.url(q), new_tab=True))
                 menu.addAction(f"Search vulnerabilities for “{short}”",
                                lambda q=sel: self.win.open_url(engines.SECURITY.url(q), new_tab=True))
+            # hand the selection to a security tool (decode a token, identify/compute a hash)
+            tt = getattr(self.win.security, "tools_tab", None) if hasattr(self.win, "security") else None
+            if tt is not None:
+                menu.addAction("Decode selection (Decoder)", lambda t=sel: tt.send_to_decoder(t))
+                menu.addAction("Hash / identify selection (Hash)", lambda t=sel: tt.send_to_hash(t))
         # paste without formatting, for editable fields
         if editable:
             menu.addAction("Paste as plain text", lambda: page.triggerAction(WA.PasteAndMatchStyle))

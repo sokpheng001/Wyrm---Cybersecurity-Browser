@@ -74,6 +74,19 @@ class ToolsTab(QWidget):
         if remember and settings is not None:
             settings.setValue("tools/last", name)   # reopen on the sub-tool used last
 
+    def send_to_decoder(self, text: str):
+        """Open the Decoder with `text` filled in and smart-decoded (used by the page's 'Decode selection')."""
+        self._select_tool("Decoder")
+        self.d_in.setPlainText(text or "")
+        self._smart()
+        self.win.security.show_tab("Tools")
+
+    def send_to_hash(self, text: str):
+        """Open the Hash tool with `text` filled in (identify a hash / hash the text)."""
+        self._select_tool("Hash")
+        self.h_in.setText((text or "").strip())
+        self.win.security.show_tab("Tools")
+
     # ---------------------------------------------------------------- AI Triage (scope-gated, HITL)
     def _triage(self):
         w = QWidget()
