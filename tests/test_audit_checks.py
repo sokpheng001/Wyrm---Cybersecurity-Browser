@@ -367,6 +367,24 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_missing_coop_on_html_only():
+    from wyrm.security.audit import passive
+    html = {"content-type": "text/html"}
+    # HTML page without COOP → flagged (info)
+    out = passive.check_response("https://app.test/", {"headers": html, "status": 200, "text": "<h1>hi</h1>"})
+    coop = [f for f in out if "Cross-Origin-Opener-Policy" in f["title"]]
+    assert coop and coop[0]["severity"] == "info"
+    # COOP present → not flagged
+    ok = passive.check_response("https://app.test/",
+                                {"headers": {**html, "cross-origin-opener-policy": "same-origin"},
+                                 "status": 200, "text": "<h1>hi</h1>"})
+    assert not any("Cross-Origin-Opener-Policy" in f["title"] for f in ok)
+    # non-HTML (e.g. an API/JSON response) → not flagged, to keep noise down
+    js = passive.check_response("https://app.test/data.json",
+                                {"headers": {"content-type": "application/json"}, "status": 200, "text": "{}"})
+    assert not any("Cross-Origin-Opener-Policy" in f["title"] for f in js)
+
+
 def test_passive_flags_jwt_without_exp_low():
     from wyrm.security.audit import passive
     tok = _make_jwt({"alg": "HS256", "typ": "JWT"}, {"sub": "u1"})   # no exp

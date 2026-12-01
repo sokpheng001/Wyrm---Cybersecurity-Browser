@@ -102,6 +102,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "restricted for the page or its iframes.")
     if https and "strict-transport-security" not in H:
         add("Missing HSTS", _sev.default("missing-hsts"), "No Strict-Transport-Security header on an HTTPS response.")
+    if html and "cross-origin-opener-policy" not in H:
+        add("Missing Cross-Origin-Opener-Policy", _sev.default("missing-coop"),
+            "No Cross-Origin-Opener-Policy header — the page shares its browsing-context group with cross-origin "
+            "windows it opens or that open it, which weakens isolation against cross-window attacks (XS-Leaks). "
+            "Set 'Cross-Origin-Opener-Policy: same-origin' on top-level documents.")
     srv = str(H.get("server", ""))
     if re.search(r"\d+\.\d+", srv):
         add("Server version disclosure", _sev.default("server-version"), f"Server: {srv}")
