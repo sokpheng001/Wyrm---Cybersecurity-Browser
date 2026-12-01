@@ -40,18 +40,24 @@
     + "background:" + (dark ? "#16161a" : "#faf9f7") + ";color:" + (dark ? "#e8e8ea" : "#1a1a1a")
     + ";-webkit-font-smoothing:antialiased");
   var bar = document.createElement("div");
-  bar.setAttribute("style", "position:fixed;top:14px;right:18px;z-index:1");
-  var close = document.createElement("button");
-  close.textContent = "✕ Close reader";
-  close.setAttribute("style", "font:14px system-ui,sans-serif;padding:7px 14px;border-radius:8px;border:1px solid "
-    + (dark ? "#444" : "#ccc") + ";background:" + (dark ? "#26262c" : "#fff") + ";color:inherit;cursor:pointer");
+  bar.setAttribute("style", "position:fixed;top:14px;right:18px;z-index:1;display:flex;gap:8px");
+  var btnStyle = "font:14px system-ui,sans-serif;padding:7px 12px;border-radius:8px;border:1px solid "
+    + (dark ? "#444" : "#ccc") + ";background:" + (dark ? "#26262c" : "#fff") + ";color:inherit;cursor:pointer";
+  function mkBtn(label) { var b = document.createElement("button"); b.textContent = label; b.setAttribute("style", btnStyle); return b; }
   function shut() { var o = document.getElementById(ID); if (o) { o.remove(); document.documentElement.style.overflow = ""; } }
+  var fs = 19;
+  var smaller = mkBtn("A−"), bigger = mkBtn("A+"), close = mkBtn("✕ Close");
   close.onclick = shut;
-  bar.appendChild(close);
 
   var wrap = document.createElement("div");
+  function applyFs() { wrap.style.fontSize = fs + "px"; try { localStorage.setItem("wyrm.reader.fs", fs); } catch (e) {} }
+  try { var saved = parseInt(localStorage.getItem("wyrm.reader.fs"), 10); if (saved >= 13 && saved <= 30) fs = saved; } catch (e) {}
+  smaller.onclick = function () { fs = Math.max(13, fs - 1); applyFs(); };
+  bigger.onclick = function () { fs = Math.min(30, fs + 1); applyFs(); };
+  bar.appendChild(smaller); bar.appendChild(bigger); bar.appendChild(close);
+
   wrap.setAttribute("style", "max-width:720px;margin:0 auto;padding:64px 24px 120px;"
-    + "font:19px/1.75 Georgia,'Times New Roman',serif");
+    + "font:" + fs + "px/1.75 Georgia,'Times New Roman',serif");
   var h = document.createElement("h1");
   h.textContent = title;
   h.setAttribute("style", "font:700 34px/1.25 system-ui,sans-serif;margin:0 0 26px");
