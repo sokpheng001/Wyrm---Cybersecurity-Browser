@@ -110,6 +110,7 @@ class MenuMixin:
         tools.aboutToShow.connect(self._refresh_zoom_pct)
         tools.addAction("Full screen   F11", self._toggle_fullscreen)
         tools.addAction("Reader mode   Ctrl+Alt+R", self._toggle_reader)
+        tools.addAction("Keyboard shortcuts   Ctrl+/", self._show_shortcuts)
         tools.addSeparator()
         tools.addAction("Print…   Ctrl+P", self._print_page)
         tools.addAction("Save page as…", self._save_page)
@@ -281,6 +282,42 @@ class MenuMixin:
         else:
             self.toast("No web pages open to copy")
 
+    _SHORTCUTS = [
+        ("Tabs & windows", [
+            ("Ctrl+T", "New tab"), ("Ctrl+N", "New window"), ("Ctrl+Shift+N", "Private window"),
+            ("Ctrl+W", "Close tab"), ("Ctrl+Shift+T", "Reopen closed tab"),
+            ("Ctrl+Tab", "Next tab"), ("Ctrl+Shift+Tab", "Previous tab"),
+            ("Ctrl+1…8", "Go to tab"), ("Ctrl+9", "Last tab"), ("Ctrl+Shift+A", "Search tabs")]),
+        ("Navigation", [
+            ("Ctrl+L", "Focus address bar"), ("Alt+←/→", "Back / forward"), ("F5", "Reload"),
+            ("Ctrl+Shift+R", "Hard reload"), ("Alt+Home", "Home"), ("Esc", "Stop")]),
+        ("Page", [
+            ("Ctrl+F", "Find in page"), ("Ctrl+G", "Find next"), ("Ctrl + / Ctrl -", "Zoom in / out"),
+            ("Ctrl+0", "Reset zoom"), ("Ctrl+Alt+R", "Reader mode"), ("Ctrl+S", "Save page"),
+            ("Ctrl+P", "Print"), ("Ctrl+U", "View source"), ("F12", "Developer tools")]),
+        ("Tools", [
+            ("Ctrl+K", "Command palette"), ("Ctrl+Shift+S", "Security panel"),
+            ("Ctrl+Shift+F", "Add finding"), ("Ctrl+D", "Bookmark"), ("Ctrl+Shift+B", "Bookmarks bar"),
+            ("Ctrl+,", "Settings"), ("Ctrl+/", "This shortcut list"), ("F11", "Full screen"), ("F1", "Help")]),
+    ]
+
+    def _show_shortcuts(self):
+        from html import escape
+        rows = []
+        for group, items in self._SHORTCUTS:
+            rows.append(f"<tr><td colspan='2' style='padding:14px 0 4px;font-weight:700;color:#8d8d8d'>{group}</td></tr>")
+            for keys, desc in items:
+                rows.append(f"<tr><td style='padding:3px 18px 3px 0'>{escape(desc)}</td>"
+                            f"<td style='white-space:nowrap'><kbd style='font-family:monospace;background:rgba(128,128,128,.18);"
+                            f"padding:2px 7px;border-radius:5px'>{escape(keys)}</kbd></td></tr>")
+        html = f"<table style='border-collapse:collapse'>{''.join(rows)}</table>"
+        box = QMessageBox(self)
+        box.setWindowTitle("Keyboard shortcuts")
+        box.setText("<b>Keyboard shortcuts</b>")
+        box.setInformativeText(html)
+        box.setStandardButtons(QMessageBox.StandardButton.Close)
+        box.exec()
+
     def _open_command_palette(self):
         pal = getattr(self, "_cmd_palette", None)
         if pal is None:
@@ -322,6 +359,7 @@ class MenuMixin:
             ("History", "visited", self.open_history),
             ("Settings", "preferences options config", self._open_settings),
             ("What's new", "changelog release", self._show_whats_new),
+            ("Keyboard shortcuts", "keys cheatsheet hotkeys", self._show_shortcuts),
             ("User guide (How to use)", "help docs", lambda: self.open_url("wyrm://help", new_tab=True)),
             ("Tool documentation", "docs how to use tools", lambda: self.open_url("wyrm://docs", new_tab=True)),
         ]
