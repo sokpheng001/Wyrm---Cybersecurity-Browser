@@ -24,6 +24,9 @@ _DEBUG_SIG = [
      re.compile(r"<title>phpinfo\(\)</title>|>phpinfo\(\)<|PHP Version\s*</td>|HTTP Request Headers.*PHP Credits", re.S)),
 ]
 
+# an auto-generated directory index (Apache/Nginx/IIS/Python http.server) — leaks the file tree
+_DIRLIST = re.compile(r"<title>Index of /|<h1>Index of /|Directory listing for /|\[To Parent Directory\]", re.I)
+
 
 def _b64url_json(seg: str):
     seg += "=" * (-len(seg) % 4)
@@ -103,6 +106,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add(f"Cookie without SameSite attribute: {name}", _sev.default("cookie-no-samesite"), c[:120])
     if _ERROR_SIG.search(text):
         add("Verbose error / stack trace", "low", "The response body contains a stack trace or verbose error.")
+    if _DIRLIST.search(text):
+        add("Directory listing enabled", "low",
+            "The server returned an auto-generated directory index, exposing the file listing. Disable directory "
+            "listing (e.g. Options -Indexes / autoindex off) and add an index file.")
     for name, sev, rx in _DEBUG_SIG:
         if rx.search(text):
             add(name, sev, "An interactive debugger or framework debug page is exposed — it can leak source, "
