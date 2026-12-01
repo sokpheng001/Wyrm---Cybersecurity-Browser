@@ -32,7 +32,9 @@ class _Extract(HTMLParser):
         self.base = base
         self.links: list[str] = []
         self.forms: list[dict] = []
+        self.inline_scripts: list[str] = []   # inline <script> bodies — mined for API endpoints
         self._form: dict | None = None
+        self._in_script = False
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -47,11 +49,19 @@ class _Extract(HTMLParser):
             name = a.get("name")
             if name and a.get("type", "").lower() not in ("submit", "button", "image", "reset", "file"):
                 self._form["fields"].append((name, a.get("value", "")))
+        elif tag == "script" and not a.get("src"):
+            self._in_script = True
+
+    def handle_data(self, data):
+        if self._in_script and data.strip():
+            self.inline_scripts.append(data)
 
     def handle_endtag(self, tag):
         if tag == "form" and self._form is not None:
             self.forms.append(self._form)
             self._form = None
+        elif tag == "script":
+            self._in_script = False
 
 
 def _form_request(form: dict) -> dict:
@@ -104,8 +114,21 @@ def crawl(seeds, fetch, in_scope, max_pages: int = 60, max_depth: int = 2, shoul
         for form in ex.forms:
             if in_scope(urlsplit(form["action"]).hostname or ""):
                 add(_form_request(form))
+        # endpoints referenced in inline scripts (API paths a plain link crawl would miss)
+        js_eps = []
+        if ex.inline_scripts:
+            from .. import jsrecon
+            base = r.get("final_url") or url
+            for blob in ex.inline_scripts[:40]:
+                for ep in jsrecon.find_endpoints(blob, base):
+                    ep = urljoin(base, ep)   # find_endpoints can return relative paths; resolve to absolute
+                    p = urlsplit(ep)
+                    if p.scheme in ("http", "https") and in_scope(p.hostname or ""):
+                        js_eps.append(ep)
+        for ep in js_eps:
+            add({"method": "GET", "url": ep, "headers": {}, "body": ""})
         if depth + 1 <= max_depth:
-            for link in ex.links:
+            for link in list(ex.links) + js_eps:
                 if _norm(link) not in visited and in_scope(urlsplit(link).hostname or ""):
                     q.append((link, depth + 1))
     return reqs
