@@ -37,6 +37,34 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
     return "\n".join(lines)
 
 
+_EXPORT_FIELDS = ("title", "severity", "url", "created", "description", "evidence")
+
+
+def to_json(e: Engagement, findings: list[dict]) -> str:
+    """Machine-readable export (for importing into other tools). Screenshots are omitted (use the HTML report)."""
+    import json
+    counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
+    data = {
+        "tool": "Wyrm", "generated": datetime.now().isoformat(timespec="seconds"),
+        "engagement": {"name": e.name, "scope": list(e.scope), "notes": e.notes or ""},
+        "summary": counts,
+        "findings": [{k: f.get(k, "") for k in _EXPORT_FIELDS} for f in findings],
+    }
+    return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def to_csv(e: Engagement, findings: list[dict]) -> str:
+    """Flat CSV (one row per finding) for spreadsheets. Screenshots are omitted."""
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([f.title() for f in _EXPORT_FIELDS])
+    for f in findings:
+        w.writerow([str(f.get(k, "") or "").replace("\r\n", "\n") for k in _EXPORT_FIELDS])
+    return buf.getvalue()
+
+
 def to_html(e: Engagement, findings: list[dict]) -> str:
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
     chips = "".join(f"<span class='chip' style='background:{COLORS[s]}'>{counts[s]} {s.title()}</span>"

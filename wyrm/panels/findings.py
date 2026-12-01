@@ -98,11 +98,21 @@ class FindingsTab(QWidget):
         eng = self.win.engagement
         rows = self.win.store.findings(eng.id)
         safe = "".join(c if c.isalnum() else "_" for c in eng.name)
-        path, flt = QFileDialog.getSaveFileName(self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.html",
-                                                "HTML report (*.html);;Markdown (*.md)")
+        path, flt = QFileDialog.getSaveFileName(
+            self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.html",
+            "HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv)")
         if not path:
             return
-        text = report.to_markdown(eng, rows) if path.lower().endswith(".md") else report.to_html(eng, rows)
+        low = path.lower()
+        if low.endswith(".md"):
+            text = report.to_markdown(eng, rows)
+        elif low.endswith(".json"):
+            text = report.to_json(eng, rows)
+        elif low.endswith(".csv"):
+            text = report.to_csv(eng, rows)
+        else:
+            text = report.to_html(eng, rows)
         Path(path).write_text(text, encoding="utf-8")
-        self.win.open_url(Path(path).as_uri(), new_tab=True) if path.lower().endswith(".html") else None
+        if low.endswith(".html"):
+            self.win.open_url(Path(path).as_uri(), new_tab=True)
         self.win.toast(f"Report saved: {path}")
