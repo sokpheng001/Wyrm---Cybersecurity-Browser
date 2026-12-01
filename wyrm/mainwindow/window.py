@@ -167,8 +167,8 @@ class MainWindow(
         if self.shields.needs_update():  # refresh filter lists in the background (daily); compiled engines saved
             QTimer.singleShot(5000, lambda: self.runner.run(lambda: shields_mod.build_and_save(self.shields.cache),
                                                             self._filters_ready))
-        self._kev_recent: list = []  # latest exploited-in-the-wild CVEs, shown on the start page
-        self._news: list = []        # latest cybersecurity headlines, shown on the start page while online
+        self._kev_recent = None  # latest exploited-in-the-wild CVEs (None = not fetched yet → show a skeleton)
+        self._news = None        # latest cybersecurity headlines (None = not fetched yet → show a skeleton)
         self._is_online = True
         # keep the bundled ProjectDiscovery tools current: auto-updated copies go to a writable dir
         from ..security import pdtools as _pdt

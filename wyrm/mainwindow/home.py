@@ -25,6 +25,9 @@ class HomeMixin:
         if ok and result:
             self._kev_recent = result
             self._refresh_home_pages()
+        elif self._kev_recent is None:
+            self._kev_recent = []   # fetch finished (empty/failed): stop the loading skeleton
+            self._refresh_home_pages()
 
     # W2: patch only the [data-live] regions of an open start page (weather, shortcuts, news/KEV feeds) instead
     # of reloading it — no white flash, no replayed entry animation, scroll position and typed text kept. Runs
@@ -100,6 +103,9 @@ class HomeMixin:
             if result != self._news:
                 self._news = result
                 self._refresh_home_pages()
+        elif self._news is None:
+            self._news = []   # fetch finished (empty/failed): stop the loading skeleton
+            self._refresh_home_pages()
 
     BG_DIR = "backgrounds"
 
@@ -752,6 +758,9 @@ class HomeMixin:
         name = engines.ENGINES.get(self.default_engine(), engines.ENGINES[engines.DEFAULT_ENGINE]).name
         return {"engagement": eng, "counts": self.store.counts(e.id) if e else {}, "engine_name": name,
                 "saved": self.library.saved(), "kev": self._kev_recent, "mode": self.mode,
+                # None = still being fetched → the start page shows a skeleton until the feed arrives
+                "kev_loading": (not self.tor) and self._kev_recent is None,
+                "news_loading": (not self.tor) and self._news is None,
                 "background": (not self.tor) and self._bg_settings()["mode"] != "none",
                 "bg": self._bg_settings(), "news": self._news,
                 "weather_on": self.settings.value("home/weather", True, type=bool),

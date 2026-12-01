@@ -353,6 +353,11 @@ body.hasbg .scgrid .sclink:hover,body.hasbg .scgrid .scadd:hover{background:rgba
 .feed a.cve{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--layer);border:1px solid var(--line);
   border-radius:0;margin-bottom:8px;color:var(--fg)}
 .feed a.cve:hover{text-decoration:none;border-color:var(--btn);background:var(--hover)}
+.feed .skrow{pointer-events:none}
+.feed .skrow .skb{display:inline-block;height:13px;border-radius:7px;
+    background:linear-gradient(90deg,rgba(128,128,128,.14) 25%,rgba(128,128,128,.3) 37%,rgba(128,128,128,.14) 63%);
+    background-size:400% 100%;animation:wxshimmer 1.3s ease-in-out infinite}
+body.hasbg .feed .skrow .skb{background:linear-gradient(90deg,rgba(255,255,255,.22) 25%,rgba(255,255,255,.44) 37%,rgba(255,255,255,.22) 63%);background-size:400% 100%}
 .feed .id{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--link);white-space:nowrap}
 .feed .nm{flex:1;font-size:13px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .feed .dt{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -594,6 +599,16 @@ def _sc_tile_icon(it: dict) -> str:
     return f"<span class='scico' style='background:hsl({sum(ord(c) for c in d) % 360},52%,45%)'>{escape(letter)}</span>"
 
 
+def _feed_skeleton(rows: int = 4) -> str:
+    """Shimmering placeholder rows shown while a start-page feed (KEV / news) is still loading."""
+    widths = ["30%", "48%", "38%", "55%", "42%"]
+    cells = "".join(
+        f"<div class='cve skrow' aria-busy='true'><span class='skb' style='width:92px'></span>"
+        f"<span class='skb' style='width:{widths[i % len(widths)]}'></span>"
+        f"<span class='skb' style='width:54px'></span></div>" for i in range(rows))
+    return cells
+
+
 def render_home(ctx: dict) -> str:
     from pathlib import Path
     try:
@@ -660,6 +675,9 @@ def render_home(ctx: dict) -> str:
             + f"<span class='dt'>{escape(k['added'])}</span></a>" for k in kev)
         feed = ("<section class='feed'><h2><span class='live'></span>LATEST EXPLOITED-IN-THE-WILD VULNERABILITIES "
                 "· CISA KEV</h2>" + rows + "</section>")
+    elif ctx.get("kev_loading"):
+        feed = ("<section class='feed'><h2><span class='live'></span>LATEST EXPLOITED-IN-THE-WILD VULNERABILITIES "
+                "· CISA KEV</h2>" + _feed_skeleton(4) + "</section>")
     news_html = ""
     news = ctx.get("news") or []
     if news:
@@ -670,6 +688,9 @@ def render_home(ctx: dict) -> str:
             f"<span class='dt'>{escape(ago(n['date']))}</span></a>" for n in news)
         news_html = ("<section class='feed news'><h2><span class='live blue'></span>LATEST CYBERSECURITY NEWS</h2>"
                      + rows + "</section>")
+    elif ctx.get("news_loading"):
+        news_html = ("<section class='feed news'><h2><span class='live blue'></span>LATEST CYBERSECURITY NEWS</h2>"
+                     + _feed_skeleton(4) + "</section>")
     # info bar: live clock (date + time, drawn here) and, when available, location + weather
     wx = ctx.get("weather") or {}
     wx_on = ctx.get("weather_on", True)      # show conditions (emoji/temp/description)
