@@ -27,6 +27,18 @@ _DEBUG_SIG = [
 # an auto-generated directory index (Apache/Nginx/IIS/Python http.server) — leaks the file tree
 _DIRLIST = re.compile(r"<title>Index of /|<h1>Index of /|Directory listing for /|\[To Parent Directory\]", re.I)
 
+# error pages of unclaimed/parked cloud services — a strong hint of a dangling CNAME (subdomain takeover)
+_TAKEOVER = re.compile("|".join([
+    r"NoSuchBucket", r"The specified bucket does not exist", r"<Code>NoSuchBucket</Code>",
+    r"There isn't a GitHub Pages site here", r"Fastly error: unknown domain",
+    r"\bHeroku \| No such app\b", r"herokucdn\.com/error-pages/no-such-app",
+    r"The request could not be satisfied.*Bad request\.?\s*</", r"\bNoSuchKey\b",
+    r"Repository not found\s*·?\s*GitHub", r"Sorry, this shop is currently unavailable",
+    r"project not found.*surge\.sh|Trying to access your account\?.*Tilda",
+    r"Do you want to register \*?\.wordpress\.com", r"<title>404 Blog is not found</title>",
+    r"Domain uses DO name ?servers with no records in DigitalOcean",
+]), re.I)
+
 
 def _b64url_json(seg: str):
     seg += "=" * (-len(seg) % 4)
@@ -110,6 +122,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
         add("Directory listing enabled", "low",
             "The server returned an auto-generated directory index, exposing the file listing. Disable directory "
             "listing (e.g. Options -Indexes / autoindex off) and add an index file.")
+    if _TAKEOVER.search(text):
+        add("Possible subdomain takeover", "high",
+            "The response looks like the error page of an unclaimed cloud service (S3/GitHub Pages/Heroku/Fastly/"
+            "…). If this host points at that service via a dangling CNAME, an attacker may be able to claim it. "
+            "Verify the DNS record and remove it or reclaim the resource.")
     for name, sev, rx in _DEBUG_SIG:
         if rx.search(text):
             add(name, sev, "An interactive debugger or framework debug page is exposed — it can leak source, "

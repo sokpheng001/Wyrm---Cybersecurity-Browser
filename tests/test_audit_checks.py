@@ -751,3 +751,20 @@ def test_catalog_lists_distinct_checks():
     assert "NoSQL injection" in cat and "XPath injection" in cat and "Sensitive file exposed" in cat
     assert cat.count("SQL injection") == 1          # error/blind variants collapse to one entry
     assert len(cat) == len(set(cat)) and len(cat) >= 15
+
+
+# ---------------------------------------------------------------- passive: subdomain takeover
+def test_subdomain_takeover_fingerprints():
+    from wyrm.security.audit import passive
+    for body in ["<Code>NoSuchBucket</Code>", "There isn't a GitHub Pages site here.", "Heroku | No such app"]:
+        r = {"status": 404, "headers": {}, "text": body, "set_cookie": []}
+        titles = [f["title"] for f in passive.check_response("https://sub.t/", r)]
+        assert any("subdomain takeover" in t.lower() for t in titles), (body, titles)
+        hit = next(f for f in passive.check_response("https://sub.t/", r) if "takeover" in f["title"].lower())
+        assert hit["severity"] == "high"
+
+
+def test_subdomain_takeover_no_false_positive():
+    from wyrm.security.audit import passive
+    r = {"status": 404, "headers": {}, "text": "<html>Page not found</html>", "set_cookie": []}
+    assert not any("takeover" in f["title"].lower() for f in passive.check_response("https://t/", r))
