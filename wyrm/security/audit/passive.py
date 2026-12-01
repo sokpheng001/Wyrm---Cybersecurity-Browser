@@ -81,6 +81,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
     if html and "referrer-policy" not in H:
         add("Missing Referrer-Policy", _sev.default("missing-referrer-policy"),
             "No Referrer-Policy header — full URLs (which may carry tokens/IDs) can leak to other sites via Referer.")
+    if html and "permissions-policy" not in H and "feature-policy" not in H:
+        add("Missing Permissions-Policy", _sev.default("missing-permissions-policy"),
+            "No Permissions-Policy header — powerful features (camera, microphone, geolocation, …) aren't "
+            "restricted for the page or its iframes.")
     if https and "strict-transport-security" not in H:
         add("Missing HSTS", _sev.default("missing-hsts"), "No Strict-Transport-Security header on an HTTPS response.")
     srv = str(H.get("server", ""))
