@@ -622,3 +622,46 @@ def test_xpath_injection_error_based_detected():
 
 def test_xpathi_registered_in_standard_set():
     assert any(getattr(c, "key", "") == "xpathi" for c in chk.standard(True))
+
+
+# ---------------------------------------------------------------- dangerous HTTP methods
+def _method_send(responses):
+    """Fake bound-send with a .send_method(m,u,h,b) that returns responses[method]."""
+    def bound(u, h, b):
+        return responses.get("GET")
+    def sm(m, u, h, b):
+        r = responses.get(m)
+        return r(h) if callable(r) else r
+    bound.send_method = sm
+    return bound
+
+
+def test_trace_xst_detected():
+    c = chk.DangerousHttpMethods()
+    resp = {"GET": {"status": 200, "headers": {}, "text": "", "url": "http://t/"},
+            "TRACE": lambda h: {"status": 200, "headers": {},
+                                "text": "TRACE / HTTP/1.1\n" + next(k for k in h if k.lower().startswith("x-wyrm")) + ": 1",
+                                "url": "http://t/"}}
+    f = c.run_request("GET", "http://t/", {}, "", _method_send(resp), {}, "abc123")
+    assert f is not None and f["check"] == "http-methods" and f["severity"] == "medium"
+
+
+def test_options_reports_risky_methods():
+    c = chk.DangerousHttpMethods()
+    resp = {"GET": {"status": 200, "headers": {}, "text": "", "url": "http://t/"},
+            "TRACE": {"status": 405, "headers": {}, "text": "", "url": "http://t/"},
+            "OPTIONS": {"status": 200, "headers": {"allow": "GET, POST, PUT, DELETE"}, "text": "", "url": "http://t/"}}
+    f = c.run_request("GET", "http://t/", {}, "", _method_send(resp), {}, "abc123")
+    assert f is not None and "PUT" in f["evidence"] and "DELETE" in f["evidence"]
+
+
+def test_http_methods_quiet_when_safe():
+    c = chk.DangerousHttpMethods()
+    resp = {"GET": {"status": 200, "headers": {}, "text": "", "url": "http://t/"},
+            "TRACE": {"status": 405, "headers": {}, "text": "", "url": "http://t/"},
+            "OPTIONS": {"status": 200, "headers": {"allow": "GET, POST, HEAD"}, "text": "", "url": "http://t/"}}
+    assert c.run_request("GET", "http://t/", {}, "", _method_send(resp), {}, "abc123") is None
+
+
+def test_http_methods_registered():
+    assert any(getattr(c, "key", "") == "http-methods" for c in chk.standard(True))

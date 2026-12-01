@@ -66,6 +66,12 @@ def scan(request: dict, send, checks=None, should_stop=None, on_finding=None, pa
         sent[0] += 1
         return send(method, u, h, b)
 
+    def _send_method(m, u, h, b):   # for checks that must choose the method (e.g. TRACE/OPTIONS probes)
+        sent[0] += 1
+        return send(m, u, h, b)
+
+    bound.send_method = _send_method   # attached so checks can opt in without changing run()/run_request() signatures
+
     def should_stop():    # stop on the caller's request OR once the per-scan request budget is spent
         return _user_stop() or sent[0] >= max_requests
 

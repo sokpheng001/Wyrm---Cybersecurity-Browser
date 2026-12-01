@@ -19,6 +19,9 @@ ADVICE = {
                "APIs, and never pass user data into $where or server-side JavaScript.",
                ["https://owasp.org/www-community/Injection_Flaws",
                 "https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Injection_Prevention_Cheat_Sheet.html"]),
+    "http-methods": ("Disable HTTP methods the app doesn't need (especially TRACE and WebDAV verbs like PUT/DELETE) "
+                     "at the web server, and require authentication/authorization for any that stay.",
+                     ["https://owasp.org/www-community/attacks/Cross_Site_Tracing"]),
     "xpathi": ("Don't build XPath expressions from raw input: use parameterised/precompiled XPath with variable "
                "binding, and validate/escape input. Prefer querying by a safe, typed key.",
                ["https://owasp.org/www-community/attacks/XPATH_Injection"]),

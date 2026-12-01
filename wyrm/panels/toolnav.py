@@ -45,7 +45,7 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
     "Scanner": ("Technologies, JS recon, port scan, CORS and clickjacking tests, ProjectDiscovery tools",
                 "tech wappalyzer js secrets port nmap cors clickjacking nuclei httpx"),
     "Audit": ("Active vulnerability scan of a request or a whole site (SQLi, XSS, SSRF…)",
-              "active scan sqli nosql ldap xpath xss ssrf ssti xxe crlf injection vulnerability site"),
+              "active scan sqli nosql ldap xpath xss ssrf ssti xxe crlf methods trace injection vulnerability site"),
     "DOM Analysis": ("Passive DOM-XSS source and sink scan of the open page",
                      "dom xss sink source javascript"),
     "OOB Interactions": ("Callback listener with unique payload URLs for blind bugs",

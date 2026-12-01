@@ -584,12 +584,49 @@ class CorsMisconfig:
         return None
 
 
+class DangerousHttpMethods:
+    """Request-level: ask the server which methods it allows (OPTIONS) and whether TRACE is enabled. Safe, read-only
+    probes — TRACE just echoes the request (Cross-Site Tracing) and OPTIONS is a metadata query; we never send
+    PUT/DELETE, which could change data."""
+
+    key, title, severity = "http-methods", "Dangerous HTTP method enabled", "low"
+    _RISKY = ("PUT", "DELETE", "TRACE", "CONNECT", "PATCH")
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        send_method = getattr(send, "send_method", None)
+        if send_method is None:
+            return None
+
+        def finding(sev, probe, evidence):
+            return {"check": self.key, "title": self.title, "severity": sev, "confidence": "firm",
+                    "loc": "request", "param": "method", "payload": probe, "evidence": evidence,
+                    "status": None, "url": url}
+
+        # TRACE echo (Cross-Site Tracing): a 200 whose body contains our marker header means TRACE is on
+        marker = f"X-Wyrm-{rand}"
+        rt = send_method("TRACE", url, {**headers, marker: "1"}, "")
+        if rt and rt.get("status") == 200 and marker.lower() in (rt.get("text", "") or "").lower():
+            return finding("medium", "TRACE " + url,
+                           "The server answered TRACE by echoing the request (Cross-Site Tracing) — disable TRACE.")
+        # OPTIONS: report risky methods the server advertises in Allow
+        ro = send_method("OPTIONS", url, headers, "")
+        if ro:
+            allow = str(ro.get("headers", {}).get("allow", "")).upper()
+            risky = [m for m in self._RISKY if m in allow]
+            if risky:
+                return finding("low", "OPTIONS " + url,
+                               f"The server advertises risky method(s) in Allow: {', '.join(risky)} — confirm they "
+                               "are needed and access-controlled.")
+        return None
+
+
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(),
-            HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based)]
+            HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
+            DangerousHttpMethods()]
 
 
 ALL_CHECKS = standard(True)
