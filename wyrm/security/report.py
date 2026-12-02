@@ -65,6 +65,61 @@ def to_csv(e: Engagement, findings: list[dict]) -> str:
     return buf.getvalue()
 
 
+# SARIF severity maps onto 4 levels; collapse Wyrm's 5 onto them (critical/high -> error, medium -> warning, rest -> note).
+_SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
+
+
+def _rule_id(title: str) -> str:
+    """A stable ruleId slug from a finding title (findings don't carry a check key, so derive one)."""
+    slug = "".join(c if c.isalnum() else "-" for c in (title or "finding").lower())
+    return "-".join(p for p in slug.split("-") if p) or "finding"
+
+
+def to_sarif(e: Engagement, findings: list[dict]) -> str:
+    """SARIF 2.1.0 — the standard static-analysis results format consumed by GitHub code scanning, DefectDojo,
+    and other security tools. One run, one result per finding, a rule per distinct finding title."""
+    import json
+    try:
+        from .. import __version__ as ver
+    except Exception:  # noqa: BLE001 - version is cosmetic in the report
+        ver = "0.5.0"
+    rules, rule_index = [], {}
+    for f in findings:
+        rid = _rule_id(f.get("title", ""))
+        if rid not in rule_index:
+            rule_index[rid] = len(rules)
+            rules.append({"id": rid, "name": f.get("title", "Finding") or "Finding",
+                          "shortDescription": {"text": f.get("title", "Finding") or "Finding"}})
+    results = []
+    for f in findings:
+        rid = _rule_id(f.get("title", ""))
+        text = f.get("title", "Finding") or "Finding"
+        if f.get("description"):
+            text += "\n\n" + f["description"]
+        if f.get("evidence"):
+            text += "\n\nEvidence:\n" + f["evidence"]
+        res = {
+            "ruleId": rid, "ruleIndex": rule_index[rid],
+            "level": _SARIF_LEVEL.get(f.get("severity", "info"), "note"),
+            "message": {"text": text},
+            "properties": {"severity": f.get("severity", "info"), "found": f.get("created", "")},
+        }
+        if f.get("url"):
+            res["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": f["url"]}}}]
+        results.append(res)
+    doc = {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "Wyrm", "informationUri": "https://bykh.org",
+                                "version": str(ver), "rules": rules}},
+            "properties": {"engagement": e.name, "scope": list(e.scope)},
+            "results": results,
+        }],
+    }
+    return json.dumps(doc, indent=2, ensure_ascii=False)
+
+
 def to_html(e: Engagement, findings: list[dict]) -> str:
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
     chips = "".join(f"<span class='chip' style='background:{COLORS[s]}'>{counts[s]} {s.title()}</span>"

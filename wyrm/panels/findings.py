@@ -100,12 +100,14 @@ class FindingsTab(QWidget):
         safe = "".join(c if c.isalnum() else "_" for c in eng.name)
         path, flt = QFileDialog.getSaveFileName(
             self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.html",
-            "HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv)")
+            "HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv);;SARIF (*.sarif)")
         if not path:
             return
         low = path.lower()
         if low.endswith(".md"):
             text = report.to_markdown(eng, rows)
+        elif low.endswith(".sarif"):
+            text = report.to_sarif(eng, rows)
         elif low.endswith(".json"):
             text = report.to_json(eng, rows)
         elif low.endswith(".csv"):
