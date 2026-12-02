@@ -419,6 +419,20 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_generator_meta_version():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://blog.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200,
+                                  "text": '<html><head><meta name="generator" content="WordPress 6.2.1"></head></html>'})
+    gen = [f for f in out if "CMS/generator version disclosure" in f["title"]]
+    assert gen and "WordPress 6.2.1" in gen[0]["evidence"]
+    # a generator with no version (and a non-HTML response) is not flagged
+    nover = passive.check_response("https://blog.test/",
+                                   {"headers": {"content-type": "text/html"}, "status": 200,
+                                    "text": '<meta name="generator" content="Hugo">'})
+    assert not any("generator version" in f["title"] for f in nover)
+
+
 def test_passive_flags_source_map_reference():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/static/app.min.js",

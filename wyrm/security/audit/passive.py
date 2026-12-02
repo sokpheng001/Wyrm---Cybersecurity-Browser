@@ -164,6 +164,15 @@ def check_response(url: str, resp: dict) -> list[dict]:
         add("Private IP address disclosure", _sev.default("private-ip-disclosure"),
             "Internal/private IP address(es) exposed in the response: " + ", ".join(ips[:8]) +
             ("…" if len(ips) > 8 else "") + " — these reveal internal network layout to an attacker.")
+    if html:   # <meta name="generator" content="WordPress 6.2"> and the like — CMS/framework version in the body
+        for mt in re.finditer(r"<meta\b[^>]*>", text[:100000], re.I):
+            tag = mt.group(0)
+            if re.search(r"""name\s*=\s*["']generator["']""", tag, re.I):
+                cm = re.search(r"""content\s*=\s*["']([^"']+)["']""", tag, re.I)
+                if cm and re.search(r"\d", cm.group(1)):
+                    add("CMS/generator version disclosure", _sev.default("powered-by"),
+                        f"<meta name=generator>: {cm.group(1)[:100]}")
+                break
     for c in (resp.get("set_cookie") or []):
         low = c.lower()
         name = c.split("=", 1)[0].strip()
