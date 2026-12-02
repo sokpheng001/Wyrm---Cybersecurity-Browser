@@ -367,6 +367,24 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_cacheable_session_response():
+    from wyrm.security.audit import passive
+    bad = passive.check_response("https://app.test/account",
+                                 {"headers": {"content-type": "text/html", "cache-control": "public, max-age=600"},
+                                  "status": 200, "text": "<h1>hi</h1>", "set_cookie": ["sessionid=abc; Path=/"]})
+    assert any("Cacheable response sets a session cookie" in f["title"] and f["severity"] == "medium" for f in bad)
+    # no-store present → safe, not flagged
+    ok = passive.check_response("https://app.test/account",
+                                {"headers": {"content-type": "text/html", "cache-control": "no-store"},
+                                 "status": 200, "text": "<h1>hi</h1>", "set_cookie": ["sessionid=abc; Path=/"]})
+    assert not any("Cacheable response sets a session cookie" in f["title"] for f in ok)
+    # a non-session cookie with public caching → not flagged (low noise)
+    pref = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html", "cache-control": "public"},
+                                   "status": 200, "text": "<h1>hi</h1>", "set_cookie": ["theme=dark; Path=/"]})
+    assert not any("Cacheable response sets a session cookie" in f["title"] for f in pref)
+
+
 def test_passive_flags_unsafe_url_referrer_policy():
     from wyrm.security.audit import passive
     weak = passive.check_response("https://app.test/",

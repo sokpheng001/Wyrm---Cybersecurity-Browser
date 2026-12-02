@@ -168,6 +168,15 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add(f"Cookie without HttpOnly flag: {name}", _sev.default("cookie-no-httponly"), c[:120])
         if "samesite" not in low:   # no SameSite ⇒ sent on cross-site requests, so weaker CSRF defense
             add(f"Cookie without SameSite attribute: {name}", _sev.default("cookie-no-samesite"), c[:120])
+    cookies = resp.get("set_cookie") or []
+    cc = str(H.get("cache-control", "")).lower()
+    sessiony = any(re.match(r"(?i)(sess|sid|auth|token|jwt|sso|remember|csrf|xsrf)", c.split("=", 1)[0].strip())
+                   for c in cookies)
+    if sessiony and "public" in cc and "no-store" not in cc and "private" not in cc:
+        add("Cacheable response sets a session cookie", _sev.default("cacheable-sensitive"),
+            "Cache-Control: public is returned together with a session cookie — a shared cache, CDN or proxy may "
+            "store this authenticated response and serve it to other users. Use Cache-Control: no-store (or private) "
+            "on authenticated responses.")
     if _ERROR_SIG.search(text):
         add("Verbose error / stack trace", "low", "The response body contains a stack trace or verbose error.")
     if _DIRLIST.search(text):

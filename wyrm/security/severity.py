@@ -32,6 +32,7 @@ DEFAULTS = {
     "cors-wildcard-credentials": "medium",
     "cors-null": "low",
     "private-ip-disclosure": "low",
+    "cacheable-sensitive": "medium",
     "server-version": "info",
     "powered-by": "info",
 }
