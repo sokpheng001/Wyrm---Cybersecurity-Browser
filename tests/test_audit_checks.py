@@ -419,6 +419,30 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_csp_report_only():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html",
+                                              "content-security-policy-report-only": "default-src 'self'"},
+                                  "status": 200, "text": "<h1>hi</h1>"})
+    assert any("CSP in report-only mode" in f["title"] for f in out)
+    assert not any(f["title"] == "Missing Content-Security-Policy" for f in out)   # not double-reported
+
+
+def test_passive_flags_weak_and_ignores_strong_hsts():
+    from wyrm.security.audit import passive
+    weak = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html",
+                                               "strict-transport-security": "max-age=86400"},
+                                   "status": 200, "text": "<h1>hi</h1>"})
+    assert any("Weak HSTS" in f["title"] for f in weak)
+    strong = passive.check_response("https://app.test/",
+                                    {"headers": {"content-type": "text/html",
+                                                 "strict-transport-security": "max-age=31536000; includeSubDomains"},
+                                     "status": 200, "text": "<h1>hi</h1>"})
+    assert not any("HSTS" in f["title"] for f in strong)
+
+
 def test_passive_flags_sensitive_url_parameters():
     from wyrm.security.audit import passive
     body = '<a href="/reset?token=abc&password=p">x</a> <img src="/i?api_key=k123">'

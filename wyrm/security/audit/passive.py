@@ -121,7 +121,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
                     "loc": "response", "param": "", "payload": "", "evidence": ev, "status": status, "url": url})
 
     from .. import severity as _sev   # QA-M1: shared default severities so all tools agree
-    if html and not csp:
+    if html and not csp and H.get("content-security-policy-report-only"):
+        add("CSP in report-only mode (not enforced)", _sev.default("csp-report-only"),
+            "Only Content-Security-Policy-Report-Only is set — it reports violations but blocks nothing. Deploy an "
+            "enforcing Content-Security-Policy header.")
+    elif html and not csp:
         add("Missing Content-Security-Policy", _sev.default("missing-csp"),
             "No CSP header — the page has no built-in XSS/clickjacking defence.")
     if html and "x-frame-options" not in H and "frame-ancestors" not in csp.lower():
@@ -143,6 +147,13 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "restricted for the page or its iframes.")
     if https and "strict-transport-security" not in H:
         add("Missing HSTS", _sev.default("missing-hsts"), "No Strict-Transport-Security header on an HTTPS response.")
+    elif https:
+        _m = re.search(r"max-age\s*=\s*(\d+)", str(H.get("strict-transport-security", "")), re.I)
+        _age = int(_m.group(1)) if _m else 0
+        if _age < 15552000:   # < 180 days is too short to reliably protect returning visitors
+            add("Weak HSTS (short max-age)", _sev.default("weak-hsts"),
+                f"Strict-Transport-Security max-age is {_age}s (< 180 days) — too short to reliably protect returning "
+                "visitors. Use at least 15552000, ideally 31536000 with includeSubDomains.")
     if html and "cross-origin-opener-policy" not in H:
         add("Missing Cross-Origin-Opener-Policy", _sev.default("missing-coop"),
             "No Cross-Origin-Opener-Policy header — the page shares its browsing-context group with cross-origin "

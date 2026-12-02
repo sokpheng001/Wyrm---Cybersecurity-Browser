@@ -38,6 +38,8 @@ DEFAULTS = {
     "path-disclosure": "low",
     "sql-error": "medium",
     "sensitive-url-param": "low",
+    "csp-report-only": "low",
+    "weak-hsts": "low",
     "server-version": "info",
     "powered-by": "info",
 }
