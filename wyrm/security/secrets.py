@@ -31,6 +31,12 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("Twilio API key", re.compile(r"\bSK[0-9a-fA-F]{32}\b"), "high", 0),
     ("SendGrid API key", re.compile(r"\bSG\.[0-9A-Za-z\-_]{22}\.[0-9A-Za-z\-_]{43}\b"), "high", 0),
     ("Mailgun API key", re.compile(r"\bkey-[0-9a-f]{32}\b"), "medium", 0),
+    ("GitLab personal access token", re.compile(r"\bglpat-[0-9A-Za-z_\-]{20}\b"), "high", 0),
+    ("npm access token", re.compile(r"\bnpm_[0-9A-Za-z]{36}\b"), "high", 0),
+    ("OpenAI API key", re.compile(r"\bsk-(?:proj-[0-9A-Za-z_\-]{20,}|[0-9A-Za-z]{48})\b"), "high", 0),
+    ("Shopify access token", re.compile(r"\bshp(?:at|ca|pa|ss)_[0-9a-fA-F]{32}\b"), "high", 0),
+    ("Square access token", re.compile(r"\bsq0(?:atp|csp)-[0-9A-Za-z_\-]{22,}\b"), "high", 0),
+    ("Telegram bot token", re.compile(r"\b\d{8,10}:AA[0-9A-Za-z_\-]{32,33}\b"), "medium", 0),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "high", 0),
 ]
 

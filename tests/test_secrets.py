@@ -58,6 +58,27 @@ def test_brand_patterns_and_placeholder_skip():
     assert secrets.find_secrets('token: "process.env.TOKEN"') == []                 # env ref skipped
 
 
+def test_modern_token_brands_detected():
+    cases = {
+        "glpat-" + "a" * 20: "GitLab personal access token",
+        "npm_" + "b" * 36: "npm access token",
+        "sk-" + "C" * 48: "OpenAI API key",
+        "shpat_" + "0" * 32: "Shopify access token",
+        "sq0atp-" + "d" * 22: "Square access token",
+        "123456789:AA" + "e" * 32: "Telegram bot token",
+    }
+    for token, name in cases.items():
+        hits = secrets.find_secrets(f"const k = '{token}'")
+        assert hits, f"missed {name}: {token}"
+        assert hits[0][0] == name, f"{token} -> {hits[0][0]!r}, expected {name!r}"
+
+
+def test_modern_token_brands_detected_by_all_tools():
+    token = "glpat-" + "a" * 20
+    assert secrets.find_secrets(token)[0][0] == "GitLab personal access token"
+    assert any(n == "GitLab personal access token" for n, _s, _sev in jsrecon.find_secrets(token))
+
+
 if __name__ == "__main__":
     import traceback
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
