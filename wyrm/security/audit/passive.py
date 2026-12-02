@@ -47,6 +47,16 @@ def _b64url_json(seg: str):
 _ERROR_SIG = re.compile(r"Traceback \(most recent call last\)|Fatal error:|Exception in thread|<b>Warning</b>:|"
                         r"ORA-\d{5}|\.java:\d+\)|org\.apache\.|System\.Web\.|Microsoft \.NET Framework", re.I)
 
+# Framework/CMS headers that disclose the technology (and often its exact version). Keys are lower-cased to match
+# the normalised header dict; values are the canonical display name shown in the finding.
+_TECH_HEADERS = {
+    "x-aspnet-version": "X-AspNet-Version",
+    "x-aspnetmvc-version": "X-AspNetMvc-Version",
+    "x-generator": "X-Generator",
+    "x-drupal-dynamic-cache": "X-Drupal-Dynamic-Cache",
+    "x-powered-cms": "X-Powered-CMS",
+}
+
 # High-signal secret/credential patterns that should never appear in a response body. Kept specific to keep
 # false positives low; evidence is always redacted so the finding itself doesn't store the full secret.
 def _redact(s: str) -> str:
@@ -129,6 +139,9 @@ def check_response(url: str, resp: dict) -> list[dict]:
         add("Server version disclosure", _sev.default("server-version"), f"Server: {srv}")
     if H.get("x-powered-by"):
         add("Technology disclosure (X-Powered-By)", _sev.default("powered-by"), f"X-Powered-By: {H.get('x-powered-by')}")
+    for _h, _disp in _TECH_HEADERS.items():   # other framework/CMS version-disclosure headers
+        if H.get(_h):
+            add(f"Technology disclosure ({_disp})", _sev.default("powered-by"), f"{_disp}: {H.get(_h)}")
     for c in (resp.get("set_cookie") or []):
         low = c.lower()
         name = c.split("=", 1)[0].strip()

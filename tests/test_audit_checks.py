@@ -367,6 +367,20 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_framework_version_headers():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html",
+                                              "x-aspnet-version": "4.0.30319",
+                                              "x-generator": "Drupal 7 (https://drupal.org)"},
+                                  "status": 200, "text": "<h1>hi</h1>"})
+    titles = [f["title"] for f in out]
+    assert any("X-AspNet-Version" in t for t in titles)
+    assert any("X-Generator" in t for t in titles)
+    aspnet = [f for f in out if "X-AspNet-Version" in f["title"]]
+    assert "4.0.30319" in aspnet[0]["evidence"] and aspnet[0]["severity"] == "info"
+
+
 def test_passive_flags_null_origin_cors_with_credentials_high():
     from wyrm.security.audit import passive
     out = passive.check_response("https://api.test/me",
