@@ -367,6 +367,42 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_null_origin_cors_with_credentials_high():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://api.test/me",
+                                 {"headers": {"content-type": "application/json",
+                                              "access-control-allow-origin": "null",
+                                              "access-control-allow-credentials": "true"},
+                                  "status": 200, "text": "{}"})
+    cors = [f for f in out if "'null' origin allowed with credentials" in f["title"]]
+    assert cors and cors[0]["severity"] == "high"
+
+
+def test_passive_flags_wildcard_cors_with_credentials_medium():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://api.test/me",
+                                 {"headers": {"content-type": "application/json",
+                                              "access-control-allow-origin": "*",
+                                              "access-control-allow-credentials": "true"},
+                                  "status": 200, "text": "{}"})
+    cors = [f for f in out if "wildcard origin with credentials" in f["title"]]
+    assert cors and cors[0]["severity"] == "medium"
+
+
+def test_passive_cors_quiet_when_safe_or_absent():
+    from wyrm.security.audit import passive
+    # a plain wildcard WITHOUT credentials is common and not flagged
+    out = passive.check_response("https://cdn.test/a.js",
+                                 {"headers": {"content-type": "application/javascript",
+                                              "access-control-allow-origin": "*"},
+                                  "status": 200, "text": ""})
+    assert not any("CORS" in f["title"] for f in out)
+    # no CORS headers at all → nothing
+    out2 = passive.check_response("https://api.test/me",
+                                  {"headers": {"content-type": "application/json"}, "status": 200, "text": "{}"})
+    assert not any("CORS" in f["title"] for f in out2)
+
+
 def test_passive_flags_missing_coop_on_html_only():
     from wyrm.security.audit import passive
     html = {"content-type": "text/html"}

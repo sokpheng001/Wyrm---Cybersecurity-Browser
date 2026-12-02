@@ -107,6 +107,23 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "No Cross-Origin-Opener-Policy header — the page shares its browsing-context group with cross-origin "
             "windows it opens or that open it, which weakens isolation against cross-window attacks (XS-Leaks). "
             "Set 'Cross-Origin-Opener-Policy: same-origin' on top-level documents.")
+    # CORS headers already present in the response (passive — nothing is sent; the active check probes with an Origin).
+    acao = str(H.get("access-control-allow-origin", "")).strip()
+    acac = str(H.get("access-control-allow-credentials", "")).strip().lower() == "true"
+    if acao.lower() == "null" and acac:
+        add("Dangerous CORS: 'null' origin allowed with credentials", _sev.default("cors-null-credentialed"),
+            "Access-Control-Allow-Origin: null with Access-Control-Allow-Credentials: true — the 'null' origin "
+            "(a sandboxed iframe, data:/file: document, or redirect) can read authenticated responses from this "
+            "endpoint. Echo only a validated, explicitly allow-listed origin.")
+    elif acao.lower() == "null":
+        add("Weak CORS: 'null' origin allowed", _sev.default("cors-null"),
+            "Access-Control-Allow-Origin: null is returned — the 'null' origin (sandboxed iframes, data: URLs, "
+            "redirects) is granted cross-origin access. Don't allow it; validate against an allow-list instead.")
+    elif acao == "*" and acac:
+        add("CORS misconfiguration: wildcard origin with credentials", _sev.default("cors-wildcard-credentials"),
+            "Access-Control-Allow-Origin: * together with Access-Control-Allow-Credentials: true is a CORS "
+            "misconfiguration — browsers reject this exact combination, but it shows the policy isn't restricting "
+            "origins as intended; a server that computes the origin may reflect arbitrary ones elsewhere.")
     srv = str(H.get("server", ""))
     if re.search(r"\d+\.\d+", srv):
         add("Server version disclosure", _sev.default("server-version"), f"Server: {srv}")

@@ -27,6 +27,9 @@ DEFAULTS = {
     "missing-referrer-policy": "info",
     "missing-permissions-policy": "info",
     "missing-coop": "info",
+    "cors-null-credentialed": "high",
+    "cors-wildcard-credentials": "medium",
+    "cors-null": "low",
     "server-version": "info",
     "powered-by": "info",
 }
