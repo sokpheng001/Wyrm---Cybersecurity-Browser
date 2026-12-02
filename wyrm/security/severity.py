@@ -34,6 +34,7 @@ DEFAULTS = {
     "private-ip-disclosure": "low",
     "cacheable-sensitive": "medium",
     "debug-endpoint": "medium",
+    "source-map": "low",
     "server-version": "info",
     "powered-by": "info",
 }

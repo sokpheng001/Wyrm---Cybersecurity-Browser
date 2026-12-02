@@ -419,6 +419,20 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_source_map_reference():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/static/app.min.js",
+                                 {"headers": {"content-type": "application/javascript"}, "status": 200,
+                                  "text": "console.log(1);\n//# sourceMappingURL=app.min.js.map"})
+    sm = [f for f in out if "Source map reference exposed" in f["title"]]
+    assert sm and sm[0]["severity"] == "low" and "app.min.js.map" in sm[0]["evidence"]
+    # an HTML page that merely mentions the string is not JS → not flagged
+    html = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html"}, "status": 200,
+                                   "text": "//# sourceMappingURL=x.map"})
+    assert not any("Source map" in f["title"] for f in html)
+
+
 def test_passive_flags_symfony_debug_profiler():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/",

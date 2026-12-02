@@ -182,6 +182,14 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "Cache-Control: public is returned together with a session cookie — a shared cache, CDN or proxy may "
             "store this authenticated response and serve it to other users. Use Cache-Control: no-store (or private) "
             "on authenticated responses.")
+    if "javascript" in ct:
+        sm = re.search(r"//[#@]\s*sourceMappingURL\s*=\s*(\S+)", text)
+        if sm:
+            ref = sm.group(1)
+            where = "inline (data: URI)" if ref.startswith("data:") else ref[:120]
+            add("Source map reference exposed", _sev.default("source-map"),
+                f"The script references a source map (sourceMappingURL={where}) — a deployed .map file (or an inline "
+                "data: map) exposes the original pre-minification source. Don't ship source maps to production.")
     if _ERROR_SIG.search(text):
         add("Verbose error / stack trace", "low", "The response body contains a stack trace or verbose error.")
     if _DIRLIST.search(text):
