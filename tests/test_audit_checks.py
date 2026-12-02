@@ -419,6 +419,26 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_server_path_disclosure():
+    from wyrm.security.audit import passive
+    body = ("Fatal error in C:\\inetpub\\wwwroot\\app\\index.php on line 20; "
+            "also /var/www/html/config/db.php failed")
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 500, "text": body})
+    pd = [f for f in out if "Server path disclosure" in f["title"]]
+    assert pd and pd[0]["severity"] == "low"
+    ev = pd[0]["evidence"]
+    assert "inetpub" in ev and "/var/www/html" in ev
+
+
+def test_passive_path_disclosure_ignores_web_urls_and_plain_paths():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200,
+                                  "text": '<a href="/about/team">x</a> see https://x.test/var/info for /usr/bin'})
+    assert not any("Server path disclosure" in f["title"] for f in out)
+
+
 def test_passive_flags_generator_meta_version():
     from wyrm.security.audit import passive
     out = passive.check_response("https://blog.test/",

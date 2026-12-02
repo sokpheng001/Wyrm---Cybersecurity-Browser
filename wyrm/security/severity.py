@@ -35,6 +35,7 @@ DEFAULTS = {
     "cacheable-sensitive": "medium",
     "debug-endpoint": "medium",
     "source-map": "low",
+    "path-disclosure": "low",
     "server-version": "info",
     "powered-by": "info",
 }

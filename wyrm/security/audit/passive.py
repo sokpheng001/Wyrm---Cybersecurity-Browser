@@ -50,6 +50,12 @@ _ERROR_SIG = re.compile(r"Traceback \(most recent call last\)|Fatal error:|Excep
 # Strict RFC1918 / link-local IPv4, octet-validated (0-255) and boundary-guarded so version strings like
 # "10.0.19041.1" or "192.168.1.300" don't match. Matching these in a response discloses internal network layout.
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+
+# Physical filesystem paths leaked in a response (usually via errors) — reveal OS and install layout. Scoped to
+# web-root / user dirs so ordinary content (and web URLs) don't match.
+_FS_PATH = re.compile(
+    r"""[A-Za-z]:\\(?:inetpub\\wwwroot|xampp\\htdocs|wwwroot|htdocs|www)\\[^\s"'<>|]{1,80}"""
+    r"""|/(?:var/www|usr/local/apache2/htdocs|home/[a-z_][\w-]{0,30}/public_html)/[^\s"'<>|)]{1,80}""")
 _PRIVATE_IP = re.compile(
     r"(?<![\d.])(?:10\.{O}\.{O}\.{O}|192\.168\.{O}\.{O}|172\.(?:1[6-9]|2\d|3[01])\.{O}\.{O}|169\.254\.{O}\.{O})(?![\d.])"
     .format(O=_OCTET))
@@ -191,6 +197,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "Cache-Control: public is returned together with a session cookie — a shared cache, CDN or proxy may "
             "store this authenticated response and serve it to other users. Use Cache-Control: no-store (or private) "
             "on authenticated responses.")
+    paths = sorted(set(_FS_PATH.findall(text[:200000])))
+    if paths:
+        add("Server path disclosure", _sev.default("path-disclosure"),
+            "Physical filesystem path(s) exposed in the response: " + ", ".join(p[:80] for p in paths[:5]) +
+            " — these reveal the server OS and install layout, aiding further attacks (often leaked via errors).")
     if "javascript" in ct:
         sm = re.search(r"//[#@]\s*sourceMappingURL\s*=\s*(\S+)", text)
         if sm:
