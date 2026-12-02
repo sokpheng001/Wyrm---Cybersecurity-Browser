@@ -763,13 +763,65 @@ class DangerousHttpMethods:
         return None
 
 
+class WebCacheDeception:
+    """Web cache deception (request-level): append a fake static suffix (…/wyrm1234.css) to the page URL. If the
+    server ignores the bogus extension and still serves the real (often authenticated) page, AND the response is
+    cacheable by a shared cache, a CDN/proxy keyed on the extension may store that private page under the static
+    URL — where any other user can then fetch it. GET-only and safe.
+
+    False positives are avoided with a differential: a plain, extension-less nonsense path must NOT also return the
+    page (if it does, the site is an SPA catch-all serving index.html for everything, which isn't cache deception)."""
+
+    key, title, severity = "cache-deception", "Web cache deception", "medium"
+    _CACHEABLE = re.compile(r"\bpublic\b|\bs-maxage=(?!0\b)\d|\bmax-age=(?!0\b)\d", re.I)
+    _NOCACHE = re.compile(r"\bno-store\b|\bprivate\b", re.I)
+    _CDN_CACHED = re.compile(r"\bhit\b", re.I)
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if (method or "GET").upper() != "GET" or not baseline:
+            return None
+        send_method = getattr(send, "send_method", None)
+        if send_method is None:
+            return None
+        from urllib.parse import urlsplit, urlunsplit
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return None
+        base_path = (parts.path or "").rstrip("/")
+        if not base_path:
+            return None   # only meaningful on a real resource path, not the bare origin
+        css = f"{base_path}/wyrm{rand}.css"       # fake static suffix (path confusion)
+        plain = f"{base_path}/wyrm{rand}"          # same, no extension — the control for SPA catch-alls
+        u_css = urlunsplit((parts.scheme, parts.netloc, css, "", ""))
+        u_plain = urlunsplit((parts.scheme, parts.netloc, plain, "", ""))
+        r_css = send_method("GET", u_css, headers, "")
+        if not r_css or r_css.get("status") != 200 or not _similar(r_css, baseline):
+            return None   # the fake-static URL must actually serve the real page
+        r_plain = send_method("GET", u_plain, headers, "")
+        if r_plain and _similar(r_plain, baseline):
+            return None   # a plain bogus path returns the page too → SPA catch-all, not cache deception
+        H = r_css.get("headers", {})     # lower-cased keys
+        cc = str(H.get("cache-control", ""))
+        cached = bool(self._CACHEABLE.search(cc) or H.get("age") is not None or
+                      self._CDN_CACHED.search(str(H.get("x-cache", "")) + " " + str(H.get("cf-cache-status", ""))))
+        if not cached or self._NOCACHE.search(cc):
+            return None   # not cacheable by a shared cache → no deception risk
+        return {"check": self.key, "title": self.title, "severity": self.severity, "confidence": "tentative",
+                "loc": "request", "param": "path", "payload": "GET " + css,
+                "evidence": f"{css} (a bogus static suffix) returned the real page and the response is cacheable by "
+                            "a shared cache (Cache-Control/Age/CDN) — a CDN or proxy may store this possibly "
+                            "authenticated content under a static URL other users can fetch (web cache deception). "
+                            "Confirm by requesting the static URL from a second, unauthenticated session.",
+                "status": 200, "url": u_css}
+
+
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
-            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg()]
+            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception()]
 
 
 ALL_CHECKS = standard(True)

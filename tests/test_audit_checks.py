@@ -1061,6 +1061,68 @@ def test_jwt_none_registered():
     assert any(getattr(c, "key", "") == "jwt-none" for c in chk.standard(True))
 
 
+# ---------------------------------------------------------------- web cache deception
+def _wcd_send(css_resp, plain_resp):
+    """bound-send whose .send_method('GET', u, ..) returns css_resp for a .css URL, else plain_resp."""
+    def bound(u, h, b):
+        return {"status": 200, "headers": {}, "text": "", "url": u}
+    def sm(m, u, h, b):
+        return css_resp if u.endswith(".css") else plain_resp
+    bound.send_method = sm
+    return bound
+
+
+_WCD_PAGE = "<html>Welcome back, admin — your private dashboard</html>" * 5
+
+
+def test_web_cache_deception_detected():
+    c = chk.WebCacheDeception()
+    base = {"status": 200, "headers": {}, "text": _WCD_PAGE, "url": "https://t/account"}
+    # the .css URL serves the real page AND is cacheable; a plain bogus path 404s (not an SPA catch-all)
+    css = {"status": 200, "headers": {"cache-control": "public, max-age=600"}, "text": _WCD_PAGE, "url": "https://t/account/x.css"}
+    plain = {"status": 404, "headers": {}, "text": "Not found", "url": "https://t/account/x"}
+    f = c.run_request("GET", "https://t/account", {}, "", _wcd_send(css, plain), base, "r1")
+    assert f is not None and f["check"] == "cache-deception" and f["severity"] == "medium"
+    assert ".css" in f["payload"]
+
+
+def test_web_cache_deception_quiet_when_not_cacheable():
+    c = chk.WebCacheDeception()
+    base = {"status": 200, "headers": {}, "text": _WCD_PAGE, "url": "https://t/account"}
+    # serves the page back, but explicitly private/no-store → no shared-cache risk
+    css = {"status": 200, "headers": {"cache-control": "private, no-store"}, "text": _WCD_PAGE, "url": "https://t/account/x.css"}
+    plain = {"status": 404, "headers": {}, "text": "Not found", "url": "https://t/account/x"}
+    assert c.run_request("GET", "https://t/account", {}, "", _wcd_send(css, plain), base, "r2") is None
+
+
+def test_web_cache_deception_quiet_on_spa_catchall():
+    c = chk.WebCacheDeception()
+    base = {"status": 200, "headers": {}, "text": _WCD_PAGE, "url": "https://t/account"}
+    # both the .css URL and a plain bogus path return the same app shell → SPA catch-all, not deception
+    hdr = {"cache-control": "public, max-age=600"}
+    css = {"status": 200, "headers": hdr, "text": _WCD_PAGE, "url": "https://t/account/x.css"}
+    plain = {"status": 200, "headers": hdr, "text": _WCD_PAGE, "url": "https://t/account/x"}
+    assert c.run_request("GET", "https://t/account", {}, "", _wcd_send(css, plain), base, "r3") is None
+
+
+def test_web_cache_deception_skips_bare_origin():
+    c = chk.WebCacheDeception()
+    base = {"status": 200, "headers": {}, "text": _WCD_PAGE, "url": "https://t/"}
+    # no real resource path (just "/") → nothing to confuse, skip
+    sent = []
+    def bound(u, h, b): return base
+    def sm(m, u, h, b):
+        sent.append(u)
+        return {"status": 404, "headers": {}, "text": "", "url": u}
+    bound.send_method = sm
+    assert c.run_request("GET", "https://t/", {}, "", bound, base, "r4") is None
+    assert sent == []   # short-circuits before sending any probe
+
+
+def test_web_cache_deception_registered():
+    assert any(getattr(c, "key", "") == "cache-deception" for c in chk.standard(True))
+
+
 def test_every_check_is_well_formed():
     from wyrm.security.audit import advice as _advice
     for c in chk.standard(True):

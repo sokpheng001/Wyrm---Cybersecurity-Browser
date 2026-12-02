@@ -71,6 +71,12 @@ ADVICE = {
              "explicitly allowed origins.",
              ["https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#cross-origin-resource-sharing",
               "https://portswigger.net/web-security/cors"]),
+    "cache-deception": ("Make the cache key match what the origin actually serves: don't let a static file extension "
+                        "(.css/.js/.png) in the path override Cache-Control, cache only genuinely static responses, "
+                        "and mark authenticated/user-specific responses Cache-Control: private, no-store. Reject or "
+                        "normalise bogus path suffixes at the origin so they don't return dynamic pages.",
+                        ["https://portswigger.net/web-security/web-cache-deception",
+                         "https://owasp.org/www-community/attacks/Cache_Deception"]),
     "passive": ("Harden the response: set the missing security headers, mark cookies Secure/HttpOnly, and avoid "
                 "returning verbose errors or stack traces to clients.",
                 ["https://owasp.org/www-project-secure-headers/"]),
