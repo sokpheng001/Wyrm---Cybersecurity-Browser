@@ -82,6 +82,15 @@ def test_smart_decode_still_chains_url_then_base64():
     assert steps[-1][1] == "hello"
 
 
+def test_url_parse_breaks_out_components_and_params():
+    out = t.transform("URL parse (components)", "https://u:p@host.test:8443/a/b?x=1&y=two%20words#frag")
+    assert "host:     host.test" in out
+    assert "port:     8443" in out
+    assert "path:     /a/b" in out
+    assert "x = 1" in out and "y = two words" in out      # query split + percent-decoded
+    assert "fragment: frag" in out
+
+
 def test_json_pretty_and_minify_roundtrip():
     minified = '{"b":1,"a":[1,2,{"x":"y"}]}'
     pretty = t.transform("JSON pretty-print", minified)

@@ -57,6 +57,28 @@ def _inflate(s: str) -> str:
         return _as_text(zlib.decompress(raw, -zlib.MAX_WBITS))   # raw deflate (no header)
 
 
+def _url_parse(s: str) -> str:
+    """Break a URL into its parts, one per line, with query parameters split out — handy for inspecting a long
+    URL with many (often encoded) parameters."""
+    from urllib.parse import parse_qsl, urlsplit
+    u = urlsplit(s.strip())
+    lines = [f"scheme:   {u.scheme}", f"host:     {u.hostname or ''}"]
+    if u.port:
+        lines.append(f"port:     {u.port}")
+    if u.username:
+        lines.append(f"user:     {u.username}")
+    if u.password:
+        lines.append(f"password: {u.password}")
+    lines.append(f"path:     {u.path or '/'}")
+    q = parse_qsl(u.query, keep_blank_values=True)
+    if q:
+        lines.append(f"query ({len(q)} param{'s' if len(q) != 1 else ''}):")
+        lines += [f"    {k} = {v}" for k, v in q]
+    if u.fragment:
+        lines.append(f"fragment: {u.fragment}")
+    return "\n".join(lines)
+
+
 def _json_pretty(s: str) -> str:
     return json.dumps(json.loads(s), indent=2, ensure_ascii=False)
 
@@ -90,6 +112,7 @@ TRANSFORMS = {
     "Uppercase": str.upper,
     "Lowercase": str.lower,
     "Reverse": lambda s: s[::-1],
+    "URL parse (components)": _url_parse,
     "JSON pretty-print": _json_pretty,
     "JSON minify": _json_min,
     "JWT decode": _jwt_decode,
