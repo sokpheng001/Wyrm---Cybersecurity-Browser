@@ -57,6 +57,14 @@ def _inflate(s: str) -> str:
         return _as_text(zlib.decompress(raw, -zlib.MAX_WBITS))   # raw deflate (no header)
 
 
+def _json_pretty(s: str) -> str:
+    return json.dumps(json.loads(s), indent=2, ensure_ascii=False)
+
+
+def _json_min(s: str) -> str:
+    return json.dumps(json.loads(s), separators=(",", ":"), ensure_ascii=False)
+
+
 def _jwt_decode(s: str) -> str:
     d = decode_jwt(s)
     out = {"header": d["header"], "payload": d["payload"], "signature_present": d["signature_present"]}
@@ -82,6 +90,8 @@ TRANSFORMS = {
     "Uppercase": str.upper,
     "Lowercase": str.lower,
     "Reverse": lambda s: s[::-1],
+    "JSON pretty-print": _json_pretty,
+    "JSON minify": _json_min,
     "JWT decode": _jwt_decode,
     "Gzip decompress (base64 in)": _gunzip,
     "Zlib/Deflate decompress (base64 in)": _inflate,

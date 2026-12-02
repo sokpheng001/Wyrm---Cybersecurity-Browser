@@ -82,6 +82,19 @@ def test_smart_decode_still_chains_url_then_base64():
     assert steps[-1][1] == "hello"
 
 
+def test_json_pretty_and_minify_roundtrip():
+    minified = '{"b":1,"a":[1,2,{"x":"y"}]}'
+    pretty = t.transform("JSON pretty-print", minified)
+    assert "\n" in pretty and '  "b": 1' in pretty          # indented, key order preserved
+    assert json.loads(pretty) == json.loads(minified)       # same data
+    assert t.transform("JSON minify", pretty) == minified    # minify is the inverse (no spaces)
+
+
+def test_json_pretty_keeps_unicode_and_errors_cleanly():
+    assert "café" in t.transform("JSON pretty-print", '{"x":"café"}')   # ensure_ascii=False
+    assert t.transform("JSON pretty-print", "not json {").startswith("[error]")
+
+
 def _hs256(header, payload, secret):
     import hashlib
     import hmac as _hmac
