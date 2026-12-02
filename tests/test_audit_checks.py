@@ -419,6 +419,25 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_cookie_prefix_misuse():
+    from wyrm.security.audit import passive
+    # __Host- without Secure and with a Domain → misuse
+    bad = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
+                                  "set_cookie": ["__Host-sid=1; Path=/; Domain=app.test"]})
+    assert any("__Host- prefix misuse" in f["title"] for f in bad)
+    # __Secure- without Secure → misuse
+    bad2 = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
+                                   "set_cookie": ["__Secure-sid=1; Path=/"]})
+    assert any("__Secure- prefix misuse" in f["title"] for f in bad2)
+    # correct __Host- usage → no prefix finding
+    ok = passive.check_response("https://app.test/",
+                                {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
+                                 "set_cookie": ["__Host-sid=1; Path=/; Secure; HttpOnly; SameSite=Lax"]})
+    assert not any("prefix misuse" in f["title"] for f in ok)
+
+
 def test_passive_flags_csp_report_only():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/",

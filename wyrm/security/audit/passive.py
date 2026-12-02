@@ -213,6 +213,20 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add(f"Cookie without HttpOnly flag: {name}", _sev.default("cookie-no-httponly"), c[:120])
         if "samesite" not in low:   # no SameSite ⇒ sent on cross-site requests, so weaker CSRF defense
             add(f"Cookie without SameSite attribute: {name}", _sev.default("cookie-no-samesite"), c[:120])
+        nlow = name.lower()
+        attrs = [a.strip().lower() for a in c.split(";")[1:]]   # cookie attributes only (not the name=value), so a
+        has_secure = "secure" in attrs                          # name like __Secure- doesn't fool the Secure check
+        if nlow.startswith("__host-"):   # __Host- requires Secure, Path=/, and NO Domain attribute
+            bad = [w for w, ok in (("missing Secure", has_secure),
+                                   ("has a Domain attribute", not any(a.startswith("domain=") for a in attrs)),
+                                   ("Path is not /", any(re.fullmatch(r"path\s*=\s*/", a) for a in attrs))) if not ok]
+            if bad:
+                add(f"Cookie __Host- prefix misuse: {name}", _sev.default("cookie-prefix"),
+                    "A __Host- cookie must be Secure, have Path=/, and no Domain — otherwise browsers ignore the "
+                    f"prefix's guarantees ({'; '.join(bad)}). Evidence: {c[:120]}")
+        elif nlow.startswith("__secure-") and not has_secure:   # __Secure- requires the Secure flag
+            add(f"Cookie __Secure- prefix misuse: {name}", _sev.default("cookie-prefix"),
+                f"A __Secure- cookie must carry the Secure flag or browsers reject the prefix. Evidence: {c[:120]}")
     cookies = resp.get("set_cookie") or []
     cc = str(H.get("cache-control", "")).lower()
     sessiony = any(re.match(r"(?i)(sess|sid|auth|token|jwt|sso|remember|csrf|xsrf)", c.split("=", 1)[0].strip())

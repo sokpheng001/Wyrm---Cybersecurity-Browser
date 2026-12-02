@@ -40,6 +40,7 @@ DEFAULTS = {
     "sensitive-url-param": "low",
     "csp-report-only": "low",
     "weak-hsts": "low",
+    "cookie-prefix": "low",
     "server-version": "info",
     "powered-by": "info",
 }
