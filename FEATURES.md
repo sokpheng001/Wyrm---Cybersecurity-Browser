@@ -1,0 +1,249 @@
+<p align="center">
+  <img src="wyrm/assets/icon.png" alt="Wyrm Browser" width="96" height="96">
+</p>
+
+<h1 align="center">Wyrm Browser — Features &amp; How to Use</h1>
+
+<p align="center">
+  A privacy &amp; security browser for cybersecurity professionals — and simple enough for everyone.<br>
+  Built by <a href="https://bykh.org"><b>ByKh R&amp;D Group</b></a> and <b>HackPi — Ethical Hackers Group</b> ·
+  <a href="https://bykh.org">bykh.org</a>
+</p>
+
+---
+
+> **Maintainers:** this file is the canonical list of everything Wyrm does and how to use it.
+> **Whenever a feature is added or changed, update this file in the same change** — add the feature to the right
+> section and, if it has a keyboard shortcut, add it to [Keyboard shortcuts](#keyboard-shortcuts). Keep it in
+> sync with what we show on [bykh.org](https://bykh.org).
+
+## Contents
+
+- [Browsing](#browsing)
+- [Privacy &amp; safety (Shields)](#privacy--safety-shields)
+- [Security testing — the 🛡 Security panel](#security-testing--the--security-panel)
+  - [Tools](#tools)
+  - [Proxy, WebSocket &amp; Workflows](#proxy-websocket--workflows)
+  - [Audit — vulnerability scanner](#audit--vulnerability-scanner)
+  - [AI &amp; automation](#ai--automation)
+  - [Reporting](#reporting)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Address-bar bangs &amp; smart terms](#address-bar-bangs--smart-terms)
+- [Use cases](#use-cases)
+- [Authorization](#authorization)
+
+---
+
+## Browsing
+
+- **Chromium engine**, tabs in a custom title bar, downloads, DevTools (`F12` / `Ctrl+Shift+I`), view-source (`Ctrl+U`).
+- **Command palette** (`Ctrl+K`) — run any action or open any tool, including recent tabs and history, by typing.
+- **Reader mode** (`Ctrl+Alt+R`) — a clean, distraction-free article view with adjustable text size.
+- **Pinned &amp; colour-coded tabs** — drag a tab out to a new window or onto another to merge; tab search (`Ctrl+Shift+A`).
+- **Force dark mode on websites**, per-site zoom memory, and a keyboard-shortcut cheat-sheet (`Ctrl+/`).
+- **Smart address bar** — URLs, plain searches, bangs, and identifiers (type a `CVE-…`, `CWE-…` or `T####` to jump
+  straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
+- **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
+- **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
+- **Light / Dark / Follow-system** themes.
+- **Customize the start page** — rotating cybersecurity wallpapers, colour themes, your own image, or none.
+- **Update button** (top-right) — appears only when a newer release is published.
+- **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
+- **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,
+  Dark Reading, The Record), refreshed every 30 minutes while online.
+- **Red team / Blue team modes** — swap an offensive (red) vs defensive (blue) accent and start-page emphasis.
+
+## Privacy &amp; safety (Shields)
+
+- Block **ads, trackers, malware, phishing, pop-ups**, remove **YouTube ads**, strip tracking parameters — all
+  toggleable, per-site or globally (turn Shields off for one site to analyze its ads for malvertising).
+- **Anti-fingerprinting** — canvas/WebGL/audio noise + attribute normalization.
+- **HTTPS-Only** mode and **encrypted DNS (DNS-over-HTTPS)**.
+- **Smart Link Check** — dangerous/suspicious links are paused with the reasons shown.
+- **Private windows** (`Ctrl+Shift+N` / `⇧⌘N`) — an in-memory profile; history, cookies and site data are deleted
+  when the window closes.
+- **Tor windows** (⋮ → New Tor window, `Ctrl+Alt+N`) — routes through the Tor network, nothing saved to disk; Tor is
+  downloaded from torproject.org and checksum-verified on first use.
+- Live **CISA KEV** feed (latest exploited-in-the-wild CVEs) on every new tab.
+
+## Security testing — the 🛡 Security panel
+
+Open it with `Ctrl+Shift+S`. Tabs: **Engagements · Shields · Overview · Traffic · Site map · Recon · Scanner ·
+Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &amp; WebSocket · OOB · Findings**.
+
+- **Engagements** — per-target scope with isolated sessions and an authorization gate; IN/OUT-of-scope badge.
+- **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
+- **Traffic** — every request, filterable, with per-site focus; route through **Burp/ZAP** (Settings → Network).
+- **Site map** — host/path tree built from observed traffic.
+- **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
+  **ProjectDiscovery Chaos** (search public bug-bounty programs and load their published subdomains; no API key).
+- **Scanner** — port scan (top 100 TCP; nmap if installed, else built-in), **CORS misconfiguration test** and
+  **clickjacking test** with a framing proof-of-concept — active checks on in-scope hosts only. If installed, run
+  **subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, asnmap, cdncheck, uncover, mapcidr, alterx** with live
+  results (only installed tools are shown).
+
+### Tools
+
+Right-click selected text on a page to send it to the Decoder or Hash tool.
+
+- **Decoder** — Base64 (std + URL-safe), URL, hex, HTML; **JWT decode**; gzip/deflate decompress; **JSON
+  pretty-print &amp; minify**; **URL parse (components)**; and **Smart decode**, which auto-detects and chains
+  decoders (and pretty-prints trailing JSON).
+- **JWT** — decode header/claims, flag `alg:none`, and an **offline weak-secret check** for HS256/384/512 tokens.
+- **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. phpass, Werkzeug, apr1, scrypt, LDAP,
+  MySQL), and a weak-password hint.
+- **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/PowerShell/raw HTTP,
+  **Paste raw** (auto-detects a pasted `curl` command and imports it), and **Active scan** one request.
+- **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
+- **Comparer** — side-by-side + inline diff.
+- **Sequencer** — token entropy analysis.
+- **Secrets** — detects API keys/tokens in traffic (AWS, GitHub, GitLab, Google, Slack, Stripe, npm, OpenAI,
+  Shopify, Square, Telegram, and more).
+
+### Proxy, WebSocket &amp; Workflows
+
+- **Intercepting proxy** (Proxy tab) — a local Burp/Caido-style proxy that terminates HTTPS with a local CA.
+  Full request/response history **with bodies** and full-text search; **Intercept requests** to pause, edit or drop
+  *any* request (XHR and API calls too); **Intercept responses** to edit before the page sees them; right-click →
+  Send to Repeater / Intruder / Session macro.
+- **WebSocket** — every frame over **wss://** is decoded and shown live; edit a text frame's payload and forward,
+  forward unchanged, or drop it.
+- **Workflows** — Caido-style automation pipelines on live traffic (set/remove headers, regex find/replace in
+  bodies, force a status), scoped to URLs you choose; each workflow shows how often it fired.
+- **Session / auth** — a login macro that re-runs when a response looks logged-out (401/403 or a body pattern),
+  grabs fresh session cookies and injects them into later in-scope requests, so long runs don't die.
+- **Add-ons** — extend Wyrm with Python plugins (rewrite traffic, add tabs, file findings, add scan checks), like
+  Burp BApps / Caido plugins. See [ADDONS.md](ADDONS.md) and `examples/addons/`.
+
+### Audit — vulnerability scanner
+
+Security panel → **Audit**. Right-click a Proxy flow or use Repeater's **Active scan** for one request,
+**Scan in-scope traffic**, or **Crawl + scan** (follows links/forms and mines API endpoints from inline JS).
+Scope-gated, concurrent and rate-limited; results stream into **Findings**.
+
+**Active checks** (fuzz each parameter, URL path segment, cookie and header):
+reflected XSS · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
+open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS &amp; host-header
+injection · GraphQL introspection · **web cache deception** · dangerous HTTP methods · CSRF-enforcement · JWT
+`alg:none` · exposed sensitive files (`.git`/`.env`/backups/API specs).
+
+**Passive checks** (run automatically as you browse, no extra requests):
+security headers (CSP incl. report-only, HSTS incl. weak max-age, Referrer-Policy, Permissions-Policy, COOP) ·
+cookie flags &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response headers · SRI · directory listing ·
+mixed content · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
+disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
+URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler).
+
+Every finding carries severity, evidence, remediation guidance and references.
+
+### AI &amp; automation
+
+- **AI Triage** — a scope-gated, human-in-the-loop, non-destructive assistant that analyzes a request/response or
+  code and proposes findings, safe verification steps, and remediation. Use any model — Anthropic, OpenAI, Gemini,
+  OpenRouter, Groq, Mistral, DeepSeek, xAI, local Ollama/LM Studio, or any OpenAI-compatible endpoint
+  (Settings → AI model; keys kept in the OS keyring).
+- **AI agents (MCP)** — connect an MCP client (Claude Code/Desktop, Cursor, VS Code…) so an AI can work alongside you
+  on an authorized engagement: it reads in-scope traffic/site map/findings, runs passive checks and recon, and asks
+  approval before any active request. Scope-enforced and audit-logged (Settings → General → AI agents).
+
+### Reporting
+
+- **Findings → report** — export **HTML, Markdown, JSON, CSV**, or **SARIF 2.1.0** (for GitHub code scanning / CI).
+- **Security Search** (default engine) — CVE/CWE/IP/domain/hash intel, ranked by real-world risk
+  (CISA KEV → EPSS → CVSS), with recon and bug-bounty pivots.
+
+## Keyboard shortcuts
+
+Press `Ctrl+/` in the app for this list at any time. On macOS, use `⌘` where `Ctrl` is shown.
+
+### Tabs &amp; windows
+| Shortcut | Action |
+|---|---|
+| `Ctrl+T` | New tab |
+| `Ctrl+N` | New window |
+| `Ctrl+Shift+N` | Private window |
+| `Ctrl+Alt+N` | Tor window |
+| `Ctrl+W` | Close tab |
+| `Ctrl+Shift+T` | Reopen closed tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+1…8` | Go to tab |
+| `Ctrl+9` | Last tab |
+| `Ctrl+Shift+A` | Search tabs |
+
+### Navigation
+| Shortcut | Action |
+|---|---|
+| `Ctrl+L` | Focus address bar |
+| `Alt+←` / `Alt+→` | Back / forward |
+| `F5` | Reload |
+| `Ctrl+Shift+R` | Hard reload |
+| `Alt+Home` | Home |
+| `Esc` | Stop |
+| `Ctrl+H` / `⌘Y` | History |
+
+### Page
+| Shortcut | Action |
+|---|---|
+| `Ctrl+F` | Find in page |
+| `Ctrl+G` | Find next |
+| `Ctrl +` / `Ctrl -` | Zoom in / out |
+| `Ctrl+0` | Reset zoom |
+| `Ctrl+Alt+R` | Reader mode |
+| `Ctrl+S` | Save page |
+| `Ctrl+P` | Print |
+| `Ctrl+U` | View source |
+| `F12` / `Ctrl+Shift+I` | Developer tools |
+
+### Tools &amp; panel
+| Shortcut | Action |
+|---|---|
+| `Ctrl+K` | Command palette |
+| `Ctrl+Shift+S` | Security panel |
+| `Ctrl+Shift+F` | Add finding |
+| `Ctrl+D` | Bookmark |
+| `Ctrl+Shift+B` | Bookmarks bar |
+| `Ctrl+,` | Settings |
+| `Ctrl+/` | This shortcut list |
+| `F11` | Full screen |
+| `F1` | Help |
+
+## Address-bar bangs &amp; smart terms
+
+Type a bang prefix to search a specific engine: `!g` (Google), `!ddg` (DuckDuckGo), `!cve`, `!edb` (Exploit-DB),
+`!shodan`, `!crt` (crt.sh), `!h1` (HackerOne), `!r` (Reddit).
+
+Smart terms jump straight to the right place: a `CVE-YYYY-NNNN`, a `CWE-NNN`, or a MITRE ATT&amp;CK technique `T####`.
+
+## Use cases
+
+**Bug-bounty hunting (recon → report)**
+1. Create an **Engagement** and set the target scope (the IN/OUT-of-scope badge and authorization gate keep you honest).
+2. **Recon** (subdomains, Wayback URLs, robots/sitemap/security.txt, Chaos) and **Scanner** (subfinder, httpx, katana,
+   nuclei, naabu… if installed).
+3. Browse with the **intercepting proxy** on — full request/response history (with bodies) is captured and searchable.
+4. **Intercept a request** (XHR/API calls too), tamper a parameter or header, then Forward — or Drop it.
+5. Send interesting requests to **Repeater** to iterate, or **Intruder** to fuzz an ID/parameter.
+6. Confirm blind bugs (SSRF/XXE) with **OOB Interactions** (Collaborator-style callbacks).
+7. Record **Findings** and export an **HTML / Markdown / SARIF** report.
+
+**API &amp; web-app testing**
+- Inspect/decode **JWTs**, hashes and encoded values in **Tools**.
+- **Match &amp; Replace** / **Workflows** to strip CSP, inject headers or rewrite responses live across the session.
+- **Session / auth** macros re-login automatically so long Scanner / Intruder runs don't die.
+
+**Real-time / WebSocket apps**
+- See every **WebSocket** frame over `wss://`, edit a frame's payload before it's sent, or drop it.
+
+**Blue team / internal review**
+- Passive **Overview** security grade (headers, CSP, TLS, cookies, tech + CVE) on any page you open.
+- **Security Search** for CVE / CWE / IP / domain / hash intel, ranked by real-world risk.
+
+**Everyday private browsing (companies &amp; individuals)**
+- Shields block ads / trackers / malware / phishing, anti-fingerprinting, HTTPS-Only + encrypted DNS, and
+  private / Tor windows — the security panel stays out of the way until you open it.
+
+## Authorization
+
+> **Only test systems you own or have explicit written permission to test.**
+> Wyrm is built for defensive work and authorized testing. It deliberately has **no** unthrottled
+> fuzzing/brute-force, credential stuffing, or automated exploitation.
