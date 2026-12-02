@@ -73,6 +73,14 @@ def test_smart_decode_decompresses_a_gzip_base64_blob():
     assert steps[-1][1] == "compressed secret data"
 
 
+def test_smart_decode_chains_base64_then_json_pretty():
+    blob = base64.b64encode(b'{"user":"admin","role":1}').decode()
+    steps = t.smart_decode(blob)
+    ops = [op for op, _ in steps]
+    assert "Base64 decode" in ops and "JSON pretty-print" in ops
+    assert '"user": "admin"' in steps[-1][1]            # final step is the formatted JSON
+
+
 def test_smart_decode_still_chains_url_then_base64():
     from urllib.parse import quote
     inner = base64.b64encode(b"hello").decode()      # aGVsbG8=

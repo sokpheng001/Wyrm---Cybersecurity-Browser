@@ -143,7 +143,7 @@ def _looks_like_jwt(s: str) -> bool:
 
 
 def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
-    """Repeatedly apply the decoder that seems to fit (JWT → URL → Base64 → HTML → hex)."""
+    """Repeatedly apply the decoder that seems to fit (JWT → URL → Base64/gzip → HTML → hex → JSON pretty-print)."""
     steps, cur = [], s.strip()
     for _ in range(max_steps):
         nxt = None
@@ -170,6 +170,13 @@ def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
             try:
                 nxt = ("Hex decode", bytes.fromhex(cur).decode("utf-8"))
             except UnicodeDecodeError:
+                pass
+        elif cur[:1] in "{[":   # last: valid-but-compact JSON (often the payload of a base64/url-decoded token)
+            try:
+                pretty = _json_pretty(cur)
+                if pretty != cur:
+                    nxt = ("JSON pretty-print", pretty)
+            except (ValueError, TypeError):
                 pass
         if not nxt or nxt[1] == cur:
             break
