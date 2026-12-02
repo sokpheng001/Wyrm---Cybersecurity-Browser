@@ -199,14 +199,14 @@ class MenuMixin:
         from pathlib import Path
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QPixmap
-        from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
-                                       QVBoxLayout, QWidget)
+        from PySide6.QtWidgets import (QAbstractScrollArea, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
+                                       QScrollArea, QVBoxLayout, QWidget)
         from .. import updater
         changes = updater.current_changes()
         d = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         d.setObjectName("ConfirmDialog")
-        d.setMinimumWidth(560)
-        d.resize(600, 560)
+        d.setMinimumWidth(480)    # comfortable reading width; the height hugs the content (see below)
+        d.setMaximumWidth(640)    # bound it so a long note wraps instead of stretching the dialog wide
         outer = QVBoxLayout(d)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
@@ -234,10 +234,14 @@ class MenuMixin:
         tcol.addWidget(sub)
         hl.addLayout(tcol, 1)
         outer.addWidget(head)
-        # scrollable list of changes
+        # list of changes — the dialog sizes to this content (no fixed height), so a short changelog gets a
+        # compact box with no empty space; a long one is capped and scrolls instead of growing off-screen.
         sa = QScrollArea()
         sa.setWidgetResizable(True)
         sa.setFrameShape(QFrame.Shape.NoFrame)
+        sa.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)   # hug the content height
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        sa.setMaximumHeight(440)   # only this cap forces a scrollbar — when there are many release notes
         body = QWidget()
         bl = QVBoxLayout(body)
         bl.setContentsMargins(24, 10, 24, 14)
@@ -252,10 +256,10 @@ class MenuMixin:
         else:
             lab = QLabel("See the Releases page for the full changelog.")
             lab.setObjectName("DialogBody")
+            lab.setWordWrap(True)
             bl.addWidget(lab)
-        bl.addStretch(1)
         sa.setWidget(body)
-        outer.addWidget(sa, 1)
+        outer.addWidget(sa)   # no stretch: the scroll area reports its content size and the dialog hugs it
         # footer OK
         foot = QHBoxLayout()
         foot.setContentsMargins(24, 12, 24, 18)
