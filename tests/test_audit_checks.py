@@ -419,6 +419,17 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_symfony_debug_profiler():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html",
+                                              "x-debug-token-link": "/_profiler/abc123"},
+                                  "status": 200, "text": "<h1>hi</h1>"})
+    dbg = [f for f in out if "Debug profiler exposed" in f["title"]]
+    assert dbg and dbg[0]["severity"] == "medium"
+    assert "/_profiler/abc123" in dbg[0]["evidence"]
+
+
 def test_passive_flags_framework_version_headers():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/",

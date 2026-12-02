@@ -153,6 +153,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
     for _h, _disp in _TECH_HEADERS.items():   # other framework/CMS version-disclosure headers
         if H.get(_h):
             add(f"Technology disclosure ({_disp})", _sev.default("powered-by"), f"{_disp}: {H.get(_h)}")
+    if H.get("x-debug-token-link") or H.get("x-debug-token"):
+        add("Debug profiler exposed (Symfony)", _sev.default("debug-endpoint"),
+            "A Symfony web debug toolbar/profiler token is exposed (X-Debug-Token[-Link]: "
+            f"{H.get('x-debug-token-link') or H.get('x-debug-token')}) — the profiler leaks configuration, "
+            "environment variables and database queries. Disable it (APP_ENV=prod / APP_DEBUG=0) in production.")
     hay = " ".join(str(v) for v in H.values()) + " " + text[:200000]   # headers + a bounded slice of the body
     ips = sorted(set(_PRIVATE_IP.findall(hay)))
     if ips:

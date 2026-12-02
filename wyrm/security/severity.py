@@ -33,6 +33,7 @@ DEFAULTS = {
     "cors-null": "low",
     "private-ip-disclosure": "low",
     "cacheable-sensitive": "medium",
+    "debug-endpoint": "medium",
     "server-version": "info",
     "powered-by": "info",
 }
