@@ -56,6 +56,11 @@ _SQL_ERRORS = re.compile(
     r"PostgreSQL.{0,20}ERROR|PG::\w+Error|pg_query\(\)|pg_exec\(\)|"
     r"SQLite3?::|sqlite3\.OperationalError|SQLITE_ERROR|SQLSTATE\[", re.I)
 
+# Query-string parameters that carry sensitive data in a URL — they leak via Referer, history and logs.
+_URL_SECRET_PARAM = re.compile(
+    r"[?&](password|passwd|pwd|secret|api[_-]?key|apikey|access_token|auth_token|"
+    r"sessionid|session_id|jsessionid|phpsessid)=[^&\s\"'<>]", re.I)
+
 # Strict RFC1918 / link-local IPv4, octet-validated (0-255) and boundary-guarded so version strings like
 # "10.0.19041.1" or "192.168.1.300" don't match. Matching these in a response discloses internal network layout.
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
@@ -219,6 +224,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("Source map reference exposed", _sev.default("source-map"),
                 f"The script references a source map (sourceMappingURL={where}) — a deployed .map file (or an inline "
                 "data: map) exposes the original pre-minification source. Don't ship source maps to production.")
+    sp = sorted({m.group(1).lower() for m in _URL_SECRET_PARAM.finditer(text)})
+    if sp:
+        add("Sensitive data in URL parameter", _sev.default("sensitive-url-param"),
+            "URL(s) on this page carry sensitive data in query parameters (" + ", ".join(sp[:6]) + ") — these leak "
+            "via Referer headers, browser history and server/proxy logs. Send such values in a POST body or header.")
     if _SQL_ERRORS.search(text):
         add("SQL error message disclosed", _sev.default("sql-error"),
             "The response contains a database error message — it discloses backend details and usually indicates a "

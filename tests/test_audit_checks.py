@@ -419,6 +419,21 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_sensitive_url_parameters():
+    from wyrm.security.audit import passive
+    body = '<a href="/reset?token=abc&password=p">x</a> <img src="/i?api_key=k123">'
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": body})
+    sp = [f for f in out if "Sensitive data in URL parameter" in f["title"]]
+    assert sp and sp[0]["severity"] == "low"
+    assert "password" in sp[0]["evidence"] and "api_key" in sp[0]["evidence"]
+    # a benign query parameter is not flagged
+    ok = passive.check_response("https://app.test/",
+                                {"headers": {"content-type": "text/html"}, "status": 200,
+                                 "text": '<a href="/search?q=hello&page=2">x</a>'})
+    assert not any("Sensitive data in URL parameter" in f["title"] for f in ok)
+
+
 def test_passive_flags_sql_error_messages():
     from wyrm.security.audit import passive
     for body in ("You have an error in your SQL syntax; check the manual near ''' at line 1",

@@ -37,6 +37,7 @@ DEFAULTS = {
     "source-map": "low",
     "path-disclosure": "low",
     "sql-error": "medium",
+    "sensitive-url-param": "low",
     "server-version": "info",
     "powered-by": "info",
 }
