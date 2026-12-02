@@ -28,6 +28,26 @@ def test_hmac_matches_stdlib_and_empty_key_noop():
     assert t.hmac_hashes("data", "") == {}
 
 
+def test_identify_hash_recognizes_common_formats():
+    cases = {
+        "$P$Bkl1jQ2mX9pZ0abcdefghijklmnopqr": "phpass",
+        "$H$9abcdefghijklmnopqrstuvwxyz0123": "phpass",
+        "pbkdf2:sha256:600000$salt$deadbeef": "Werkzeug",
+        "$apr1$abcdefgh$ijklmnopqrstuvwxyz01": "Apache apr1",
+        "*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19": "MySQL 4.1+",
+        "{SSHA}abcdefghijklmnopqrstuvwxyz0123456789": "LDAP",
+        "$2y$10$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV": "bcrypt",
+    }
+    for h, expect in cases.items():
+        got = " ".join(t.identify_hash(h))
+        assert expect.lower() in got.lower(), f"{h!r} -> {got!r}"
+
+
+def test_identify_hash_plain_hex_still_works():
+    assert "MD5" in t.identify_hash("d41d8cd98f00b204e9800998ecf8427e")   # 32 hex
+    assert "SHA-256" in t.identify_hash("e3b0c44298fc1c149afbf4c8996fb924" * 2)  # 64 hex
+
+
 def test_crack_hint_flags_common_passwords():
     assert t.crack_hint(hashlib.md5(b"password").hexdigest(), WORDS) == ("password", "md5")
     assert t.crack_hint(hashlib.sha1(b"admin").hexdigest(), WORDS) == ("admin", "sha1")

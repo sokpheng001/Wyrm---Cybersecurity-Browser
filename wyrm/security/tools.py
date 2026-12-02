@@ -241,6 +241,18 @@ def identify_hash(h: str) -> list[str]:
         return ["MD5 crypt"]
     if h.startswith("pbkdf2_sha256$"):
         return ["Django PBKDF2-SHA256"]
+    if re.match(r"^pbkdf2:sha(1|256|512):", h):
+        return ["Werkzeug/Flask PBKDF2"]
+    if re.match(r"^\$[PH]\$", h):
+        return ["phpass (WordPress / phpBB / Drupal 7)"]
+    if h.startswith("$apr1$"):
+        return ["Apache apr1 (MD5)"]
+    if h.startswith(("$scrypt$", "SCRYPT:", "scrypt:")):
+        return ["scrypt"]
+    if h.startswith(("{SSHA}", "{SHA}", "{SMD5}", "{MD5}")):
+        return ["LDAP salted digest ({SSHA}/{SHA})"]
+    if re.fullmatch(r"\*[0-9A-Fa-f]{40}", h):
+        return ["MySQL 4.1+ (SHA-1)"]
     if re.fullmatch(r"[0-9a-fA-F]+", h):
         return {32: ["MD5", "NTLM", "MD4"], 40: ["SHA-1", "RIPEMD-160"], 56: ["SHA-224", "SHA3-224"],
                 64: ["SHA-256", "SHA3-256"], 96: ["SHA-384", "SHA3-384"], 128: ["SHA-512", "SHA3-512", "Whirlpool"],
