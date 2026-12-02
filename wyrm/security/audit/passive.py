@@ -47,6 +47,15 @@ def _b64url_json(seg: str):
 _ERROR_SIG = re.compile(r"Traceback \(most recent call last\)|Fatal error:|Exception in thread|<b>Warning</b>:|"
                         r"ORA-\d{5}|\.java:\d+\)|org\.apache\.|System\.Web\.|Microsoft \.NET Framework", re.I)
 
+# High-signal DB error strings: they disclose backend details and usually mark a SQL injection point. Specific
+# enough that they don't appear in ordinary page text.
+_SQL_ERRORS = re.compile(
+    r"You have an error in your SQL syntax|supplied argument is not a valid MySQL|mysql_fetch_\w+\(|"
+    r"valid MySQL result|MySqlException|Unclosed quotation mark after the character string|"
+    r"Microsoft OLE DB Provider for SQL Server|\[SQL Server\]|System\.Data\.SqlClient\.SqlException|"
+    r"PostgreSQL.{0,20}ERROR|PG::\w+Error|pg_query\(\)|pg_exec\(\)|"
+    r"SQLite3?::|sqlite3\.OperationalError|SQLITE_ERROR|SQLSTATE\[", re.I)
+
 # Strict RFC1918 / link-local IPv4, octet-validated (0-255) and boundary-guarded so version strings like
 # "10.0.19041.1" or "192.168.1.300" don't match. Matching these in a response discloses internal network layout.
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
@@ -210,6 +219,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("Source map reference exposed", _sev.default("source-map"),
                 f"The script references a source map (sourceMappingURL={where}) — a deployed .map file (or an inline "
                 "data: map) exposes the original pre-minification source. Don't ship source maps to production.")
+    if _SQL_ERRORS.search(text):
+        add("SQL error message disclosed", _sev.default("sql-error"),
+            "The response contains a database error message — it discloses backend details and usually indicates a "
+            "SQL injection point. Use parameterised queries and return generic error pages.")
     if _ERROR_SIG.search(text):
         add("Verbose error / stack trace", "low", "The response body contains a stack trace or verbose error.")
     if _DIRLIST.search(text):

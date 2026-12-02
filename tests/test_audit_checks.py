@@ -419,6 +419,23 @@ def test_passive_private_ip_ignores_version_strings_and_public_ips():
     assert not any("Private IP address disclosure" in f["title"] for f in out)
 
 
+def test_passive_flags_sql_error_messages():
+    from wyrm.security.audit import passive
+    for body in ("You have an error in your SQL syntax; check the manual near ''' at line 1",
+                 "Unclosed quotation mark after the character string ''.",
+                 "Warning: pg_query(): Query failed: ERROR: syntax error",
+                 "sqlite3.OperationalError: near \"x\": syntax error"):
+        out = passive.check_response("https://app.test/q",
+                                     {"headers": {"content-type": "text/html"}, "status": 500, "text": body})
+        sql = [f for f in out if "SQL error message disclosed" in f["title"]]
+        assert sql and sql[0]["severity"] == "medium", body
+    # ordinary prose mentioning 'sql' is not flagged
+    ok = passive.check_response("https://app.test/",
+                                {"headers": {"content-type": "text/html"}, "status": 200,
+                                 "text": "Learn SQL in our database tutorial."})
+    assert not any("SQL error message" in f["title"] for f in ok)
+
+
 def test_passive_flags_server_path_disclosure():
     from wyrm.security.audit import passive
     body = ("Fatal error in C:\\inetpub\\wwwroot\\app\\index.php on line 20; "

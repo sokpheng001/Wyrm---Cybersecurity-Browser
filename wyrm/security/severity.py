@@ -36,6 +36,7 @@ DEFAULTS = {
     "debug-endpoint": "medium",
     "source-map": "low",
     "path-disclosure": "low",
+    "sql-error": "medium",
     "server-version": "info",
     "powered-by": "info",
 }
