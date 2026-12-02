@@ -174,6 +174,48 @@ def decode_jwt(token: str) -> dict:
     return {"header": header, "payload": payload, "signature_present": len(parts) > 2 and bool(parts[2]), "notes": notes}
 
 
+_JWT_HS = {"HS256": "sha256", "HS384": "sha384", "HS512": "sha512"}
+# A short list of secrets that turn up constantly in tutorials, defaults and copy-pasted config. Offline only.
+_COMMON_JWT_SECRETS = [
+    "", "secret", "secretkey", "secret_key", "password", "changeme", "admin", "jwt", "jwtsecret", "jwt_secret",
+    "token", "key", "private", "supersecret", "s3cr3t", "mysecret", "test", "qwerty", "123456", "root",
+    "your-256-bit-secret", "your_jwt_secret", "my-secret", "default", "shhhh",
+]
+
+
+def jwt_weak_secret(token: str, words=None):
+    """Offline weak-secret check for an HS256/384/512 JWT: try a built-in list of common secrets (plus any in
+    `words`) against the signature and return the one that verifies, or None. Nothing is sent anywhere — use it
+    only against tokens you're authorized to test. Non-HMAC (RS/ES/none) tokens return None."""
+    import base64
+    import hashlib
+    import hmac as _hmac
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        header = json.loads(_b64d(parts[0]))
+    except (ValueError, binascii.Error):
+        return None
+    algo = _JWT_HS.get(str(header.get("alg", "")).upper())
+    if not algo:
+        return None
+    signing_input = f"{parts[0]}.{parts[1]}".encode()
+    try:
+        want = base64.urlsafe_b64decode(parts[2] + "=" * (-len(parts[2]) % 4))
+    except (binascii.Error, ValueError):
+        return None
+    seen = set()
+    for w in _COMMON_JWT_SECRETS + list(words or []):
+        if w in seen:
+            continue
+        seen.add(w)
+        got = _hmac.new(w.encode(), signing_input, getattr(hashlib, algo)).digest()
+        if _hmac.compare_digest(got, want):
+            return w
+    return None
+
+
 # ------------------------------------------------------------------ hashes
 def identify_hash(h: str) -> list[str]:
     h = h.strip()

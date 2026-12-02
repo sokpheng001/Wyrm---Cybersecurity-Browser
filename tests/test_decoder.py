@@ -82,6 +82,42 @@ def test_smart_decode_still_chains_url_then_base64():
     assert steps[-1][1] == "hello"
 
 
+def _hs256(header, payload, secret):
+    import hashlib
+    import hmac as _hmac
+    def seg(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    si = f"{seg(header)}.{seg(payload)}"
+    sig = base64.urlsafe_b64encode(_hmac.new(secret.encode(), si.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+    return f"{si}.{sig}"
+
+
+def test_jwt_weak_secret_finds_a_common_secret():
+    tok = _hs256({"alg": "HS256", "typ": "JWT"}, {"sub": "1"}, "secret")
+    assert t.jwt_weak_secret(tok) == "secret"
+
+
+def test_jwt_weak_secret_accepts_extra_wordlist():
+    tok = _hs256({"alg": "HS256", "typ": "JWT"}, {"sub": "1"}, "hunter2-custom")
+    assert t.jwt_weak_secret(tok) is None                       # not in the built-in list
+    assert t.jwt_weak_secret(tok, ["nope", "hunter2-custom"]) == "hunter2-custom"
+
+
+def test_jwt_weak_secret_none_for_strong_secret_or_non_hmac():
+    strong = _hs256({"alg": "HS256", "typ": "JWT"}, {"sub": "1"}, "G7!xQ2m-Vb9z_Longrandom-secret-value")
+    assert t.jwt_weak_secret(strong) is None
+    # non-HMAC alg is out of scope for this offline check
+    def seg(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    rs = f"{seg({'alg': 'RS256'})}.{seg({'sub': '1'})}.sig"
+    assert t.jwt_weak_secret(rs) is None
+
+
+def test_jwt_weak_secret_never_raises_on_junk():
+    for bad in ("", "a.b", "notajwt", "x.y.z"):
+        assert t.jwt_weak_secret(bad) is None
+
+
 def test_bad_input_never_raises():
     for name in ("Gzip decompress (base64 in)", "Zlib/Deflate decompress (base64 in)",
                  "JWT decode", "Base64 decode"):

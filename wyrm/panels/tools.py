@@ -304,7 +304,12 @@ class ToolsTab(QWidget):
             return
         try:
             d = tools.decode_jwt(t)
-            self.j_out.setPlainText("NOTES\n" + "\n".join(f"• {n}" for n in d["notes"]) +
+            notes = list(d["notes"])
+            weak = tools.jwt_weak_secret(t)   # offline HS* common-secret check
+            if weak is not None:
+                notes.insert(0, f"⚠ WEAK SIGNING SECRET: this token is signed with {weak!r} — forge/tamper at will. "
+                                "Rotate to a long random secret.")
+            self.j_out.setPlainText("NOTES\n" + "\n".join(f"• {n}" for n in notes) +
                                     "\n\nHEADER\n" + json.dumps(d["header"], indent=2) +
                                     "\n\nPAYLOAD\n" + json.dumps(d["payload"], indent=2) +
                                     f"\n\nSignature present: {d['signature_present']} (not verified)")
