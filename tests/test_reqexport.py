@@ -84,6 +84,43 @@ def test_raw_http_round_trips_through_parse_raw():
     assert back["body"] == REQ["body"]
 
 
+def test_parse_curl_devtools_style_post():
+    cmd = (
+        "curl 'https://api.test/login' \\\n"
+        "  -X POST \\\n"
+        "  -H 'Content-Type: application/json' \\\n"
+        "  -H 'X-Api: k' \\\n"
+        "  --data-raw '{\"u\":\"a\"}'"
+    )
+    req = reqexport.parse_curl(cmd)
+    assert req["method"] == "POST"
+    assert req["url"] == "https://api.test/login"
+    assert req["headers"]["Content-Type"] == "application/json"
+    assert req["headers"]["X-Api"] == "k"
+    assert req["body"] == '{"u":"a"}'
+
+
+def test_parse_curl_infers_post_and_default_content_type_from_data():
+    req = reqexport.parse_curl("curl https://x.test/a -d 'a=1&b=2'")
+    assert req["method"] == "POST"                                  # -d with no -X implies POST
+    assert req["headers"]["Content-Type"] == "application/x-www-form-urlencoded"
+    assert req["body"] == "a=1&b=2"
+
+
+def test_parse_curl_plain_get_and_basic_auth_and_cookie():
+    req = reqexport.parse_curl("curl https://x.test/ -u admin:pw -b 'sid=1' -A 'Scanner/1.0'")
+    assert req["method"] == "GET"
+    assert req["headers"]["Authorization"].startswith("Basic ")
+    assert req["headers"]["Cookie"] == "sid=1"
+    assert req["headers"]["User-Agent"] == "Scanner/1.0"
+
+
+def test_parse_curl_needs_a_url():
+    import pytest as _pytest
+    with _pytest.raises(ValueError):
+        reqexport.parse_curl("curl -X POST -H 'A: b'")
+
+
 def test_unknown_language_raises():
     with pytest.raises(ValueError):
         reqexport.to_code(REQ, "COBOL")

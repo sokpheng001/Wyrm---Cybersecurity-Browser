@@ -387,8 +387,8 @@ class ToolsTab(QWidget):
         self.r_url.setPlaceholderText("https://target/api/…")
         row.addWidget(self.r_url, 1)
         r_paste = QPushButton("Paste raw")
-        r_paste.setToolTip("Fill this request from a raw HTTP request on the clipboard "
-                           "(e.g. copied from Proxy, Burp or the Network tab)")
+        r_paste.setToolTip("Fill this request from a raw HTTP request OR a curl command on the clipboard "
+                           "(e.g. copied from Proxy/Burp, or the Network tab's 'Copy as cURL')")
         r_paste.clicked.connect(self._r_paste_raw)
         row.addWidget(r_paste)
         self.r_send = QPushButton("Send")
@@ -692,18 +692,19 @@ class ToolsTab(QWidget):
     def _r_paste_raw(self):
         raw = QGuiApplication.clipboard().text()
         if not raw.strip():
-            self.win.toast("Clipboard is empty — copy a raw HTTP request first.", 3000)
+            self.win.toast("Clipboard is empty — copy a raw HTTP request or a curl command first.", 3000)
             return
+        is_curl = raw.lstrip().lower().startswith("curl ")
         try:
-            req = reqexport.parse_raw(raw)
+            req = reqexport.parse_curl(raw) if is_curl else reqexport.parse_raw(raw)
         except ValueError as e:
-            self.win.toast(f"Not a raw HTTP request: {e}", 4000)
+            self.win.toast(f"Couldn't parse the clipboard ({'curl command' if is_curl else 'raw HTTP request'}): {e}", 4000)
             return
         self._r_new_session(req["method"], req["url"],
                             "\n".join(f"{k}: {v}" for k, v in req["headers"].items()),
                             self._pretty_json(req["body"]))
         self._r_relabel()
-        self.win.toast("Loaded raw request into a new Repeater tab.")
+        self.win.toast(f"Loaded {'curl command' if is_curl else 'raw request'} into a new Repeater tab.")
 
     def _r_copy_as(self, lang):
         req = {"method": self.r_method.currentText(), "url": self.r_url.text().strip(),

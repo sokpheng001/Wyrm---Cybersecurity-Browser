@@ -14,6 +14,7 @@ captured in the browser from a script or a terminal, the way Repeater/DevTools "
 from __future__ import annotations
 
 import json
+import re
 from urllib.parse import urlsplit
 
 from .tools import to_curl
@@ -46,6 +47,58 @@ def parse_raw(text: str, scheme: str = "https") -> dict:
         if not host:
             raise ValueError("no Host header and the request line has no full URL")
         url = f"{scheme}://{host}{target if target.startswith('/') else '/' + target}"
+    return {"method": method, "url": url, "headers": headers, "body": body}
+
+
+def parse_curl(text: str) -> dict:
+    """Parse a 'curl' command (e.g. a browser's DevTools 'Copy as cURL', bash form) into a request dict
+    {method, url, headers, body}. Handles -X/--request, -H/--header, -d/--data*, -b/--cookie, -u/--user (Basic),
+    -A/--user-agent, -e/--referer, and shell line-continuations. Raises ValueError when there's no URL."""
+    import shlex
+    s = re.sub(r"\\\s*\n", " ", (text or "").strip())   # join shell line-continuations
+    try:
+        tokens = shlex.split(s, posix=True)
+    except ValueError:
+        tokens = s.split()
+    if tokens and tokens[0] == "curl":
+        tokens = tokens[1:]
+    method, url, headers, data = "", "", {}, []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        low = tok.lower()
+        val = tokens[i + 1] if i + 1 < len(tokens) else ""
+        if low in ("-x", "--request"):
+            method = val.upper(); i += 2; continue
+        if low in ("-h", "--header"):
+            if ":" in val:
+                k, v = val.split(":", 1); headers[k.strip()] = v.strip()
+            i += 2; continue
+        if low in ("-d", "--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode"):
+            data.append(val); i += 2; continue
+        if low in ("-b", "--cookie"):
+            headers["Cookie"] = val; i += 2; continue
+        if low in ("-a", "--user-agent"):
+            headers["User-Agent"] = val; i += 2; continue
+        if low in ("-e", "--referer"):
+            headers["Referer"] = val; i += 2; continue
+        if low in ("-u", "--user"):
+            import base64
+            headers["Authorization"] = "Basic " + base64.b64encode(val.encode()).decode(); i += 2; continue
+        if low == "--url":
+            url = val; i += 2; continue
+        if tok.startswith("-"):     # any other flag (e.g. --compressed, -i, -s, -k, -L): no value we need
+            i += 1; continue
+        if not url:
+            url = tok
+        i += 1
+    if not url:
+        raise ValueError("no URL found in the curl command")
+    body = "&".join(data)
+    if not method:
+        method = "POST" if body else "GET"
+    if body and not any(k.lower() == "content-type" for k in headers):
+        headers["Content-Type"] = "application/x-www-form-urlencoded"   # curl's default for -d
     return {"method": method, "url": url, "headers": headers, "body": body}
 
 
