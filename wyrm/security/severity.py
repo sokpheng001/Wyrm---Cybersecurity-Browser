@@ -30,6 +30,7 @@ DEFAULTS = {
     "cors-null-credentialed": "high",
     "cors-wildcard-credentials": "medium",
     "cors-null": "low",
+    "private-ip-disclosure": "low",
     "server-version": "info",
     "powered-by": "info",
 }

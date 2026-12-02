@@ -47,6 +47,13 @@ def _b64url_json(seg: str):
 _ERROR_SIG = re.compile(r"Traceback \(most recent call last\)|Fatal error:|Exception in thread|<b>Warning</b>:|"
                         r"ORA-\d{5}|\.java:\d+\)|org\.apache\.|System\.Web\.|Microsoft \.NET Framework", re.I)
 
+# Strict RFC1918 / link-local IPv4, octet-validated (0-255) and boundary-guarded so version strings like
+# "10.0.19041.1" or "192.168.1.300" don't match. Matching these in a response discloses internal network layout.
+_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+_PRIVATE_IP = re.compile(
+    r"(?<![\d.])(?:10\.{O}\.{O}\.{O}|192\.168\.{O}\.{O}|172\.(?:1[6-9]|2\d|3[01])\.{O}\.{O}|169\.254\.{O}\.{O})(?![\d.])"
+    .format(O=_OCTET))
+
 # Framework/CMS headers that disclose the technology (and often its exact version). Keys are lower-cased to match
 # the normalised header dict; values are the canonical display name shown in the finding.
 _TECH_HEADERS = {
@@ -142,6 +149,12 @@ def check_response(url: str, resp: dict) -> list[dict]:
     for _h, _disp in _TECH_HEADERS.items():   # other framework/CMS version-disclosure headers
         if H.get(_h):
             add(f"Technology disclosure ({_disp})", _sev.default("powered-by"), f"{_disp}: {H.get(_h)}")
+    hay = " ".join(str(v) for v in H.values()) + " " + text[:200000]   # headers + a bounded slice of the body
+    ips = sorted(set(_PRIVATE_IP.findall(hay)))
+    if ips:
+        add("Private IP address disclosure", _sev.default("private-ip-disclosure"),
+            "Internal/private IP address(es) exposed in the response: " + ", ".join(ips[:8]) +
+            ("…" if len(ips) > 8 else "") + " — these reveal internal network layout to an attacker.")
     for c in (resp.get("set_cookie") or []):
         low = c.lower()
         name = c.split("=", 1)[0].strip()

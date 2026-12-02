@@ -367,6 +367,26 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_private_ip_disclosure():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/status",
+                                 {"headers": {"content-type": "text/html", "x-backend": "10.0.0.5"},
+                                  "status": 200, "text": "upstream 192.168.1.20 and 172.16.5.9 responded"})
+    ip = [f for f in out if "Private IP address disclosure" in f["title"]]
+    assert ip and ip[0]["severity"] == "low"
+    ev = ip[0]["evidence"]
+    assert "10.0.0.5" in ev and "192.168.1.20" in ev and "172.16.5.9" in ev
+
+
+def test_passive_private_ip_ignores_version_strings_and_public_ips():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200,
+                                  "text": "Build 10.0.19041.1 on host 8.8.8.8 and 192.168.1.300"})
+    # 10.0.19041.1 (version), 8.8.8.8 (public), 192.168.1.300 (octet > 255) must NOT be flagged
+    assert not any("Private IP address disclosure" in f["title"] for f in out)
+
+
 def test_passive_flags_framework_version_headers():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/",
