@@ -113,6 +113,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
     if html and "referrer-policy" not in H:
         add("Missing Referrer-Policy", _sev.default("missing-referrer-policy"),
             "No Referrer-Policy header — full URLs (which may carry tokens/IDs) can leak to other sites via Referer.")
+    elif "unsafe-url" in str(H.get("referrer-policy", "")).lower():
+        add("Weak Referrer-Policy (unsafe-url)", _sev.default("weak-referrer-policy"),
+            "Referrer-Policy: unsafe-url sends the full URL (path and query, which may carry tokens/IDs) in the "
+            "Referer header to every destination, including cross-origin and downgraded (HTTPS→HTTP) requests.")
     if html and "permissions-policy" not in H and "feature-policy" not in H:
         add("Missing Permissions-Policy", _sev.default("missing-permissions-policy"),
             "No Permissions-Policy header — powerful features (camera, microphone, geolocation, …) aren't "

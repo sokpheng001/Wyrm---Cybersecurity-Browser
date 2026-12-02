@@ -367,6 +367,20 @@ def test_passive_flags_alg_none_jwt():
     assert any(f["severity"] == "high" for f in out if "alg:none" in f["title"])
 
 
+def test_passive_flags_unsafe_url_referrer_policy():
+    from wyrm.security.audit import passive
+    weak = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html", "referrer-policy": "unsafe-url"},
+                                   "status": 200, "text": "<h1>hi</h1>"})
+    rp = [f for f in weak if "Weak Referrer-Policy" in f["title"]]
+    assert rp and rp[0]["severity"] == "low"
+    # a safe policy is neither missing nor weak
+    safe = passive.check_response("https://app.test/",
+                                  {"headers": {"content-type": "text/html", "referrer-policy": "no-referrer"},
+                                   "status": 200, "text": "<h1>hi</h1>"})
+    assert not any("Referrer-Policy" in f["title"] for f in safe)
+
+
 def test_passive_flags_private_ip_disclosure():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/status",

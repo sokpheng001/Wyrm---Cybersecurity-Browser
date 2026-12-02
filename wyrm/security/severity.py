@@ -25,6 +25,7 @@ DEFAULTS = {
     "cookie-no-httponly": "low",
     "cookie-no-samesite": "low",
     "missing-referrer-policy": "info",
+    "weak-referrer-policy": "low",
     "missing-permissions-policy": "info",
     "missing-coop": "info",
     "cors-null-credentialed": "high",
