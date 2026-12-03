@@ -51,6 +51,7 @@ DEFAULTS = {
     "mcp-endpoint": "info",
     "csp-report-only": "low",
     "weak-csp": "medium",
+    "csp-no-base-uri": "low",
     "weak-hsts": "low",
     "hsts-no-subdomains": "low",
     "cookie-prefix": "low",

@@ -187,6 +187,13 @@ def check_response(url: str, resp: dict) -> list[dict]:
         if _src and _weak:
             add("Weak Content-Security-Policy", _sev.default("weak-csp"),
                 "The CSP is enforced but weak: " + "; ".join(_weak) + ".")
+        # base-uri does NOT fall back to default-src, so a restrictive policy that omits it still lets an injected
+        # <base> tag hijack relative script/resource URLs and bypass a nonce/host allow-list.
+        if _src and "base-uri" not in _d:
+            add("CSP missing base-uri restriction", _sev.default("csp-no-base-uri"),
+                "The CSP restricts scripts but sets no base-uri directive. base-uri does not inherit from "
+                "default-src, so an injected <base href> can redirect relative script/resource loads and defeat a "
+                "nonce or host allow-list. Set base-uri 'none' (or 'self').")
     if html and "x-frame-options" not in H and "frame-ancestors" not in csp.lower():
         add("Missing clickjacking protection", _sev.default("missing-clickjacking"),
             "No X-Frame-Options and no CSP frame-ancestors.")

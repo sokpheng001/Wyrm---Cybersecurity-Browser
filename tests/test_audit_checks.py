@@ -729,6 +729,10 @@ def test_passive_flags_weak_csp():
     # a strict policy → not flagged
     assert not any(f["title"] == "Weak Content-Security-Policy"
                    for f in chk_csp("default-src 'none'; script-src 'self'"))
+    # base-uri is reported separately: present when omitted, absent when set
+    assert any(f["title"] == "CSP missing base-uri restriction" for f in chk_csp("script-src 'self'"))
+    assert not any(f["title"] == "CSP missing base-uri restriction"
+                   for f in chk_csp("script-src 'self'; base-uri 'none'"))
 
 
 def test_passive_flags_samesite_none_without_secure():

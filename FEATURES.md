@@ -131,7 +131,7 @@ enumeration** (OWASP LLM08 excessive agency) · **web cache deception** · dange
 JWT `alg:none` · exposed sensitive files (`.git`/`.env`/backups/API specs).
 
 **Passive checks** (run automatically as you browse, no extra requests):
-security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards; HSTS incl. weak
+security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards, missing base-uri; HSTS incl. weak
 max-age &amp; missing includeSubDomains; Referrer-Policy; Permissions-Policy; COOP) ·
 cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
 headers · third-party scripts/styles without Subresource Integrity (SRI) · directory listing ·
