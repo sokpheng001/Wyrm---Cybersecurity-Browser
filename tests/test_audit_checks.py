@@ -536,6 +536,26 @@ def test_passive_flags_graphql_endpoint():
     assert "GraphQL endpoint detected" not in chk("https://t/home")
 
 
+def test_passive_flags_missing_sri():
+    from wyrm.security.audit import passive
+
+    def chk(body):
+        return {f["title"] for f in passive.check_response(
+            "https://site.t/page", {"headers": {"content-type": "text/html"}, "status": 200, "text": body})}
+
+    T = "Third-party resource without Subresource Integrity (SRI)"
+    # cross-origin script with no integrity → flagged
+    assert T in chk('<script src="https://cdn.other.t/app.js"></script>')
+    # cross-origin stylesheet with no integrity → flagged
+    assert T in chk('<link rel="stylesheet" href="https://cdn.other.t/a.css">')
+    # cross-origin script WITH integrity → not flagged
+    assert T not in chk('<script src="https://cdn.other.t/app.js" integrity="sha384-x" crossorigin></script>')
+    # same-origin script → not flagged (SRI is about third parties)
+    assert T not in chk('<script src="https://site.t/app.js"></script>')
+    # a relative script → not flagged
+    assert T not in chk('<script src="/app.js"></script>')
+
+
 def test_passive_detects_baas_backends():
     from wyrm.security.audit import passive
 

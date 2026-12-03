@@ -116,6 +116,14 @@ _OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
 # won't fire on an ordinary JSON API that merely has a "data" field.
 _GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"\s*:', re.I)
 
+# Subresource Integrity (SRI) — third-party <script>/<link rel=stylesheet> loaded from another host without an
+# integrity= hash. A CDN or dependency compromise then runs attacker code on the page (supply-chain risk).
+_SCRIPT_TAG = re.compile(r"<script\b[^>]*>", re.I)
+_LINK_TAG = re.compile(r"<link\b[^>]*>", re.I)
+_SRC_ATTR = re.compile(r"\bsrc\s*=\s*[\"']?(https?://[^\s\"'>]+)", re.I)
+_HREF_ATTR = re.compile(r"\bhref\s*=\s*[\"']?(https?://[^\s\"'>]+)", re.I)
+_ABS_HOST = re.compile(r"https?://([^/:\s\"'>]+)", re.I)
+
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 
@@ -437,6 +445,32 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("OAuth code flow without PKCE", _sev.default("oauth-no-pkce"),
                 "The authorization-code request has no code_challenge (PKCE) — public clients should use PKCE to "
                 "prevent authorization-code interception.")
+
+    # Subresource Integrity — third-party scripts/styles pulled from another host with no integrity= hash.
+    if html and text:
+        _page_host = (_ABS_HOST.search(url).group(1).lower() if _ABS_HOST.search(url) else "")
+        _no_sri = []
+        for _m in _SCRIPT_TAG.finditer(text):
+            _tag = _m.group(0)
+            _s = _SRC_ATTR.search(_tag)
+            if _s and "integrity" not in _tag.lower():
+                _h = _ABS_HOST.search(_s.group(1))
+                if _h and _h.group(1).lower() != _page_host:
+                    _no_sri.append(_s.group(1))
+        for _m in _LINK_TAG.finditer(text):
+            _tag = _m.group(0)
+            if "stylesheet" in _tag.lower() and "integrity" not in _tag.lower():
+                _hh = _HREF_ATTR.search(_tag)
+                if _hh:
+                    _h = _ABS_HOST.search(_hh.group(1))
+                    if _h and _h.group(1).lower() != _page_host:
+                        _no_sri.append(_hh.group(1))
+        if _no_sri:
+            _shown = ", ".join(dict.fromkeys(_no_sri))[:300]
+            add("Third-party resource without Subresource Integrity (SRI)", _sev.default("sri-missing"),
+                f"{len(_no_sri)} cross-origin script/style resource(s) are loaded without an integrity= hash, e.g. "
+                f"{_shown}. If the CDN or dependency is compromised, attacker code runs on this page. Add SRI "
+                "(integrity + crossorigin) hashes, or self-host the assets.")
 
     # GraphQL endpoint — the /graphql path or a GraphQL-shaped response body. Flagged so the tester follows up on
     # introspection exposure, object/field-level authorization, argument injection, and query batching/alias abuse.
