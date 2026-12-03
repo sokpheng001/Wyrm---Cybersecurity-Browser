@@ -515,6 +515,27 @@ def test_passive_flags_oauth_authz_weaknesses():
     assert not any(f["title"].startswith("OAuth ") for f in oauth("https://t/home"))
 
 
+def test_passive_flags_graphql_endpoint():
+    from wyrm.security.audit import passive
+
+    def chk(u, body="x", ct="text/html"):
+        return {f["title"] for f in passive.check_response(
+            u, {"headers": {"content-type": ct}, "status": 200, "text": body})}
+
+    # by path
+    assert "GraphQL endpoint detected" in chk("https://api.t/graphql")
+    assert "GraphQL endpoint detected" in chk("https://api.t/graphql/")
+    # by response shape — GraphQL error "locations" or __typename
+    assert "GraphQL endpoint detected" in chk(
+        "https://api.t/q", '{"errors":[{"message":"x","locations":[{"line":1,"column":2}]}]}', "application/json")
+    assert "GraphQL endpoint detected" in chk(
+        "https://api.t/q", '{"data":{"__typename":"Query"}}', "application/json")
+    # an ordinary JSON API with a plain "data" field must NOT trip it
+    assert "GraphQL endpoint detected" not in chk(
+        "https://api.t/users", '{"data":[{"id":1}]}', "application/json")
+    assert "GraphQL endpoint detected" not in chk("https://t/home")
+
+
 def test_passive_detects_baas_backends():
     from wyrm.security.audit import passive
 

@@ -46,6 +46,7 @@ DEFAULTS = {
     "oauth-implicit": "medium",
     "oauth-no-state": "low",
     "oauth-no-pkce": "low",
+    "graphql-endpoint": "info",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "weak-hsts": "low",

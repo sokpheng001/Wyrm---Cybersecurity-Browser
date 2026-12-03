@@ -112,6 +112,10 @@ _BUCKET_LISTING = re.compile(r"<ListBucketResult\b", re.I)
 # OAuth/OIDC authorization-request weaknesses, detected on the landed authorize URL (precise, low false positive).
 _OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
 
+# GraphQL response shape — the error "locations" {line,column} form and __typename are GraphQL-specific, so this
+# won't fire on an ordinary JSON API that merely has a "data" field.
+_GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"\s*:', re.I)
+
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 
@@ -433,4 +437,12 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("OAuth code flow without PKCE", _sev.default("oauth-no-pkce"),
                 "The authorization-code request has no code_challenge (PKCE) — public clients should use PKCE to "
                 "prevent authorization-code interception.")
+
+    # GraphQL endpoint — the /graphql path or a GraphQL-shaped response body. Flagged so the tester follows up on
+    # introspection exposure, object/field-level authorization, argument injection, and query batching/alias abuse.
+    if url.lower().rstrip("/").endswith("/graphql") or _GRAPHQL_BODY.search(text):
+        add("GraphQL endpoint detected", _sev.default("graphql-endpoint"),
+            "A GraphQL endpoint/response was observed. Test schema introspection (should be disabled in production), "
+            "object- and field-level authorization, injection through arguments, and query batching/alias abuse that "
+            "can defeat rate limits and brute-force protections.")
     return out

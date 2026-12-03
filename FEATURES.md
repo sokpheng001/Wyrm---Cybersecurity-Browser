@@ -140,7 +140,8 @@ disclosure · private-IP disclosure · filesystem path disclosure · SQL error-m
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
 **AI/LLM integration surface** (flags LLM-backed responses so you test the OWASP LLM Top 10) · **BaaS backends**
 (Firebase / Supabase — go test the access rules) · **open cloud-storage bucket listings** · **OAuth/OIDC
-authorization-request weaknesses** (implicit flow, missing `state`, missing PKCE).
+authorization-request weaknesses** (implicit flow, missing `state`, missing PKCE) · **GraphQL endpoints** (flagged
+so you follow up on introspection, field-level authz, argument injection and query batching/alias abuse).
 
 **AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak
