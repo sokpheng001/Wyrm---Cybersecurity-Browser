@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from .tools import to_curl
 
 LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "Go (net/http)",
-         "PowerShell", "HTTP (raw)"]
+         "Rust (reqwest)", "PowerShell", "HTTP (raw)"]
 
 # headers a client computes for itself; exporting them only breaks the copy (wrong length, stale host after edits)
 _SKIP = {"content-length", "host", "connection", "accept-encoding"}
@@ -190,6 +190,19 @@ def to_code(req: dict, lang: str) -> str:
                 "\tout, _ := io.ReadAll(resp.Body)",
                 "\tfmt.Println(resp.StatusCode)",
                 "\tfmt.Println(string(out))", "}"]
+        return "\n".join(out)
+    if lang == "Rust (reqwest)":
+        out = ['// Cargo.toml: reqwest = { version = "0.12", features = ["blocking"] }',
+               "fn main() -> Result<(), Box<dyn std::error::Error>> {",
+               "    let client = reqwest::blocking::Client::new();",
+               f"    let resp = client.request({_s(method)}.parse()?, {_s(url)})"]
+        out += [f"        .header({_s(k)}, {_s(v)})" for k, v in hdrs.items()]
+        if body and method not in ("GET", "HEAD"):
+            out.append(f"        .body({_s(body)})")
+        out += ["        .send()?;",
+                '    println!("{}", resp.status());',
+                '    println!("{}", resp.text()?);',
+                "    Ok(())", "}"]
         return "\n".join(out)
     if lang == "PowerShell":
         out = ["$headers = @{"]

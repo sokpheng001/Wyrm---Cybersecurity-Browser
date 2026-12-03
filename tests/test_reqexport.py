@@ -59,8 +59,24 @@ def test_go_export_no_body_uses_nil_and_no_strings():
     assert '"strings"' not in out                              # no body → strings not imported
 
 
+def test_rust_reqwest_export():
+    out = reqexport.to_code(REQ, "Rust (reqwest)")
+    assert "reqwest::blocking::Client::new()" in out
+    assert '.request("POST".parse()?, "https://api.test/login")' in out
+    assert '.header("X-Api", "k")' in out
+    assert ".body(" in out and "Content-Length" not in out      # body present; computed headers dropped
+    assert "resp.status()" in out and "resp.text()?" in out
+
+
+def test_rust_export_no_body_omits_body_call():
+    req = {"method": "GET", "url": "https://x.test/a", "headers": {"X-A": "1"}, "body": ""}
+    out = reqexport.to_code(req, "Rust (reqwest)")
+    assert ".body(" not in out                                  # no body → no .body() call
+
+
 def test_new_langs_registered():
     assert "Node.js (axios)" in reqexport.LANGS and "Go (net/http)" in reqexport.LANGS
+    assert "Rust (reqwest)" in reqexport.LANGS
 
 
 def test_curl_and_skip_computed_headers():
