@@ -32,9 +32,21 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
             lines += [f["description"], ""]
         if f.get("evidence"):
             lines += ["**Evidence**", "", "```", f["evidence"], "```", ""]
+        tip, refs = _remediation(f)
+        if tip:
+            lines += ["**Remediation**", "", tip, ""]
+            if refs:
+                lines += ["**References**", ""] + [f"- {r}" for r in refs] + [""]
         if f.get("screenshot"):
             lines += ["*(screenshot included in the HTML report)*", ""]
     return "\n".join(lines)
+
+
+def _remediation(f: dict) -> tuple[str, list]:
+    """(remediation text, [references]) for a finding, from the shared advice module by its check key. Empty for a
+    manual finding or a check with no advice."""
+    from .audit.advice import advice
+    return advice(f.get("check", ""))
 
 
 _EXPORT_FIELDS = ("title", "severity", "url", "created", "description", "evidence")
@@ -48,9 +60,18 @@ def to_json(e: Engagement, findings: list[dict]) -> str:
         "tool": "Wyrm", "generated": datetime.now().isoformat(timespec="seconds"),
         "engagement": {"name": e.name, "scope": list(e.scope), "notes": e.notes or ""},
         "summary": counts,
-        "findings": [{k: f.get(k, "") for k in _EXPORT_FIELDS} for f in findings],
+        "findings": [_json_finding(f) for f in findings],
     }
     return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def _json_finding(f: dict) -> dict:
+    d = {k: f.get(k, "") for k in _EXPORT_FIELDS}
+    tip, refs = _remediation(f)
+    if tip:
+        d["remediation"] = tip
+        d["references"] = list(refs)
+    return d
 
 
 def to_csv(e: Engagement, findings: list[dict]) -> str:
@@ -135,10 +156,17 @@ def to_html(e: Engagement, findings: list[dict]) -> str:
             img = f"<img alt='screenshot' src='data:image/png;base64,{base64.b64encode(f['screenshot']).decode()}'>"
         ev = f"<h4>Evidence</h4><pre>{escape(f['evidence'])}</pre>" if f.get("evidence") else ""
         desc = f"<p>{escape(f['description']).replace(chr(10), '<br>')}</p>" if f.get("description") else ""
+        tip, refs = _remediation(f)
+        rem = ""
+        if tip:
+            rem = f"<h4>Remediation</h4><p>{escape(tip)}</p>"
+            if refs:
+                rem += "<h4>References</h4><ul>" + "".join(
+                    f"<li><a href='{escape(r)}' rel='noopener'>{escape(r)}</a></li>" for r in refs) + "</ul>"
         body.append(
             f"<section id='f{i}'><h3>{i}. {escape(f['title'])} "
             f"<span class='sev' style='background:{COLORS.get(f['severity'], '#555')}'>{f['severity'].title()}</span></h3>"
-            f"<p class='meta'>{escape(f['url'] or '')} · {escape(f['created'] or '')}</p>{desc}{ev}{img}</section>")
+            f"<p class='meta'>{escape(f['url'] or '')} · {escape(f['created'] or '')}</p>{desc}{ev}{rem}{img}</section>")
     scope = "".join(f"<li><code>{escape(s)}</code></li>" for s in e.scope)
     notes = f"<h2>Notes</h2><p>{escape(e.notes)}</p>" if e.notes else ""
     return f"""<!doctype html><html><head><meta charset='utf-8'><title>{escape(e.name)}: security report</title>

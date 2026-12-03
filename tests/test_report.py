@@ -26,6 +26,26 @@ def test_text_exports_do_not_crash_and_mention_findings():
         assert isinstance(out, str) and "Reflected XSS" in out
 
 
+def test_remediation_included_when_finding_has_check_key():
+    scan = [{"title": "Reflected XSS", "severity": "high", "url": "https://acme.test/s?q=x",
+             "created": "2026-12-01", "description": "", "evidence": "", "check": "xss"}]
+    md = report.to_markdown(ENG, scan)
+    assert "**Remediation**" in md and "output-encode" in md
+    assert "**References**" in md and "owasp.org" in md
+    html = report.to_html(ENG, scan)
+    assert "Remediation" in html and "owasp.org" in html
+    data = json.loads(report.to_json(ENG, scan))
+    f0 = data["findings"][0]
+    assert f0.get("remediation") and isinstance(f0.get("references"), list) and f0["references"]
+
+
+def test_remediation_absent_for_manual_finding():
+    # a finding with no check key (manually added) gets no remediation section
+    md = report.to_markdown(ENG, [FINDINGS[1]])
+    assert "**Remediation**" not in md
+    assert "remediation" not in json.loads(report.to_json(ENG, [FINDINGS[1]]))["findings"][0]
+
+
 def test_sarif_is_valid_json_and_well_formed():
     doc = json.loads(report.to_sarif(ENG, FINDINGS))
     assert doc["version"] == "2.1.0" and "$schema" in doc

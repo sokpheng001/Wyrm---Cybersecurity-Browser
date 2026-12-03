@@ -153,6 +153,8 @@ Every finding carries severity, evidence, remediation guidance and references.
 ### Reporting
 
 - **Findings → report** — export **HTML, Markdown, JSON, CSV**, or **SARIF 2.1.0** (for GitHub code scanning / CI).
+  Scanner findings carry **remediation guidance &amp; references** (OWASP/PortSwigger) in the HTML, Markdown and JSON
+  reports.
 - **Security Search** (default engine) — CVE/CWE/IP/domain/hash intel, ranked by real-world risk
   (CISA KEV → EPSS → CVSS), with recon and bug-bounty pivots.
 
