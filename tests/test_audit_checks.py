@@ -587,6 +587,20 @@ def test_passive_flags_missing_sri():
     assert T not in chk('<script src="/app.js"></script>')
 
 
+def test_passive_flags_prometheus_metrics():
+    from wyrm.security.audit import passive
+
+    def chk(body, ct="text/plain"):
+        return {f["title"] for f in passive.check_response(
+            "https://app.t/metrics", {"headers": {"content-type": ct}, "status": 200, "text": body})}
+
+    T = "Prometheus metrics endpoint exposed"
+    assert T in chk("# HELP http_requests_total Total requests\n# TYPE http_requests_total counter\n"
+                    "http_requests_total{method=\"get\"} 42\n")
+    # ordinary text with a leading '#' heading → not flagged
+    assert T not in chk("# My Page\nwelcome", "text/markdown")
+
+
 def test_passive_flags_token_in_web_storage():
     from wyrm.security.audit import passive
 

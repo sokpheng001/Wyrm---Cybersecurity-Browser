@@ -141,6 +141,10 @@ _ABS_HOST = re.compile(r"https?://([^/:\s\"'>]+)", re.I)
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 # Insecure (unencrypted) WebSocket URL referenced by the page/JS — ws:// has no TLS and is mixed content on HTTPS.
 _WS_INSECURE = re.compile(r"\bws://[^\s'\"<>()]+", re.I)
+# Prometheus exposition format — the "# HELP name" / "# TYPE name" comment lines are distinctive, so this won't
+# fire on ordinary text. An exposed /metrics leaks internal routes, build versions and traffic volumes.
+_PROMETHEUS = re.compile(r"(?m)^# HELP \w+ |^# TYPE \w+ (?:counter|gauge|histogram|summary|untyped)\b")
+
 # A session token / credential written to localStorage or sessionStorage — any XSS on the origin can read it back.
 _WEBSTORE_SECRET = re.compile(
     r"(?:local|session)Storage\s*\.\s*setItem\s*\(\s*['\"][^'\"]*"
@@ -411,6 +415,11 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("Mixed content (active HTTP resource on an HTTPS page)", "medium",
                 f"{len(active)} active resource(s) (script/iframe/…) loaded over http:// — "
                 f"e.g. {ex.group(0)[:120] if ex else ''}. These can be tampered with in transit.")
+    if _PROMETHEUS.search(text):
+        add("Prometheus metrics endpoint exposed", _sev.default("metrics-exposed"),
+            "The response is Prometheus exposition data (# HELP/# TYPE). An unauthenticated /metrics endpoint leaks "
+            "internal route names, build/library versions, host counts and traffic volumes that aid reconnaissance. "
+            "Restrict it to the monitoring network or require authentication.")
     _store = _WEBSTORE_SECRET.search(text)
     if _store:
         add("Sensitive token stored in Web Storage", _sev.default("websql-token-in-storage"),
