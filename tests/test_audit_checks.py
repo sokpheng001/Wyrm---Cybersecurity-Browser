@@ -492,6 +492,26 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_detects_baas_backends():
+    from wyrm.security.audit import passive
+
+    def scan(text, ct="text/html"):
+        return passive.check_response("https://t/app.js",
+                                      {"headers": {"content-type": ct}, "status": 200, "text": text})
+
+    fb = scan('var cfg={databaseURL:"https://demo-app.firebaseio.com"};')
+    hit = [f for f in fb if f["title"] == "Firebase backend detected"]
+    assert hit and "/.json" in hit[0]["evidence"]
+    assert any(f["title"] == "Supabase backend detected"
+               for f in scan('const url="https://abcdefgh12345678.supabase.co";'))
+    bucket = scan('<?xml version="1.0"?><ListBucketResult><Name>loot</Name></ListBucketResult>', ct="application/xml")
+    assert any(f["title"] == "Open cloud storage bucket listing" and f["severity"] == "medium" for f in bucket)
+    # a plain page → none of these
+    assert not any(f["title"] in ("Firebase backend detected", "Supabase backend detected",
+                                  "Open cloud storage bucket listing")
+                   for f in scan("<p>hello world</p>"))
+
+
 def test_passive_detects_llm_integration():
     from wyrm.security.audit import passive
 

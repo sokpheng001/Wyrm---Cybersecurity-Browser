@@ -138,7 +138,8 @@ headers · SRI · directory listing ·
 mixed content · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
-**AI/LLM integration surface** (flags LLM-backed responses so you test the OWASP LLM Top 10).
+**AI/LLM integration surface** (flags LLM-backed responses so you test the OWASP LLM Top 10) · **BaaS backends**
+(Firebase / Supabase — go test the access rules) · **open cloud-storage bucket listings**.
 
 **AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak

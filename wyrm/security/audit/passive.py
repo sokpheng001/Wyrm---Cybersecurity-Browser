@@ -103,6 +103,12 @@ _LLM_ENDPOINT = re.compile(
     r"api\.openai\.com/v1|api\.anthropic\.com/v1|generativelanguage\.googleapis\.com"
     r"|bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com|/v1/chat/completions", re.I)
 
+# Backend-as-a-Service misconfig surface — a trending leak class. Firebase RTDB and Supabase ship their URL to the
+# client, so flagging it is recon (go test the access rules), while an S3/GCS bucket LISTING is a real exposure.
+_FIREBASE = re.compile(r"https://[a-z0-9-]+\.(?:firebaseio\.com|firebasedatabase\.app)", re.I)
+_SUPABASE = re.compile(r"https://[a-z0-9]{8,}\.supabase\.co", re.I)
+_BUCKET_LISTING = re.compile(r"<ListBucketResult\b", re.I)
+
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 
@@ -391,4 +397,19 @@ def check_response(url: str, resp: dict) -> list[dict]:
         add("AI/LLM integration detected", _sev.default("llm-surface"),
             f"The response shows {_llm}. If user input reaches this model, test for prompt injection (LLM01), "
             "system-prompt leakage (LLM07) and insecure output handling (LLM02) — use the AI/LLM Intruder payloads.")
+    # Backend-as-a-Service (BaaS) surface — a trending source of data leaks via misconfigured access rules.
+    _fb = _FIREBASE.search(text)
+    if _fb:
+        add("Firebase backend detected", _sev.default("baas-firebase"),
+            f"A Firebase Realtime Database URL is referenced ({_fb.group(0)}). Test its security rules — a common "
+            f"misconfiguration leaves data world-readable: request {_fb.group(0)}/.json.")
+    _sb = _SUPABASE.search(text)
+    if _sb:
+        add("Supabase backend detected", _sev.default("baas-supabase"),
+            f"A Supabase project URL is referenced ({_sb.group(0)}). Review Row-Level Security — misconfigured RLS "
+            "exposes table data through the public anon key.")
+    if _BUCKET_LISTING.search(text):
+        add("Open cloud storage bucket listing", _sev.default("open-bucket"),
+            "The response is a public bucket listing (ListBucketResult) — the storage bucket allows anonymous "
+            "listing, which usually means its objects are anonymously readable too.")
     return out
