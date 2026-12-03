@@ -54,6 +54,16 @@ def test_graphql_payload_set_is_present_and_valid_json():
         json.loads(x)
 
 
+def test_ssrf_cloud_metadata_and_bypass_sets():
+    assert "SSRF cloud metadata (AWS/GCP/Azure/…)" in p.LISTS
+    cloud = p.LISTS["SSRF cloud metadata (AWS/GCP/Azure/…)"]
+    assert any("metadata.google.internal" in x for x in cloud)   # GCP
+    assert any("100.100.100.100" in x for x in cloud)            # Alibaba
+    bypass = p.LISTS["SSRF filter bypass"]
+    assert any("2852039166" in x for x in bypass)                # decimal-IP form of 169.254.169.254
+    assert p.META["SSRF filter bypass"].strip()
+
+
 def test_numbers_ranges():
     assert p.numbers(1, 5) == ["1", "2", "3", "4", "5"]
     assert p.numbers(0, 10, 5) == ["0", "5", "10"]

@@ -149,7 +149,9 @@ so you follow up on introspection, field-level authz, argument injection and que
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak
 (LLM07), jailbreak/guardrail-bypass scaffolds, insecure-output (LLM02) and indirect-injection probes — to fuzz
 LLM-backed inputs in an authorized assessment. The **Injection** category also carries a **GraphQL** set
-(introspection, `__type`/field-suggestion, query batching) to probe GraphQL APIs by hand.
+(introspection, `__type`/field-suggestion, query batching) to probe GraphQL APIs by hand, and the **Redirects &amp;
+SSRF** category covers per-cloud metadata endpoints (AWS IMDSv2 / GCP / Azure / Alibaba / DigitalOcean / OpenStack)
+plus filter-bypass forms (decimal/octal/hex IP, IPv6-mapped, `nip.io`, userinfo tricks).
 
 Every finding carries severity, evidence, remediation guidance and references.
 
