@@ -336,6 +336,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 + (" including a password" if has_pw else "") + " is sent unencrypted and can be intercepted in "
                 "transit. Use an https:// action.")
             break
+    if (not https) and html and re.search(r"<input\b[^>]*type\s*=\s*['\"]?\s*password", text, re.I):
+        add("Password field on a non-HTTPS page", "high",
+            "A password input is served over plaintext HTTP — credentials entered here can be read or altered by "
+            "anyone on the network path. Serve the page over HTTPS.")
     if https and html:
         active = re.findall(r"<(?:script|iframe|link|object|embed)\b[^>]*\b(?:src|href|data)\s*=\s*['\"]http://[^'\"]+",
                             text, re.I)

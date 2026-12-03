@@ -492,6 +492,21 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_password_field_over_http():
+    from wyrm.security.audit import passive
+    # password input on an http:// page → high
+    bad = passive.check_response("http://t/login",
+                                 {"headers": {"content-type": "text/html"}, "status": 200,
+                                  "text": '<form><input type="password" name="p"></form>'})
+    hit = [f for f in bad if f["title"] == "Password field on a non-HTTPS page"]
+    assert hit and hit[0]["severity"] == "high"
+    # same page over https → not flagged
+    ok = passive.check_response("https://t/login",
+                                {"headers": {"content-type": "text/html"}, "status": 200,
+                                 "text": '<form><input type="password" name="p"></form>'})
+    assert not any(f["title"] == "Password field on a non-HTTPS page" for f in ok)
+
+
 def test_passive_flags_insecure_form_action():
     from wyrm.security.audit import passive
 
