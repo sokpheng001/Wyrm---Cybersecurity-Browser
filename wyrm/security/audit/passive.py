@@ -116,6 +116,13 @@ _OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
 # won't fire on an ordinary JSON API that merely has a "data" field.
 _GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"\s*:', re.I)
 
+# MCP (Model Context Protocol) server — a JSON-RPC 2.0 body carrying MCP methods/fields, or the conventional /mcp
+# path. These AI-agent endpoints expose tool/resource calls; the markers below are MCP-specific to keep FPs low.
+_MCP_JSONRPC = re.compile(r'"jsonrpc"\s*:\s*"2\.0"', re.I)
+_MCP_MARKER = re.compile(
+    r'"(?:tools/list|tools/call|resources/list|resources/read|prompts/list|serverInfo|protocolVersion)"'
+    r'|"method"\s*:\s*"initialize"', re.I)
+
 # Subresource Integrity (SRI) — third-party <script>/<link rel=stylesheet> loaded from another host without an
 # integrity= hash. A CDN or dependency compromise then runs attacker code on the page (supply-chain risk).
 _SCRIPT_TAG = re.compile(r"<script\b[^>]*>", re.I)
@@ -471,6 +478,15 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 f"{len(_no_sri)} cross-origin script/style resource(s) are loaded without an integrity= hash, e.g. "
                 f"{_shown}. If the CDN or dependency is compromised, attacker code runs on this page. Add SRI "
                 "(integrity + crossorigin) hashes, or self-host the assets.")
+
+    # MCP (Model Context Protocol) server — JSON-RPC body with MCP methods/fields, or the /mcp path.
+    _path = url.lower().split("?", 1)[0].rstrip("/")
+    if _path.endswith("/mcp") or _path.endswith("/.well-known/mcp") or (
+            _MCP_JSONRPC.search(text) and _MCP_MARKER.search(text)):
+        add("MCP (Model Context Protocol) server endpoint detected", _sev.default("mcp-endpoint"),
+            "An MCP/JSON-RPC AI-agent endpoint was observed. Verify it requires authentication, that tools cannot be "
+            "listed/called unauthenticated, and test for excessive agency, SSRF/command exposure through tools, and "
+            "prompt injection via tool/resource results (OWASP LLM08 Excessive Agency, LLM01 Prompt Injection).")
 
     # GraphQL endpoint — the /graphql path or a GraphQL-shaped response body. Flagged so the tester follows up on
     # introspection exposure, object/field-level authorization, argument injection, and query batching/alias abuse.

@@ -48,6 +48,7 @@ DEFAULTS = {
     "oauth-no-pkce": "low",
     "graphql-endpoint": "info",
     "sri-missing": "low",
+    "mcp-endpoint": "info",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "weak-hsts": "low",

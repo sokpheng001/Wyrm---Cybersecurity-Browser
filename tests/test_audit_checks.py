@@ -556,6 +556,26 @@ def test_passive_flags_missing_sri():
     assert T not in chk('<script src="/app.js"></script>')
 
 
+def test_passive_flags_mcp_endpoint():
+    from wyrm.security.audit import passive
+
+    def chk(u, body="x", ct="application/json"):
+        return {f["title"] for f in passive.check_response(
+            u, {"headers": {"content-type": ct}, "status": 200, "text": body})}
+
+    T = "MCP (Model Context Protocol) server endpoint detected"
+    # by path
+    assert T in chk("https://api.t/mcp")
+    assert T in chk("https://api.t/mcp/")
+    # by JSON-RPC body carrying an MCP method
+    assert T in chk("https://api.t/rpc", '{"jsonrpc":"2.0","method":"tools/list","id":1}')
+    assert T in chk("https://api.t/rpc", '{"jsonrpc":"2.0","result":{"serverInfo":{"name":"x"}},"id":1}')
+    # a plain JSON-RPC call that is NOT MCP → not flagged
+    assert T not in chk("https://api.t/rpc", '{"jsonrpc":"2.0","method":"getBalance","id":1}')
+    # an ordinary page → not flagged
+    assert T not in chk("https://t/home", "<html></html>", "text/html")
+
+
 def test_passive_detects_baas_backends():
     from wyrm.security.audit import passive
 
