@@ -39,6 +39,7 @@ DEFAULTS = {
     "path-disclosure": "low",
     "sql-error": "medium",
     "sensitive-url-param": "low",
+    "llm-surface": "info",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "weak-hsts": "low",

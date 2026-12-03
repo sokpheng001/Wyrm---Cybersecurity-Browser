@@ -92,6 +92,17 @@ def _redact(s: str) -> str:
     return (s[:4] + "…(" + str(len(s)) + " chars)") if len(s) > 8 else "(redacted)"
 
 
+# AI/LLM integration signatures (OWASP Top 10 for LLMs). High-signal structural markers only, so merely mentioning
+# "openai" in page text doesn't trigger: an LLM API response shape, or client-side calls to a provider endpoint.
+_LLM_BODY = re.compile(
+    r'"object"\s*:\s*"(?:chat\.completion|text_completion)'
+    r'|"model"\s*:\s*"(?:gpt-|o[134][.-]|claude-|gemini-|mistral-|llama-|command-)'
+    r'|"(?:finish_reason|stop_reason)"\s*:'
+    r'|"choices"\s*:\s*\[\s*\{\s*"(?:message|delta|text)"', re.I)
+_LLM_ENDPOINT = re.compile(
+    r"api\.openai\.com/v1|api\.anthropic\.com/v1|generativelanguage\.googleapis\.com"
+    r"|bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com|/v1/chat/completions", re.I)
+
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 
@@ -368,4 +379,16 @@ def check_response(url: str, resp: dict) -> list[dict]:
         hit = "" if name == "Private key block" else matched
         ev = f"{name} exposed in the response body" + (f": {_redact(hit)}" if hit else ".")
         add(f"Secret exposed: {name}", sev, ev)
+    # AI/LLM integration surface (OWASP Top 10 for LLMs) — flag so the tester applies the AI/LLM payloads.
+    _llm = ""
+    if any(k.startswith(("openai-", "anthropic-", "x-amzn-bedrock")) for k in H):
+        _llm = "LLM provider response headers"
+    elif _LLM_BODY.search(text):
+        _llm = "an LLM API response shape (model / choices / finish_reason)"
+    elif _LLM_ENDPOINT.search(text):
+        _llm = "client-side calls to an LLM API endpoint"
+    if _llm:
+        add("AI/LLM integration detected", _sev.default("llm-surface"),
+            f"The response shows {_llm}. If user input reaches this model, test for prompt injection (LLM01), "
+            "system-prompt leakage (LLM07) and insecure output handling (LLM02) — use the AI/LLM Intruder payloads.")
     return out

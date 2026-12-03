@@ -492,6 +492,26 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_detects_llm_integration():
+    from wyrm.security.audit import passive
+
+    # an OpenAI-style chat completion response body
+    body = passive.check_response("https://api.t/chat",
+                                  {"headers": {"content-type": "application/json"}, "status": 200,
+                                   "text": '{"object":"chat.completion","model":"gpt-4o","choices":[{"message":{}}]}'})
+    assert any(f["title"] == "AI/LLM integration detected" and f["severity"] == "info" for f in body)
+    # provider response headers
+    hdr = passive.check_response("https://api.t/v1",
+                                 {"headers": {"content-type": "application/json", "openai-model": "gpt-4o"},
+                                  "status": 200, "text": "{}"})
+    assert any(f["title"] == "AI/LLM integration detected" for f in hdr)
+    # a page that merely mentions openai in prose must NOT trigger (low false positive)
+    prose = passive.check_response("https://t/blog",
+                                   {"headers": {"content-type": "text/html"}, "status": 200,
+                                    "text": "<p>We use OpenAI and Anthropic models in our product.</p>"})
+    assert not any(f["title"] == "AI/LLM integration detected" for f in prose)
+
+
 def test_passive_flags_hsts_without_includesubdomains():
     from wyrm.security.audit import passive
 
