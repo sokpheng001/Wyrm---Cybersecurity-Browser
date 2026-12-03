@@ -17,7 +17,6 @@ profile and is trusted only by this user; it is removed when proxy capture is tu
 """
 from __future__ import annotations
 
-import gzip
 import io
 import socket
 import ssl
@@ -399,17 +398,47 @@ def _read_body(f, headers):
     return b""
 
 
+# Decompression-bomb guard: the proxy auto-inflates every compressed response, so a malicious site could serve a
+# few KB that expand to many GB. Cap the output; an over-cap body falls through to being returned still-compressed.
+_MAX_INFLATE = 100 * 1024 * 1024   # 100 MiB per response body
+
+
+def _inflate_zlib(body: bytes, wbits: int) -> bytes:
+    d = zlib.decompressobj(wbits)
+    out = d.decompress(body, _MAX_INFLATE)
+    if d.unconsumed_tail:                       # input remained once the cap was reached → too big
+        raise ValueError("response body exceeds decompression cap (possible bomb)")
+    out += d.flush()
+    if len(out) > _MAX_INFLATE:
+        raise ValueError("response body exceeds decompression cap (possible bomb)")
+    return out
+
+
+def _inflate_brotli(body: bytes) -> bytes:
+    import brotli  # optional
+    dec = brotli.Decompressor()
+    out = bytearray()
+    for i in range(0, len(body), 65536):        # feed in chunks so we can stop before a bomb fully expands
+        out += dec.decompress(bytes(body[i:i + 65536]))
+        if len(out) > _MAX_INFLATE:
+            raise ValueError("response body exceeds decompression cap (possible bomb)")
+    return bytes(out)
+
+
 def inflate(headers, body: bytes) -> bytes:
-    """Decompress gzip/deflate/br to raw bytes (full, untruncated). Returns body unchanged if not compressed."""
+    """Decompress gzip/deflate/br to raw bytes, capped against decompression bombs. Returns the body unchanged if
+    it is not compressed or if decompression fails / would exceed the size cap."""
     enc = (_header(headers, "content-encoding") or "").lower()
     try:
         if "gzip" in enc:
-            return gzip.decompress(body)
+            return _inflate_zlib(body, 16 + zlib.MAX_WBITS)
         if "deflate" in enc:
-            return zlib.decompress(body)
+            try:
+                return _inflate_zlib(body, zlib.MAX_WBITS)          # zlib header
+            except zlib.error:
+                return _inflate_zlib(body, -zlib.MAX_WBITS)         # raw deflate
         if "br" in enc:
-            import brotli  # optional
-            return brotli.decompress(body)
+            return _inflate_brotli(body)
     except Exception:  # noqa: BLE001
         pass
     return body
