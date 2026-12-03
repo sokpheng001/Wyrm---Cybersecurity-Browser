@@ -32,6 +32,17 @@ def test_zlib_and_raw_deflate_decompress():
                        base64.b64encode(raw).decode()) == "raw deflate"
 
 
+def test_punycode_idn_roundtrip_and_homograph():
+    # a full ASCII domain round-trips through decode unchanged
+    assert t.transform("Punycode/IDN decode (xn--)", "example.com") == "example.com"
+    # a Unicode look-alike domain encodes to xn-- and decodes back
+    enc = t.transform("Punycode/IDN encode", "pаypal.com")       # 'а' here is Cyrillic U+0430
+    assert enc.startswith("xn--") or "xn--" in enc
+    assert t.transform("Punycode/IDN decode (xn--)", enc) == "pаypal.com"
+    # a classic IDN example decodes to its Unicode form
+    assert t.transform("Punycode/IDN decode (xn--)", "xn--mnchen-3ya.de") == "münchen.de"
+
+
 def test_jwt_decode_shows_claims_and_alg_none_warning():
     def seg(d):
         return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")

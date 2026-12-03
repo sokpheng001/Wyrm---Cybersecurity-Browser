@@ -115,6 +115,32 @@ def _b32_decode(s: str) -> str:
     return _as_text(base64.b32decode(t))
 
 
+def _idn_decode(s: str) -> str:
+    """Decode a Punycode/IDNA hostname (xn--… labels) back to Unicode — to reveal homograph/look-alike phishing
+    domains (e.g. xn--pple-43d.com → 'аpple.com' with a Cyrillic 'а')."""
+    out = []
+    for label in s.strip().split("."):
+        if label.lower().startswith("xn--"):
+            try:
+                out.append(label[4:].encode("ascii").decode("punycode"))
+            except (UnicodeError, binascii.Error, ValueError):
+                out.append(label)
+        else:
+            out.append(label)
+    return ".".join(out)
+
+
+def _idn_encode(s: str) -> str:
+    """Encode a Unicode hostname to its Punycode/IDNA (xn--…) ASCII form, label by label."""
+    out = []
+    for label in s.strip().split("."):
+        if not label or label.isascii():
+            out.append(label)
+        else:
+            out.append("xn--" + label.encode("punycode").decode("ascii"))
+    return ".".join(out)
+
+
 def _epoch_to_utc(s: str) -> str:
     """A Unix timestamp (seconds, milliseconds or microseconds, auto-detected by length) as an ISO-8601 UTC time."""
     t = s.strip()
@@ -147,6 +173,8 @@ TRANSFORMS = {
     "Base32 encode": lambda s: base64.b32encode(s.encode()).decode(),
     "Base32 decode": _b32_decode,
     "Unix time → UTC": _epoch_to_utc,
+    "Punycode/IDN decode (xn--)": _idn_decode,
+    "Punycode/IDN encode": _idn_encode,
     "Unicode escape (\\uXXXX)": lambda s: "".join(f"\\u{ord(c):04x}" for c in s),
     "Unicode unescape": lambda s: s.encode().decode("unicode_escape"),
     "JS string.fromCharCode": lambda s: "String.fromCharCode(" + ",".join(str(ord(c)) for c in s) + ")",
