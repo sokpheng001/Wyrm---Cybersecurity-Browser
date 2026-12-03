@@ -492,6 +492,29 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_oauth_authz_weaknesses():
+    from wyrm.security.audit import passive
+
+    def oauth(u):
+        return passive.check_response(u, {"headers": {"content-type": "text/html"}, "status": 200, "text": "x"})
+
+    # implicit flow + no state + (token, so PKCE N/A)
+    imp = oauth("https://idp.t/authorize?response_type=token&client_id=abc&redirect_uri=https://a.t/cb")
+    titles = {f["title"] for f in imp}
+    assert "OAuth implicit flow (response_type=token)" in titles
+    assert "OAuth authorization request without state" in titles
+    # code flow with state but no PKCE → only the PKCE finding
+    code = oauth("https://idp.t/authorize?response_type=code&client_id=abc&state=xyz&redirect_uri=https://a.t/cb")
+    ctitles = {f["title"] for f in code}
+    assert "OAuth code flow without PKCE" in ctitles
+    assert "OAuth authorization request without state" not in ctitles
+    # a secure code+state+PKCE request → no OAuth findings
+    ok = oauth("https://idp.t/authorize?response_type=code&client_id=abc&state=xyz&code_challenge=zzz")
+    assert not any(f["title"].startswith("OAuth ") for f in ok)
+    # a normal page URL → nothing
+    assert not any(f["title"].startswith("OAuth ") for f in oauth("https://t/home"))
+
+
 def test_passive_detects_baas_backends():
     from wyrm.security.audit import passive
 

@@ -109,6 +109,9 @@ _FIREBASE = re.compile(r"https://[a-z0-9-]+\.(?:firebaseio\.com|firebasedatabase
 _SUPABASE = re.compile(r"https://[a-z0-9]{8,}\.supabase\.co", re.I)
 _BUCKET_LISTING = re.compile(r"<ListBucketResult\b", re.I)
 
+# OAuth/OIDC authorization-request weaknesses, detected on the landed authorize URL (precise, low false positive).
+_OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
+
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 
@@ -412,4 +415,22 @@ def check_response(url: str, resp: dict) -> list[dict]:
         add("Open cloud storage bucket listing", _sev.default("open-bucket"),
             "The response is a public bucket listing (ListBucketResult) — the storage bucket allows anonymous "
             "listing, which usually means its objects are anonymously readable too.")
+    # OAuth/OIDC authorization-request weaknesses on the landed authorize URL.
+    _oauth = _OAUTH_AUTHZ.search(url)
+    if _oauth and "client_id=" in url.lower():
+        _low = url.lower()
+        _rt = _oauth.group(1).lower()
+        if "token" in _rt:
+            add("OAuth implicit flow (response_type=token)", _sev.default("oauth-implicit"),
+                "The authorization request uses response_type=token (implicit grant) — access tokens are returned "
+                "in the URL fragment, where they leak via history and Referer. Use the authorization-code flow "
+                "with PKCE.")
+        if "state=" not in _low:
+            add("OAuth authorization request without state", _sev.default("oauth-no-state"),
+                "The authorization request has no 'state' parameter — it is open to login/OAuth CSRF. Send an "
+                "unguessable state and verify it on the callback.")
+        if _rt == "code" and "code_challenge=" not in _low:
+            add("OAuth code flow without PKCE", _sev.default("oauth-no-pkce"),
+                "The authorization-code request has no code_challenge (PKCE) — public clients should use PKCE to "
+                "prevent authorization-code interception.")
     return out
