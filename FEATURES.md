@@ -139,6 +139,7 @@ headers · third-party scripts/styles without Subresource Integrity (SRI) · dir
 mixed content · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
+exposed API docs/schema (Swagger UI / OpenAPI / ReDoc / GraphQL Playground / Spring Actuator) ·
 **AI/LLM integration surface** (flags LLM-backed responses so you test the OWASP LLM Top 10) · **MCP (Model
 Context Protocol) server endpoints** (JSON-RPC AI-agent surfaces — test auth, excessive agency, injection via tool
 results) · **BaaS backends**

@@ -49,6 +49,7 @@ DEFAULTS = {
     "graphql-endpoint": "info",
     "sri-missing": "low",
     "mcp-endpoint": "info",
+    "api-docs-exposed": "low",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "csp-no-base-uri": "low",

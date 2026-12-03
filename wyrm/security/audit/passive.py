@@ -116,6 +116,12 @@ _OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
 # won't fire on an ordinary JSON API that merely has a "data" field.
 _GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"\s*:', re.I)
 
+# API documentation / schema served to the browser — an OpenAPI/Swagger JSON doc, or a Swagger-UI / ReDoc /
+# GraphQL-Playground / Spring-Actuator page. High-signal markers to avoid firing on ordinary pages.
+_APIDOC = re.compile(
+    r'"(?:openapi|swagger)"\s*:\s*"\d|swagger-ui|SwaggerUIBundle|\bredoc\b|ReDoc|graphql-playground'
+    r'|GraphQLPlayground|"_links"\s*:\s*\{[^}]*"(?:self|health|env|beans)"', re.I)
+
 # MCP (Model Context Protocol) server — a JSON-RPC 2.0 body carrying MCP methods/fields, or the conventional /mcp
 # path. These AI-agent endpoints expose tool/resource calls; the markers below are MCP-specific to keep FPs low.
 _MCP_JSONRPC = re.compile(r'"jsonrpc"\s*:\s*"2\.0"', re.I)
@@ -485,6 +491,15 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 f"{len(_no_sri)} cross-origin script/style resource(s) are loaded without an integrity= hash, e.g. "
                 f"{_shown}. If the CDN or dependency is compromised, attacker code runs on this page. Add SRI "
                 "(integrity + crossorigin) hashes, or self-host the assets.")
+
+    # API documentation / schema exposure — OpenAPI/Swagger doc or an interactive API-docs UI reachable in-browser.
+    _apath = url.lower().split("?", 1)[0].rstrip("/")
+    if _APIDOC.search(text) or _apath.endswith(("/swagger-ui", "/swagger-ui.html", "/api-docs", "/openapi.json",
+                                                "/swagger.json", "/actuator")):
+        add("API documentation / schema exposed", _sev.default("api-docs-exposed"),
+            "An OpenAPI/Swagger spec or an interactive API-docs/console page (Swagger UI, ReDoc, GraphQL Playground, "
+            "Spring Actuator) is reachable in the browser. It maps the full API surface — every route, parameter and "
+            "model — for an attacker. Restrict or authenticate docs/actuator endpoints in production.")
 
     # MCP (Model Context Protocol) server — JSON-RPC body with MCP methods/fields, or the /mcp path.
     _path = url.lower().split("?", 1)[0].rstrip("/")

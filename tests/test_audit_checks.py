@@ -587,6 +587,26 @@ def test_passive_flags_missing_sri():
     assert T not in chk('<script src="/app.js"></script>')
 
 
+def test_passive_flags_api_docs_exposure():
+    from wyrm.security.audit import passive
+
+    def chk(u, body="x", ct="text/html"):
+        return {f["title"] for f in passive.check_response(
+            u, {"headers": {"content-type": ct}, "status": 200, "text": body})}
+
+    T = "API documentation / schema exposed"
+    # an OpenAPI JSON doc
+    assert T in chk("https://api.t/v3/spec", '{"openapi":"3.0.1","paths":{}}', "application/json")
+    # a Swagger UI page
+    assert T in chk("https://api.t/docs", "<html><script>SwaggerUIBundle({})</script></html>")
+    # by conventional path
+    assert T in chk("https://api.t/swagger-ui.html")
+    assert T in chk("https://api.t/actuator")
+    # an ordinary page/JSON → not flagged
+    assert T not in chk("https://t/home", "<html><body>hi</body></html>")
+    assert T not in chk("https://api.t/users", '{"data":[{"id":1}]}', "application/json")
+
+
 def test_passive_flags_mcp_endpoint():
     from wyrm.security.audit import passive
 
