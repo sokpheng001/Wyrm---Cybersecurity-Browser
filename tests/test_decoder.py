@@ -174,6 +174,23 @@ def test_unix_time_rejects_non_numeric():
     assert t.transform("Unix time → UTC", "not-a-time").startswith("[error]")
 
 
+def test_jwt_forge_none_keeps_payload_and_strips_signature():
+    import base64 as _b64
+    import json as _json
+    tok = _hs256({"alg": "HS256", "typ": "JWT"}, {"sub": "1", "role": "user"}, "secret")
+    forged = t.transform("JWT forge alg:none", tok)
+    h, p, sig = forged.split(".")
+    assert sig == ""                                   # empty signature
+    hdr = _json.loads(_b64.urlsafe_b64decode(h + "=" * (-len(h) % 4)))
+    pay = _json.loads(_b64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+    assert hdr["alg"] == "none" and pay["role"] == "user"   # alg downgraded, payload preserved
+
+
+def test_jwt_forge_none_errors_on_junk():
+    assert t.transform("JWT forge alg:none", "notajwt").startswith("[error]")
+    assert t.transform("JWT forge alg:none", "a.b.c").startswith("[error]")
+
+
 def test_bad_input_never_raises():
     for name in ("Gzip decompress (base64 in)", "Zlib/Deflate decompress (base64 in)",
                  "JWT decode", "Base64 decode"):
