@@ -50,6 +50,7 @@ DEFAULTS = {
     "sri-missing": "low",
     "mcp-endpoint": "info",
     "api-docs-exposed": "low",
+    "insecure-websocket": "medium",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "csp-no-base-uri": "low",

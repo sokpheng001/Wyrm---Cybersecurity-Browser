@@ -139,6 +139,8 @@ _ABS_HOST = re.compile(r"https?://([^/:\s\"'>]+)", re.I)
 
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
+# Insecure (unencrypted) WebSocket URL referenced by the page/JS — ws:// has no TLS and is mixed content on HTTPS.
+_WS_INSECURE = re.compile(r"\bws://[^\s'\"<>()]+", re.I)
 
 
 def _luhn(num: str) -> bool:
@@ -405,6 +407,12 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("Mixed content (active HTTP resource on an HTTPS page)", "medium",
                 f"{len(active)} active resource(s) (script/iframe/…) loaded over http:// — "
                 f"e.g. {ex.group(0)[:120] if ex else ''}. These can be tampered with in transit.")
+    _ws = _WS_INSECURE.search(text)
+    if _ws:
+        add("Insecure WebSocket (ws://)", _sev.default("insecure-websocket"),
+            f"The page references an unencrypted WebSocket ({_ws.group(0)[:120]}). ws:// has no TLS, so messages "
+            "(including auth tokens) can be read or modified on the network path, and browsers block it as mixed "
+            "content on an HTTPS page. Use wss:// and validate the Origin server-side.")
     for m in _CC_RE.finditer(text):
         pan = m.group(0)
         if _luhn(pan):

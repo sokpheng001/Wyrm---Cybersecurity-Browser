@@ -587,6 +587,20 @@ def test_passive_flags_missing_sri():
     assert T not in chk('<script src="/app.js"></script>')
 
 
+def test_passive_flags_insecure_websocket():
+    from wyrm.security.audit import passive
+
+    def chk(body):
+        return {f["title"] for f in passive.check_response(
+            "https://app.t/", {"headers": {"content-type": "text/html"}, "status": 200, "text": body})}
+
+    T = "Insecure WebSocket (ws://)"
+    assert T in chk('<script>new WebSocket("ws://app.t/live")</script>')
+    # wss:// (secure) must NOT be flagged
+    assert T not in chk('<script>new WebSocket("wss://app.t/live")</script>')
+    assert T not in chk('<html>no sockets here</html>')
+
+
 def test_passive_flags_api_docs_exposure():
     from wyrm.security.audit import passive
 
