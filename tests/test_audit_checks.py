@@ -587,6 +587,20 @@ def test_passive_flags_missing_sri():
     assert T not in chk('<script src="/app.js"></script>')
 
 
+def test_passive_flags_token_in_web_storage():
+    from wyrm.security.audit import passive
+
+    def chk(body):
+        return {f["title"] for f in passive.check_response(
+            "https://app.t/", {"headers": {"content-type": "text/html"}, "status": 200, "text": body})}
+
+    T = "Sensitive token stored in Web Storage"
+    assert T in chk('<script>localStorage.setItem("authToken", t)</script>')
+    assert T in chk('<script>sessionStorage.setItem("jwt", x)</script>')
+    # storing a non-sensitive key → not flagged
+    assert T not in chk('<script>localStorage.setItem("theme", "dark")</script>')
+
+
 def test_passive_flags_insecure_websocket():
     from wyrm.security.audit import passive
 

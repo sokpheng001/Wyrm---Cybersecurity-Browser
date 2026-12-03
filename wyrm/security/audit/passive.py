@@ -141,6 +141,10 @@ _ABS_HOST = re.compile(r"https?://([^/:\s\"'>]+)", re.I)
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
 # Insecure (unencrypted) WebSocket URL referenced by the page/JS — ws:// has no TLS and is mixed content on HTTPS.
 _WS_INSECURE = re.compile(r"\bws://[^\s'\"<>()]+", re.I)
+# A session token / credential written to localStorage or sessionStorage — any XSS on the origin can read it back.
+_WEBSTORE_SECRET = re.compile(
+    r"(?:local|session)Storage\s*\.\s*setItem\s*\(\s*['\"][^'\"]*"
+    r"(token|jwt|auth|secret|session|api[_-]?key|password|credential)", re.I)
 
 
 def _luhn(num: str) -> bool:
@@ -407,6 +411,12 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add("Mixed content (active HTTP resource on an HTTPS page)", "medium",
                 f"{len(active)} active resource(s) (script/iframe/…) loaded over http:// — "
                 f"e.g. {ex.group(0)[:120] if ex else ''}. These can be tampered with in transit.")
+    _store = _WEBSTORE_SECRET.search(text)
+    if _store:
+        add("Sensitive token stored in Web Storage", _sev.default("websql-token-in-storage"),
+            f"A credential/token is written to localStorage/sessionStorage (…{_store.group(0)[-80:]}…). Web Storage "
+            "is readable by any JavaScript on the origin, so a single XSS can exfiltrate it — unlike an HttpOnly "
+            "cookie. Keep session tokens in Secure, HttpOnly, SameSite cookies instead.")
     _ws = _WS_INSECURE.search(text)
     if _ws:
         add("Insecure WebSocket (ws://)", _sev.default("insecure-websocket"),

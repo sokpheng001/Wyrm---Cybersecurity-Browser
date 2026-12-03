@@ -51,6 +51,7 @@ DEFAULTS = {
     "mcp-endpoint": "info",
     "api-docs-exposed": "low",
     "insecure-websocket": "medium",
+    "websql-token-in-storage": "low",
     "csp-report-only": "low",
     "weak-csp": "medium",
     "csp-no-base-uri": "low",
