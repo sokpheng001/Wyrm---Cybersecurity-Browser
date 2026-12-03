@@ -131,7 +131,7 @@ HTTP methods · CSRF-enforcement · JWT
 
 **Passive checks** (run automatically as you browse, no extra requests):
 security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards; HSTS incl. weak
-max-age; Referrer-Policy; Permissions-Policy; COOP) ·
+max-age &amp; missing includeSubDomains; Referrer-Policy; Permissions-Policy; COOP) ·
 cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
 headers · SRI · directory listing ·
 mixed content · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version

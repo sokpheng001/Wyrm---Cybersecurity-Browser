@@ -492,6 +492,27 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_hsts_without_includesubdomains():
+    from wyrm.security.audit import passive
+
+    def hsts(val):
+        return passive.check_response("https://t/",
+                                      {"headers": {"content-type": "text/html", "strict-transport-security": val},
+                                       "status": 200, "text": "x"})
+
+    # strong max-age but no includeSubDomains → flagged (low), not flagged as weak
+    out = hsts("max-age=31536000")
+    assert any(f["title"] == "HSTS without includeSubDomains" and f["severity"] == "low" for f in out)
+    assert not any(f["title"] == "Weak HSTS (short max-age)" for f in out)
+    # includeSubDomains present → not flagged
+    assert not any(f["title"] == "HSTS without includeSubDomains"
+                   for f in hsts("max-age=31536000; includeSubDomains"))
+    # weak max-age → only the weak finding, not the subdomains one (avoid double-flagging)
+    weak = hsts("max-age=100")
+    assert any(f["title"] == "Weak HSTS (short max-age)" for f in weak)
+    assert not any(f["title"] == "HSTS without includeSubDomains" for f in weak)
+
+
 def test_passive_flags_password_field_over_http():
     from wyrm.security.audit import passive
     # password input on an http:// page → high

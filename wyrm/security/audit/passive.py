@@ -168,12 +168,17 @@ def check_response(url: str, resp: dict) -> list[dict]:
     if https and "strict-transport-security" not in H:
         add("Missing HSTS", _sev.default("missing-hsts"), "No Strict-Transport-Security header on an HTTPS response.")
     elif https:
-        _m = re.search(r"max-age\s*=\s*(\d+)", str(H.get("strict-transport-security", "")), re.I)
+        _hsts = str(H.get("strict-transport-security", ""))
+        _m = re.search(r"max-age\s*=\s*(\d+)", _hsts, re.I)
         _age = int(_m.group(1)) if _m else 0
         if _age < 15552000:   # < 180 days is too short to reliably protect returning visitors
             add("Weak HSTS (short max-age)", _sev.default("weak-hsts"),
                 f"Strict-Transport-Security max-age is {_age}s (< 180 days) — too short to reliably protect returning "
                 "visitors. Use at least 15552000, ideally 31536000 with includeSubDomains.")
+        elif "includesubdomains" not in _hsts.lower():
+            add("HSTS without includeSubDomains", _sev.default("hsts-no-subdomains"),
+                "Strict-Transport-Security has a strong max-age but no includeSubDomains — subdomains aren't covered, "
+                "so a cleartext subdomain can still be MITM'd. Add includeSubDomains (and consider preload).")
     if html and "cross-origin-opener-policy" not in H:
         add("Missing Cross-Origin-Opener-Policy", _sev.default("missing-coop"),
             "No Cross-Origin-Opener-Policy header — the page shares its browsing-context group with cross-origin "

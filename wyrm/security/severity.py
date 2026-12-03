@@ -42,6 +42,7 @@ DEFAULTS = {
     "csp-report-only": "low",
     "weak-csp": "medium",
     "weak-hsts": "low",
+    "hsts-no-subdomains": "low",
     "cookie-prefix": "low",
     "server-version": "info",
     "powered-by": "info",
