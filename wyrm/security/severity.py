@@ -24,6 +24,7 @@ DEFAULTS = {
     "cookie-no-secure": "medium",
     "cookie-no-httponly": "low",
     "cookie-no-samesite": "low",
+    "cookie-samesite-none-insecure": "medium",
     "missing-referrer-policy": "info",
     "weak-referrer-policy": "low",
     "missing-permissions-policy": "info",

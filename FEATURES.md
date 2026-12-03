@@ -130,7 +130,8 @@ HTTP methods · CSRF-enforcement · JWT
 
 **Passive checks** (run automatically as you browse, no extra requests):
 security headers (CSP incl. report-only, HSTS incl. weak max-age, Referrer-Policy, Permissions-Policy, COOP) ·
-cookie flags &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response headers · SRI · directory listing ·
+cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
+headers · SRI · directory listing ·
 mixed content · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler).

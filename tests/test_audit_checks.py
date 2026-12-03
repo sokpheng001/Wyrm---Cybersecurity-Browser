@@ -492,6 +492,20 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_samesite_none_without_secure():
+    from wyrm.security.audit import passive
+    bad = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
+                                  "set_cookie": ["sid=1; Path=/; SameSite=None"]})
+    hit = [f for f in bad if "SameSite=None without Secure" in f["title"]]
+    assert hit and hit[0]["severity"] == "medium"
+    # SameSite=None WITH Secure → no such finding
+    ok = passive.check_response("https://app.test/",
+                                {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
+                                 "set_cookie": ["sid=1; Path=/; SameSite=None; Secure"]})
+    assert not any("SameSite=None without Secure" in f["title"] for f in ok)
+
+
 def test_passive_flags_csp_report_only():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/",

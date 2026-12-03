@@ -216,6 +216,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
         nlow = name.lower()
         attrs = [a.strip().lower() for a in c.split(";")[1:]]   # cookie attributes only (not the name=value), so a
         has_secure = "secure" in attrs                          # name like __Secure- doesn't fool the Secure check
+        if any(re.fullmatch(r"samesite\s*=\s*none", a) for a in attrs) and not has_secure:
+            add(f"Cookie SameSite=None without Secure: {name}", _sev.default("cookie-samesite-none-insecure"),
+                "SameSite=None requires the Secure flag; without it modern browsers reject the cookie, and it would "
+                f"otherwise be sent on all cross-site requests with no protection. Evidence: {c[:120]}")
         if nlow.startswith("__host-"):   # __Host- requires Secure, Path=/, and NO Domain attribute
             bad = [w for w, ok in (("missing Secure", has_secure),
                                    ("has a Domain attribute", not any(a.startswith("domain=") for a in attrs)),
