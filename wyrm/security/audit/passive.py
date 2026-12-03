@@ -325,6 +325,17 @@ def check_response(url: str, resp: dict) -> list[dict]:
                     "A POST form has no hidden anti-CSRF token field — verify the endpoint is protected by a "
                     "CSRF token or SameSite cookies before relying on it.")
                 break
+    if html:
+        for form in re.findall(r"<form\b[^>]*>.*?</form>", text, re.I | re.S)[:40]:
+            am = re.search(r"<form\b[^>]*\baction\s*=\s*['\"]?(http://[^'\"\s>]+)", form, re.I)
+            if not am:
+                continue
+            has_pw = bool(re.search(r"<input\b[^>]*type\s*=\s*['\"]?\s*password", form, re.I))
+            add("Form submits over plaintext HTTP", "high" if has_pw else "medium",
+                f"A <form> posts to an http:// URL ({am.group(1)[:120]}) — submitted data"
+                + (" including a password" if has_pw else "") + " is sent unencrypted and can be intercepted in "
+                "transit. Use an https:// action.")
+            break
     if https and html:
         active = re.findall(r"<(?:script|iframe|link|object|embed)\b[^>]*\b(?:src|href|data)\s*=\s*['\"]http://[^'\"]+",
                             text, re.I)

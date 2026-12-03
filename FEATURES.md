@@ -134,7 +134,7 @@ security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/
 max-age; Referrer-Policy; Permissions-Policy; COOP) ·
 cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
 headers · SRI · directory listing ·
-mixed content · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
+mixed content · forms posting over plaintext HTTP · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler).
 

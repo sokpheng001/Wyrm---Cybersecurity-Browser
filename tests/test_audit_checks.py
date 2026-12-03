@@ -492,6 +492,30 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_insecure_form_action():
+    from wyrm.security.audit import passive
+
+    def forms(html):
+        return passive.check_response("https://t/",
+                                      {"headers": {"content-type": "text/html"}, "status": 200, "text": html})
+
+    # login form posting to http:// with a password field → high
+    hit = [f for f in forms('<form action="http://t/login" method="post">'
+                            '<input type="password" name="p"></form>')
+           if f["title"] == "Form submits over plaintext HTTP"]
+    assert hit and hit[0]["severity"] == "high" and "password" in hit[0]["evidence"]
+    # non-password http form → medium
+    med = [f for f in forms('<form action="http://t/search"><input name="q"></form>')
+           if f["title"] == "Form submits over plaintext HTTP"]
+    assert med and med[0]["severity"] == "medium"
+    # https action → not flagged
+    assert not any(f["title"] == "Form submits over plaintext HTTP"
+                   for f in forms('<form action="https://t/login"><input type="password"></form>'))
+    # relative action → not flagged
+    assert not any(f["title"] == "Form submits over plaintext HTTP"
+                   for f in forms('<form action="/login"><input type="password"></form>'))
+
+
 def test_passive_flags_weak_csp():
     from wyrm.security.audit import passive
 
