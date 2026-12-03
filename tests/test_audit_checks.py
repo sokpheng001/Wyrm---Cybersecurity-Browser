@@ -1353,6 +1353,18 @@ def test_exposed_env_detected():
     assert f is not None and f["severity"] == "high"
 
 
+def test_exposed_modern_iac_files_detected():
+    c = chk.SensitiveFiles()
+    f = c.run_request("GET", "https://t/", {}, "",
+                      _file_send({"/terraform.tfstate": '{"terraform_version":"1.6.0","resources":[]}'}), {}, "r")
+    assert f is not None and f["severity"] == "high" and f["param"] == "/terraform.tfstate"
+
+    c2 = chk.SensitiveFiles()
+    f2 = c2.run_request("GET", "https://t2/", {}, "",
+                        _file_send({"/.npmrc": "//registry.npmjs.org/:_authToken=abc123"}), {}, "r")
+    assert f2 is not None and f2["param"] == "/.npmrc"
+
+
 def test_no_false_positive_on_spa_catchall():
     c = chk.SensitiveFiles()
     # every path returns a 200 HTML app shell with no signature match → nothing flagged
