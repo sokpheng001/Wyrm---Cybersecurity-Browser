@@ -73,6 +73,22 @@ def test_modern_token_brands_detected():
         assert hits[0][0] == name, f"{token} -> {hits[0][0]!r}, expected {name!r}"
 
 
+def test_newer_token_brands_detected():
+    cases = {
+        "sk-ant-api03-" + "A" * 90: "Anthropic API key",
+        "hf_" + "b" * 36: "Hugging Face token",
+        "PMAK-" + "a" * 24 + "-" + "f" * 34: "Postman API key",
+        "dapi" + "0" * 32: "Databricks token",
+        "dop_v1_" + "c" * 64: "DigitalOcean token",
+        "pypi-" + "A" * 60: "PyPI upload token",
+    }
+    for token, name in cases.items():
+        hits = secrets.find_secrets(f"const k = '{token}'")
+        assert hits, f"missed {name}: {token}"
+        assert hits[0][0] == name, f"{token} -> {hits[0][0]!r}, expected {name!r}"
+        assert hits[0][2] == "high"
+
+
 def test_modern_token_brands_detected_by_all_tools():
     token = "glpat-" + "a" * 20
     assert secrets.find_secrets(token)[0][0] == "GitLab personal access token"

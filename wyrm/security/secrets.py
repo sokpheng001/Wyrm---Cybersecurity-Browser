@@ -37,6 +37,12 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("Shopify access token", re.compile(r"\bshp(?:at|ca|pa|ss)_[0-9a-fA-F]{32}\b"), "high", 0),
     ("Square access token", re.compile(r"\bsq0(?:atp|csp)-[0-9A-Za-z_\-]{22,}\b"), "high", 0),
     ("Telegram bot token", re.compile(r"\b\d{8,10}:AA[0-9A-Za-z_\-]{32,33}\b"), "medium", 0),
+    ("Anthropic API key", re.compile(r"\bsk-ant-(?:api\d{2}-)?[0-9A-Za-z_\-]{80,}\b"), "high", 0),
+    ("Hugging Face token", re.compile(r"\bhf_[0-9A-Za-z]{34,}\b"), "high", 0),
+    ("Postman API key", re.compile(r"\bPMAK-[0-9a-f]{24}-[0-9a-f]{34}\b"), "high", 0),
+    ("Databricks token", re.compile(r"\bdapi[0-9a-f]{32}\b"), "high", 0),
+    ("DigitalOcean token", re.compile(r"\bdop_v1_[0-9a-f]{64}\b"), "high", 0),
+    ("PyPI upload token", re.compile(r"\bpypi-[A-Za-z0-9_\-]{50,}\b"), "high", 0),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "high", 0),
 ]
 

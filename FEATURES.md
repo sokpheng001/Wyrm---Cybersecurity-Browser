@@ -98,7 +98,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Comparer** — side-by-side + inline diff.
 - **Sequencer** — token entropy analysis.
 - **Secrets** — detects API keys/tokens in traffic (AWS, GitHub, GitLab, Google, Slack, Stripe, npm, OpenAI,
-  Shopify, Square, Telegram, and more).
+  Anthropic, Hugging Face, Postman, Databricks, DigitalOcean, PyPI, Shopify, Square, Telegram, private keys,
+  and more).
 
 ### Proxy, WebSocket &amp; Workflows
 
