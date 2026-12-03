@@ -146,7 +146,8 @@ so you follow up on introspection, field-level authz, argument injection and que
 **AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak
 (LLM07), jailbreak/guardrail-bypass scaffolds, insecure-output (LLM02) and indirect-injection probes — to fuzz
-LLM-backed inputs in an authorized assessment.
+LLM-backed inputs in an authorized assessment. The **Injection** category also carries a **GraphQL** set
+(introspection, `__type`/field-suggestion, query batching) to probe GraphQL APIs by hand.
 
 Every finding carries severity, evidence, remediation guidance and references.
 

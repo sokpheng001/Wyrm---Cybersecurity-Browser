@@ -43,6 +43,17 @@ def test_ai_llm_category_present_with_injection_sets():
         assert p.LISTS[n] and p.META[n].strip()
 
 
+def test_graphql_payload_set_is_present_and_valid_json():
+    import json
+    assert "GraphQL" in p.LISTS
+    items = p.LISTS["GraphQL"]
+    assert items and p.META["GraphQL"].strip()
+    assert any("__schema" in x for x in items)          # introspection probe
+    assert any(x.strip().startswith("[") for x in items)  # a batched-query probe
+    for x in items:                                      # every payload is well-formed JSON
+        json.loads(x)
+
+
 def test_numbers_ranges():
     assert p.numbers(1, 5) == ["1", "2", "3", "4", "5"]
     assert p.numbers(0, 10, 5) == ["0", "5", "10"]
