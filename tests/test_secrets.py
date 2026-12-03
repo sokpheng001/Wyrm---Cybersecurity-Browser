@@ -81,6 +81,11 @@ def test_newer_token_brands_detected():
         "dapi" + "0" * 32: "Databricks token",
         "dop_v1_" + "c" * 64: "DigitalOcean token",
         "pypi-" + "A" * 60: "PyPI upload token",
+        "gsk_" + "A" * 52: "Groq API key",
+        "xai-" + "B" * 80: "xAI (Grok) API key",
+        "pplx-" + "c" * 48: "Perplexity API key",
+        "r8_" + "D" * 38: "Replicate API token",
+        "lsv2_pt_" + "a" * 32 + "_" + "b" * 10: "LangSmith API key",
     }
     for token, name in cases.items():
         hits = secrets.find_secrets(f"const k = '{token}'")

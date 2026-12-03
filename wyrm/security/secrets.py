@@ -43,6 +43,11 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("Databricks token", re.compile(r"\bdapi[0-9a-f]{32}\b"), "high", 0),
     ("DigitalOcean token", re.compile(r"\bdop_v1_[0-9a-f]{64}\b"), "high", 0),
     ("PyPI upload token", re.compile(r"\bpypi-[A-Za-z0-9_\-]{50,}\b"), "high", 0),
+    ("Groq API key", re.compile(r"\bgsk_[0-9A-Za-z]{52}\b"), "high", 0),
+    ("xAI (Grok) API key", re.compile(r"\bxai-[0-9A-Za-z]{40,}\b"), "high", 0),
+    ("Perplexity API key", re.compile(r"\bpplx-[0-9A-Za-z]{40,}\b"), "high", 0),
+    ("Replicate API token", re.compile(r"\br8_[0-9A-Za-z]{37,40}\b"), "high", 0),
+    ("LangSmith API key", re.compile(r"\blsv2_(?:pt|sk)_[0-9a-f]{32}_[0-9a-f]{10}\b"), "high", 0),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "high", 0),
 ]
 
