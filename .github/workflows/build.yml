@@ -10,10 +10,17 @@
 # increasing), so installed copies see a newer build of the same version and show "Update".
 # The release replaces the previous one, so only the newest stays. Put "[skip release]" in a commit message to skip,
 # or run it manually from the Actions tab ("Build installers").
+#
+# Weekly release cadence: to avoid prompting users to update after every feature, push the week's work to
+# wyrm-browser with "[skip release]" in each commit (stored, but not built/released). The scheduled run below
+# then builds and releases the accumulated HEAD once every Saturday 09:00 Asia/Seoul — so users update weekly,
+# not daily. (A schedule/manual run has no commit message, so it always builds, regardless of "[skip release]".)
 name: Build installers
 on:
   push:
     branches: [wyrm-browser]
+  schedule:
+    - cron: "0 0 * * 6"   # Saturday 00:00 UTC = Saturday 09:00 Asia/Seoul — weekly release of the week's work
   workflow_dispatch:
 permissions:
   contents: write   # create the release + tag, upload installers, remove old releases
