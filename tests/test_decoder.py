@@ -148,6 +148,32 @@ def test_jwt_weak_secret_never_raises_on_junk():
         assert t.jwt_weak_secret(bad) is None
 
 
+def test_base32_roundtrip_and_padding_tolerance():
+    enc = t.transform("Base32 encode", "Hello, Wyrm!")
+    assert enc.isupper() or "=" in enc           # base32 alphabet is upper-case + '='
+    assert t.transform("Base32 decode", enc) == "Hello, Wyrm!"
+    # tolerates lower-case, whitespace and missing padding
+    assert t.transform("Base32 decode", enc.rstrip("=").lower()) == "Hello, Wyrm!"
+
+
+def test_base32_bad_input_errors_cleanly():
+    out = t.transform("Base32 decode", "not valid base32 @@@")
+    assert out.startswith("[error]")
+
+
+def test_unix_time_seconds_millis_micros():
+    assert t.transform("Unix time → UTC", "0") == "1970-01-01T00:00:00Z"
+    # 1700000000 s = 2023-11-14T22:13:20Z
+    assert t.transform("Unix time → UTC", "1700000000") == "2023-11-14T22:13:20Z"
+    # same instant in milliseconds and microseconds auto-detected by length
+    assert t.transform("Unix time → UTC", "1700000000000") == "2023-11-14T22:13:20Z"
+    assert t.transform("Unix time → UTC", "1700000000000000") == "2023-11-14T22:13:20Z"
+
+
+def test_unix_time_rejects_non_numeric():
+    assert t.transform("Unix time → UTC", "not-a-time").startswith("[error]")
+
+
 def test_bad_input_never_raises():
     for name in ("Gzip decompress (base64 in)", "Zlib/Deflate decompress (base64 in)",
                  "JWT decode", "Base64 decode"):

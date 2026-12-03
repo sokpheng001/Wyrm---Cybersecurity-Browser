@@ -93,6 +93,30 @@ def _jwt_decode(s: str) -> str:
     return json.dumps(out, indent=2, ensure_ascii=False) + ("\n\n" + "\n".join(d["notes"]) if d["notes"] else "")
 
 
+def _b32_decode(s: str) -> str:
+    t = re.sub(r"\s+", "", s).upper()
+    t += "=" * (-len(t) % 8)             # base32 is padded to a multiple of 8 chars
+    return _as_text(base64.b32decode(t))
+
+
+def _epoch_to_utc(s: str) -> str:
+    """A Unix timestamp (seconds, milliseconds or microseconds, auto-detected by length) as an ISO-8601 UTC time."""
+    t = s.strip()
+    if not re.fullmatch(r"-?\d+(\.\d+)?", t):
+        return "[error] not a numeric Unix timestamp"
+    val = float(t)
+    digits = len(t.lstrip("-").split(".")[0])
+    if digits >= 16:
+        val /= 1_000_000                 # microseconds
+    elif digits >= 13:
+        val /= 1000                      # milliseconds
+    try:
+        dt = datetime.fromtimestamp(val, timezone.utc)
+    except (ValueError, OverflowError, OSError):
+        return "[error] timestamp out of range"
+    return dt.isoformat().replace("+00:00", "Z")
+
+
 TRANSFORMS = {
     "Base64 encode": lambda s: base64.b64encode(s.encode()).decode(),
     "Base64 decode": _b64d,
@@ -104,6 +128,9 @@ TRANSFORMS = {
     "HTML entity decode": html.unescape,
     "Hex encode": lambda s: s.encode().hex(),
     "Hex decode": lambda s: bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", s)).decode("utf-8", "replace"),
+    "Base32 encode": lambda s: base64.b32encode(s.encode()).decode(),
+    "Base32 decode": _b32_decode,
+    "Unix time → UTC": _epoch_to_utc,
     "Unicode escape (\\uXXXX)": lambda s: "".join(f"\\u{ord(c):04x}" for c in s),
     "Unicode unescape": lambda s: s.encode().decode("unicode_escape"),
     "JS string.fromCharCode": lambda s: "String.fromCharCode(" + ",".join(str(ord(c)) for c in s) + ")",
