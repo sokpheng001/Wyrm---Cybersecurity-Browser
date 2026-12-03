@@ -65,6 +65,9 @@
 - **Tor windows** (⋮ → New Tor window, `Ctrl+Alt+N`) — routes through the Tor network, nothing saved to disk; Tor is
   downloaded from torproject.org and checksum-verified on first use.
 - Live **CISA KEV** feed (latest exploited-in-the-wild CVEs) on every new tab.
+- **Hardened against hostile targets** — Wyrm parses attacker-controlled feeds, sitemaps and API responses with a
+  DTD-rejecting XML parser, so a malicious site can't hit the app with a billion-laughs / XXE payload; `wyrm://`
+  internal pages escape all reflected input and gate privileged actions by initiator.
 
 ## Security testing — the 🛡 Security panel
 

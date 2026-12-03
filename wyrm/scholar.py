@@ -16,11 +16,12 @@ from __future__ import annotations
 import os
 import re
 import time
-import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote
 
 import requests
+
+from .security import safexml
 
 HEADERS = {"User-Agent": "Wyrm/0.1 (research browser prototype)"}
 S2 = "https://api.semanticscholar.org/graph/v1"
@@ -116,7 +117,7 @@ _ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/
 def _arxiv_query(**params) -> list[dict]:
     r = requests.get(ARXIV_API, params=params, headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
-    root = ET.fromstring(r.content)
+    root = safexml.fromstring(r.content)
     out = []
     for e in root.findall("a:entry", _ATOM):
         id_url = e.findtext("a:id", "", _ATOM)

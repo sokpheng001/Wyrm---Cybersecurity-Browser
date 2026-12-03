@@ -21,6 +21,8 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
+from . import safexml
+
 FEEDS = [
     ("The Hacker News", "https://feeds.feedburner.com/TheHackersNews"),
     ("BleepingComputer", "https://www.bleepingcomputer.com/feed/"),
@@ -58,7 +60,7 @@ def _local(tag: str) -> str:
 
 
 def _parse(source: str, data: bytes) -> list[dict]:
-    root = ET.fromstring(data)
+    root = safexml.fromstring(data)
     out = []
     for el in root.iter():
         if _local(el.tag) not in ("item", "entry"):

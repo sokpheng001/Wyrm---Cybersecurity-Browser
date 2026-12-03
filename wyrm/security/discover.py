@@ -17,6 +17,8 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+from . import safexml
+
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Wyrm/1.0"
 TIMEOUT = 12
 MAX_URLS = 3000
@@ -62,8 +64,8 @@ def fetch_sitemap(url: str, proxies=None, verify=True, _depth=0) -> list[str]:
         r = _session(proxies).get(url, timeout=TIMEOUT, proxies=proxies, verify=verify)
         if not r.ok:
             return []
-        root = ET.fromstring(r.content)
-    except (requests.RequestException, ET.ParseError):
+        root = safexml.fromstring(r.content)
+    except (requests.RequestException, ET.ParseError, safexml.XMLSecurityError):
         return []
     tag = root.tag.lower()
     ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"

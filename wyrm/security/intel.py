@@ -18,6 +18,8 @@ import xml.etree.ElementTree as ET
 
 import requests
 
+from . import safexml
+
 UA = {"User-Agent": "Wyrm/0.2 (security testing browser)"}
 TIMEOUT = 20
 
@@ -159,8 +161,9 @@ def well_known(base: str) -> dict:
     urls = []
     if sm:
         try:
-            urls = [e.text.strip() for e in ET.fromstring(sm.encode()).iter() if e.tag.endswith("loc") and e.text][:1000]
-        except ET.ParseError:
+            urls = [e.text.strip() for e in safexml.fromstring(sm.encode()).iter()
+                    if e.tag.endswith("loc") and e.text][:1000]
+        except (ET.ParseError, safexml.XMLSecurityError):
             pass
     out["sitemap_urls"] = urls
     return out
