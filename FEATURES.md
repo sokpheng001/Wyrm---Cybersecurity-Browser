@@ -155,7 +155,8 @@ LLM-backed inputs in an authorized assessment. The **Injection** category also c
 SSRF** category covers per-cloud metadata endpoints (AWS IMDSv2 / GCP / Azure / Alibaba / DigitalOcean / OpenStack)
 plus filter-bypass forms (decimal/octal/hex IP, IPv6-mapped, `nip.io`, userinfo tricks). An **Evasion / WAF
 bypass** category carries obfuscated XSS, comment/encoding SQLi and path-traversal variants for getting past naive
-signature filters (authorized testing only).
+signature filters (authorized testing only). The **Files &amp; paths** category adds a modern **API &amp; cloud
+paths** list (GraphQL, OpenAPI/Swagger, `.well-known`, actuator/metrics, MCP) for content discovery.
 
 Every finding carries severity, evidence, remediation guidance and references.
 

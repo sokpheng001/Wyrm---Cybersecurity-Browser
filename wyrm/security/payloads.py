@@ -98,6 +98,11 @@ _LIBRARY: dict[str, dict[str, tuple[str, list[str]]]] = {
         "Common directories": ("Admin / API / infra paths", [
             "admin", "login", "api", "api/v1", "wp-admin", "phpmyadmin", ".git", "actuator", "server-status",
             "dashboard", "console", "debug"]),
+        "API & cloud paths": ("Modern API/cloud endpoints for content discovery", [
+            "graphql", "api/graphql", "v1", "v2", "api/v2", "openapi.json", "swagger.json", "swagger-ui.html",
+            "api-docs", ".well-known/openid-configuration", ".well-known/security.txt", "actuator/health",
+            "actuator/env", "metrics", "health", "status", "mcp", ".well-known/mcp", "__debug__",
+            "_next/static", ".env.local", "config.json", "firebase.json"]),
     },
     "Redirects & SSRF": {
         "Open redirect": ("Redirect bypass forms", [

@@ -64,6 +64,14 @@ def test_ssrf_cloud_metadata_and_bypass_sets():
     assert p.META["SSRF filter bypass"].strip()
 
 
+def test_api_cloud_discovery_list_present():
+    assert "API & cloud paths" in p.LISTS
+    items = p.LISTS["API & cloud paths"]
+    assert "graphql" in items and "openapi.json" in items and "mcp" in items
+    assert any(".well-known" in x for x in items)
+    assert p.META["API & cloud paths"].strip()
+
+
 def test_waf_evasion_category_present():
     cats = dict(p.CATEGORIES)
     assert "Evasion / WAF bypass" in cats
