@@ -123,8 +123,9 @@ Scope-gated, concurrent and rate-limited; results stream into **Findings**.
 
 **Active checks** (fuzz each parameter, URL path segment, cookie and header):
 reflected XSS · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
-open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS &amp; host-header
-injection · GraphQL introspection · **web cache deception** · dangerous HTTP methods · CSRF-enforcement · JWT
+open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS misconfiguration
+&amp; **allow-list bypass** · host-header injection · GraphQL introspection · **web cache deception** · dangerous
+HTTP methods · CSRF-enforcement · JWT
 `alg:none` · exposed sensitive files (`.git`/`.env`/backups/API specs).
 
 **Passive checks** (run automatically as you browse, no extra requests):

@@ -158,6 +158,60 @@ def test_cors_fixed_allowlist_is_clean():
     assert f is None
 
 
+def _cors_bypass_send(predicate, creds=False):
+    """Fake endpoint that reflects the request Origin in ACAO only when predicate(origin) is True."""
+    def send(url, headers, body):
+        origin = headers.get("Origin", "")
+        H = {}
+        if predicate(origin):
+            H["access-control-allow-origin"] = origin
+            if creds:
+                H["access-control-allow-credentials"] = "true"
+        return {"status": 200, "headers": H, "text": "{}", "location": "", "url": url}
+    return send
+
+
+def test_cors_suffix_bypass_detected():
+    c = chk.CorsTrustedOriginBypass()
+    # naive endswith("api.test") check: attacker host wyrm...api.test slips through
+    send = _cors_bypass_send(lambda o: o.endswith("api.test"), creds=True)
+    f = c.run_request("GET", "https://api.test/me", {}, "", send, baseline=None, rand="abc")
+    assert f is not None and f["check"] == "cors" and f["severity"] == "high"
+    assert "allow-list" in f["title"].lower() and "credential" not in f["title"].lower()
+
+
+def test_cors_prefix_bypass_detected_medium_without_creds():
+    c = chk.CorsTrustedOriginBypass()
+    # naive startswith("https://api.test") check: https://api.test.wyrmabc.com slips through
+    send = _cors_bypass_send(lambda o: o.startswith("https://api.test"), creds=False)
+    f = c.run_request("GET", "https://api.test/data", {}, "", send, baseline=None, rand="abc")
+    assert f is not None and f["severity"] == "medium"
+
+
+def test_cors_bypass_skips_when_any_origin_reflected():
+    c = chk.CorsTrustedOriginBypass()
+    # reflects ANYTHING → that's plain CorsMisconfig territory, this check must stay quiet
+    send = _cors_bypass_send(lambda o: True, creds=True)
+    assert c.run_request("GET", "https://api.test/x", {}, "", send, baseline=None, rand="abc") is None
+
+
+def test_cors_bypass_clean_on_exact_allowlist():
+    c = chk.CorsTrustedOriginBypass()
+    # only an exact trusted origin is allowed → no bypass
+    send = _cors_bypass_send(lambda o: o == "https://trusted.example")
+    assert c.run_request("GET", "https://api.test/x", {}, "", send, baseline=None, rand="abc") is None
+
+
+def test_cors_bypass_skips_ip_host():
+    c = chk.CorsTrustedOriginBypass()
+    send = _cors_bypass_send(lambda o: o.endswith("1.2.3.4"))
+    assert c.run_request("GET", "https://1.2.3.4/x", {}, "", send, baseline=None, rand="abc") is None
+
+
+def test_cors_bypass_registered():
+    assert sum(1 for c in chk.standard(True) if getattr(c, "title", "") == "CORS allow-list bypass") == 1
+
+
 _XML_BODY = '<?xml version="1.0"?><order><item>widget</item><qty>2</qty></order>'
 
 

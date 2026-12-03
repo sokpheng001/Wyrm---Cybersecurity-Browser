@@ -584,6 +584,55 @@ class CorsMisconfig:
         return None
 
 
+class CorsTrustedOriginBypass:
+    """CORS allow-list bypass (request-level): many apps validate the Origin with a sloppy substring/prefix/suffix
+    test instead of an exact match. This check only fires when the app does NOT reflect an unrelated origin (so it
+    has *some* allow-list), but DOES reflect an attacker-controlled origin crafted to slip past the sloppy check —
+    one that merely starts with, ends with or contains the real domain. With Allow-Credentials this exposes
+    authenticated responses to a host the attacker can register. Distinct from CorsMisconfig (reflects *any* origin)."""
+
+    key, title, severity = "cors", "CORS allow-list bypass", "medium"
+
+    def _probe(self, send, url, headers, body, origin):
+        r = send(url, {**headers, "Origin": origin}, body)
+        if not r:
+            return None, "", False
+        H = r.get("headers", {})     # lower-cased keys
+        acao = str(H.get("access-control-allow-origin", "")).strip()
+        creds = str(H.get("access-control-allow-credentials", "")).strip().lower() == "true"
+        return r, acao, creds
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        from urllib.parse import urlsplit
+        host = (urlsplit(url).hostname or "").lower()
+        if not host or "." not in host or host.replace(".", "").isdigit():
+            return None   # need a real domain name, not an IP or bare host
+        apex = ".".join(host.split(".")[-2:])
+        # 1) if an unrelated origin is reflected, that's plain CORS misconfig (CorsMisconfig covers it) — don't double-report
+        _, acao_unrel, _ = self._probe(send, url, headers, body, f"https://wyrm{rand}.example")
+        if acao_unrel in (f"https://wyrm{rand}.example", "*"):
+            return None
+        # 2) origins crafted for the common sloppy checks (all attacker-registerable hosts)
+        bypasses = [
+            (f"https://{apex}.wyrm{rand}.com", "starts-with / contains the real domain"),
+            (f"https://wyrm{rand}{apex}",      "ends-with / contains the real domain"),
+            (f"https://wyrm{rand}-{apex}.com", "contains the real domain"),
+        ]
+        for origin, how in bypasses:
+            r, acao, creds = self._probe(send, url, headers, body, origin)
+            if acao == origin:
+                sev = "high" if creds else "medium"
+                tail = (" AND Allow-Credentials: true — any such host can read this user's authenticated responses"
+                        if creds else " — any such host can read these responses")
+                return {"check": self.key, "title": self.title, "severity": sev, "confidence": "firm",
+                        "loc": "request", "param": "Origin", "payload": f"Origin: {origin}",
+                        "evidence": f"The app reflected a crafted attacker Origin ({origin}) in "
+                                    f"Access-Control-Allow-Origin — its allow-list check {how}{tail}. "
+                                    "An attacker can register a matching host to bypass it.",
+                        "status": r.get("status"), "url": url}
+        return None
+
+
 class CsrfTokenEnforcement:
     """Defensive check: a state-changing form carries a CSRF-token field, so blank it and resend once. If the server
     still accepts the request (same success page, not 401/403), the token isn't actually enforced. Tentative — the
@@ -819,7 +868,7 @@ def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
-            CrlfInjection(), CorsMisconfig(),
+            CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception()]
 
