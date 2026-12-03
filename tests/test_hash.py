@@ -43,6 +43,20 @@ def test_identify_hash_recognizes_common_formats():
         assert expect.lower() in got.lower(), f"{h!r} -> {got!r}"
 
 
+def test_identify_hash_recognizes_more_formats():
+    cases = {
+        "$6$abcsalt$0123456789abcdefghij": "SHA-512 crypt",
+        "$5$abcsalt$0123456789abcdefghij": "SHA-256 crypt",
+        "$8$mnbvcxz$aQ3bR7kLpZ9wE2tY6uI0oP": "Cisco IOS type 8",
+        "$9$mnbvcxz$aQ3bR7kLpZ9wE2tY6uI0oP": "Cisco IOS type 9",
+        "pbkdf2_sha1$260000$salt$deadbeefdeadbeef=": "Django PBKDF2-SHA1",
+        "bcrypt_sha256$$2b$12$abcdefghijklmnopqrstuv": "Django bcrypt-SHA256",
+    }
+    for h, expect in cases.items():
+        got = " ".join(t.identify_hash(h))
+        assert expect.lower() in got.lower(), f"{h!r} -> {got!r}"
+
+
 def test_identify_hash_plain_hex_still_works():
     assert "MD5" in t.identify_hash("d41d8cd98f00b204e9800998ecf8427e")   # 32 hex
     assert "SHA-256" in t.identify_hash("e3b0c44298fc1c149afbf4c8996fb924" * 2)  # 64 hex

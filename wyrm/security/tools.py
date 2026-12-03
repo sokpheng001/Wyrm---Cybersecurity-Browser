@@ -296,8 +296,16 @@ def identify_hash(h: str) -> list[str]:
         return ["SHA-256 crypt"]
     if h.startswith("$1$"):
         return ["MD5 crypt"]
+    if h.startswith("$8$"):
+        return ["Cisco IOS type 8 (PBKDF2-SHA256)"]
+    if h.startswith("$9$"):
+        return ["Cisco IOS type 9 (scrypt) / Juniper $9$"]
     if h.startswith("pbkdf2_sha256$"):
         return ["Django PBKDF2-SHA256"]
+    if h.startswith("pbkdf2_sha1$"):
+        return ["Django PBKDF2-SHA1"]
+    if h.startswith("bcrypt_sha256$"):
+        return ["Django bcrypt-SHA256"]
     if re.match(r"^pbkdf2:sha(1|256|512):", h):
         return ["Werkzeug/Flask PBKDF2"]
     if re.match(r"^\$[PH]\$", h):

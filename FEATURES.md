@@ -90,8 +90,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   **JSON pretty-print &amp; minify**; **URL parse (components)**; **Unix time → UTC** (epoch seconds/ms/µs); and
   **Smart decode**, which auto-detects and chains decoders (and pretty-prints trailing JSON).
 - **JWT** — decode header/claims, flag `alg:none`, and an **offline weak-secret check** for HS256/384/512 tokens.
-- **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. phpass, Werkzeug, apr1, scrypt, LDAP,
-  MySQL), and a weak-password hint.
+- **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. bcrypt, Argon2, SHA-256/512 crypt,
+  phpass, Werkzeug/Django, Cisco IOS type 8/9, apr1, scrypt, LDAP, MySQL), and a weak-password hint.
 - **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/PowerShell/raw HTTP,
   **Paste raw** (auto-detects a pasted `curl` command and imports it), and **Active scan** one request.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
