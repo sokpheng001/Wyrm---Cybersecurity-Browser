@@ -92,7 +92,7 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **JWT** — decode header/claims, flag `alg:none`, and an **offline weak-secret check** for HS256/384/512 tokens.
 - **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. phpass, Werkzeug, apr1, scrypt, LDAP,
   MySQL), and a weak-password hint.
-- **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/PowerShell/raw HTTP,
+- **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/PowerShell/raw HTTP,
   **Paste raw** (auto-detects a pasted `curl` command and imports it), and **Active scan** one request.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
 - **Comparer** — side-by-side + inline diff.

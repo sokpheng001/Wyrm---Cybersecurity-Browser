@@ -7,7 +7,8 @@
 """Turn one HTTP request into something else, offline (nothing here sends a request):
 
     parse_raw(text)      a raw HTTP request ("POST /a HTTP/1.1\\nHost: …") -> request dict
-    to_code(req, lang)   the same request as cURL / Python requests / JavaScript fetch / PowerShell
+    to_code(req, lang)   the same request as cURL / Python requests / JavaScript fetch / Node.js axios /
+                         Go net/http / PowerShell / raw HTTP
 
 A request dict is {"method", "url", "headers" (dict), "body" (str)}. This lets someone reproduce a request they
 captured in the browser from a script or a terminal, the way Repeater/DevTools "Copy as …" does."""
@@ -19,7 +20,8 @@ from urllib.parse import urlsplit
 
 from .tools import to_curl
 
-LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "PowerShell", "HTTP (raw)"]
+LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "Go (net/http)",
+         "PowerShell", "HTTP (raw)"]
 
 # headers a client computes for itself; exporting them only breaks the copy (wrong length, stale host after edits)
 _SKIP = {"content-length", "host", "connection", "accept-encoding"}
@@ -161,6 +163,34 @@ def to_code(req: dict, lang: str) -> str:
             opts.append(f"  body: {_s(body)},")
         return (f"fetch({_s(url)}, {{\n" + "\n".join(opts) + "\n})\n"
                 "  .then(r => r.text()).then(t => console.log(t));")
+    if lang == "Node.js (axios)":
+        opts = [f"  method: {_s(method)},", f"  url: {_s(url)},", "  headers: {"]
+        opts += [f"    {_s(k)}: {_s(v)}," for k, v in hdrs.items()]
+        opts.append("  },")
+        if body and method not in ("GET", "HEAD"):
+            opts.append(f"  data: {_s(body)},")
+        return ("const axios = require('axios');\n\n"
+                "axios({\n" + "\n".join(opts) + "\n})\n"
+                "  .then(r => console.log(r.status, r.data))\n"
+                "  .catch(e => console.error(e.response ? e.response.status : e.message));")
+    if lang == "Go (net/http)":
+        imports = ['"fmt"', '"io"', '"net/http"']
+        pre, body_arg = [], "nil"
+        if body:
+            imports.append('"strings"')
+            pre.append(f"\tbody := strings.NewReader({_s(body)})")
+            body_arg = "body"
+        out = ["package main", "", "import (", *(f"\t{i}" for i in sorted(imports)), ")", "",
+               "func main() {", *pre,
+               f"\treq, _ := http.NewRequest({_s(method)}, {_s(url)}, {body_arg})"]
+        out += [f"\treq.Header.Set({_s(k)}, {_s(v)})" for k, v in hdrs.items()]
+        out += ["\tresp, err := http.DefaultClient.Do(req)",
+                "\tif err != nil {", "\t\tpanic(err)", "\t}",
+                "\tdefer resp.Body.Close()",
+                "\tout, _ := io.ReadAll(resp.Body)",
+                "\tfmt.Println(resp.StatusCode)",
+                "\tfmt.Println(string(out))", "}"]
+        return "\n".join(out)
     if lang == "PowerShell":
         out = ["$headers = @{"]
         out += [f"    {_ps(k)} = {_ps(v)}" for k, v in hdrs.items() if k.lower() != "content-type"]
