@@ -492,6 +492,30 @@ def test_passive_flags_cookie_prefix_misuse():
     assert not any("prefix misuse" in f["title"] for f in ok)
 
 
+def test_passive_flags_weak_csp():
+    from wyrm.security.audit import passive
+
+    def chk_csp(csp):
+        return passive.check_response("https://t/",
+                                      {"headers": {"content-type": "text/html", "content-security-policy": csp},
+                                       "status": 200, "text": "<html></html>"})
+
+    # unsafe-inline with no nonce/hash → weak
+    hit = [f for f in chk_csp("default-src 'self'; script-src 'self' 'unsafe-inline'")
+           if f["title"] == "Weak Content-Security-Policy"]
+    assert hit and hit[0]["severity"] == "medium" and "unsafe-inline" in hit[0]["evidence"]
+    # unsafe-eval and a wildcard scheme source → weak
+    assert any("unsafe-eval" in f["evidence"] for f in chk_csp("script-src 'self' 'unsafe-eval'")
+               if f["title"] == "Weak Content-Security-Policy")
+    assert any(f["title"] == "Weak Content-Security-Policy" for f in chk_csp("script-src 'self' https:"))
+    # unsafe-inline NEUTRALISED by a nonce → not flagged
+    assert not any(f["title"] == "Weak Content-Security-Policy"
+                   for f in chk_csp("script-src 'self' 'unsafe-inline' 'nonce-abc123'"))
+    # a strict policy → not flagged
+    assert not any(f["title"] == "Weak Content-Security-Policy"
+                   for f in chk_csp("default-src 'none'; script-src 'self'"))
+
+
 def test_passive_flags_samesite_none_without_secure():
     from wyrm.security.audit import passive
     bad = passive.check_response("https://app.test/",

@@ -40,6 +40,7 @@ DEFAULTS = {
     "sql-error": "medium",
     "sensitive-url-param": "low",
     "csp-report-only": "low",
+    "weak-csp": "medium",
     "weak-hsts": "low",
     "cookie-prefix": "low",
     "server-version": "info",

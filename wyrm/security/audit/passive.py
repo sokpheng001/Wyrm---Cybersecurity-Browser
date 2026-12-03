@@ -128,6 +128,26 @@ def check_response(url: str, resp: dict) -> list[dict]:
     elif html and not csp:
         add("Missing Content-Security-Policy", _sev.default("missing-csp"),
             "No CSP header — the page has no built-in XSS/clickjacking defence.")
+    if html and csp:   # an enforced CSP exists — check its script policy for common weaknesses
+        _d = {}
+        for _part in csp.split(";"):
+            _toks = _part.split()
+            if _toks:
+                _d[_toks[0].lower()] = [t.lower() for t in _toks[1:]]
+        _src = _d.get("script-src", _d.get("default-src", []))
+        _nonce_or_hash = any(s.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-")) for s in _src)
+        _weak = []
+        if "'unsafe-inline'" in _src and not _nonce_or_hash:
+            _weak.append("script-src allows 'unsafe-inline' with no nonce/hash — inline scripts run, so XSS is "
+                         "largely undefended")
+        if "'unsafe-eval'" in _src:
+            _weak.append("script-src allows 'unsafe-eval'")
+        if any(w in _src for w in ("*", "http:", "https:", "data:")):
+            _weak.append("script-src uses a wildcard/scheme source (* / http: / https: / data:) — any host can "
+                         "supply scripts")
+        if _src and _weak:
+            add("Weak Content-Security-Policy", _sev.default("weak-csp"),
+                "The CSP is enforced but weak: " + "; ".join(_weak) + ".")
     if html and "x-frame-options" not in H and "frame-ancestors" not in csp.lower():
         add("Missing clickjacking protection", _sev.default("missing-clickjacking"),
             "No X-Frame-Options and no CSP frame-ancestors.")
