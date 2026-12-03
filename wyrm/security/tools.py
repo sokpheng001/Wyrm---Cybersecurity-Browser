@@ -115,6 +115,36 @@ def _b32_decode(s: str) -> str:
     return _as_text(base64.b32decode(t))
 
 
+# Base58 (Bitcoin alphabet) — common in crypto addresses, IPFS CIDs and some tokens. No stdlib codec, so do it here.
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+_B58_INDEX = {c: i for i, c in enumerate(_B58_ALPHABET)}
+
+
+def _b58_encode(s: str) -> str:
+    raw = s.encode()
+    n = int.from_bytes(raw, "big") if raw else 0
+    out = ""
+    while n > 0:
+        n, r = divmod(n, 58)
+        out = _B58_ALPHABET[r] + out
+    pad = len(raw) - len(raw.lstrip(b"\x00"))     # each leading zero byte → a '1'
+    return "1" * pad + out
+
+
+def _b58_decode(s: str) -> str:
+    t = re.sub(r"\s+", "", s)
+    if not t:
+        return ""
+    n = 0
+    for ch in t:
+        if ch not in _B58_INDEX:
+            raise ValueError(f"invalid base58 character: {ch!r}")
+        n = n * 58 + _B58_INDEX[ch]
+    pad = len(t) - len(t.lstrip("1"))             # each leading '1' → a zero byte
+    body = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
+    return _as_text(b"\x00" * pad + body)
+
+
 def _idn_decode(s: str) -> str:
     """Decode a Punycode/IDNA hostname (xn--… labels) back to Unicode — to reveal homograph/look-alike phishing
     domains (e.g. xn--pple-43d.com → 'аpple.com' with a Cyrillic 'а')."""
@@ -172,6 +202,8 @@ TRANSFORMS = {
     "Hex decode": lambda s: bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", s)).decode("utf-8", "replace"),
     "Base32 encode": lambda s: base64.b32encode(s.encode()).decode(),
     "Base32 decode": _b32_decode,
+    "Base58 encode": _b58_encode,
+    "Base58 decode": _b58_decode,
     "Unix time → UTC": _epoch_to_utc,
     "Punycode/IDN decode (xn--)": _idn_decode,
     "Punycode/IDN encode": _idn_encode,

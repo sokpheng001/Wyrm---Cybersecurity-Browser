@@ -32,6 +32,16 @@ def test_zlib_and_raw_deflate_decompress():
                        base64.b64encode(raw).decode()) == "raw deflate"
 
 
+def test_base58_roundtrip_and_known_vector():
+    assert t.transform("Base58 encode", "Hello World!") == "2NEpo7TZRRrLZSi2U"
+    assert t.transform("Base58 decode", "2NEpo7TZRRrLZSi2U") == "Hello World!"
+    # round-trip arbitrary text
+    enc = t.transform("Base58 encode", "wyrm-browser")
+    assert t.transform("Base58 decode", enc) == "wyrm-browser"
+    # an invalid character is reported, not crashed (0, O, I, l are not in the alphabet)
+    assert t.transform("Base58 decode", "0OIl").startswith("[error]")
+
+
 def test_punycode_idn_roundtrip_and_homograph():
     # a full ASCII domain round-trips through decode unchanged
     assert t.transform("Punycode/IDN decode (xn--)", "example.com") == "example.com"

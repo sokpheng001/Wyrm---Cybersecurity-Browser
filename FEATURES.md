@@ -86,7 +86,7 @@ Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &a
 
 Right-click selected text on a page to send it to the Decoder or Hash tool.
 
-- **Decoder** — Base64 (std + URL-safe), Base32, URL, hex, HTML; **JWT decode**; gzip/deflate decompress;
+- **Decoder** — Base64 (std + URL-safe), Base32, **Base58** (crypto/IPFS), URL, hex, HTML; **JWT decode**; gzip/deflate decompress;
   **JSON pretty-print &amp; minify**; **URL parse (components)**; **Unix time → UTC** (epoch seconds/ms/µs);
   **Punycode/IDN decode** (unmask `xn--` homograph/look-alike phishing domains); and
   **Smart decode**, which auto-detects and chains decoders (and pretty-prints trailing JSON).
