@@ -32,6 +32,21 @@ def test_zlib_and_raw_deflate_decompress():
                        base64.b64encode(raw).decode()) == "raw deflate"
 
 
+def test_decompression_bomb_is_refused():
+    # ~80 MB of zeros compresses to a few KB; it exceeds the 64 MiB cap, so it must be refused, not expanded.
+    bomb_zlib = base64.b64encode(zlib.compress(b"\x00" * (80 * 1024 * 1024), 9)).decode()
+    out = t.transform("Zlib/Deflate decompress (base64 in)", bomb_zlib)
+    assert out.startswith("[error]") and "bomb" in out.lower()
+
+    bomb_gzip = base64.b64encode(gzip.compress(b"\x00" * (80 * 1024 * 1024))).decode()
+    out2 = t.transform("Gzip decompress (base64 in)", bomb_gzip)
+    assert out2.startswith("[error]") and "bomb" in out2.lower()
+
+    # a normal small payload still round-trips fine
+    small = base64.b64encode(gzip.compress(b"hello wyrm")).decode()
+    assert t.transform("Gzip decompress (base64 in)", small) == "hello wyrm"
+
+
 def test_base58_roundtrip_and_known_vector():
     assert t.transform("Base58 encode", "Hello World!") == "2NEpo7TZRRrLZSi2U"
     assert t.transform("Base58 decode", "2NEpo7TZRRrLZSi2U") == "Hello World!"

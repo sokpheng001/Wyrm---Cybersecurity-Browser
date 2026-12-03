@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import gzip
 import hashlib
 import html
 import json
@@ -45,16 +44,32 @@ def _as_text(raw: bytes) -> str:
     return raw.decode("utf-8") if _is_text(raw) else "hex: " + raw.hex()
 
 
+# Decompression-bomb guard: a few KB of gzip/deflate can expand to many GB and exhaust memory. Cap the output and
+# refuse anything larger — the Decoder also runs this on attacker-supplied data (and smart_decode auto-applies it).
+_MAX_DECOMPRESS = 64 * 1024 * 1024   # 64 MiB
+
+
+def _bounded_decompress(raw: bytes, wbits: int) -> bytes:
+    d = zlib.decompressobj(wbits)
+    out = d.decompress(raw, _MAX_DECOMPRESS)
+    if d.unconsumed_tail:            # input left over once the cap was hit → output would exceed the limit
+        raise ValueError("decompressed output exceeds 64 MiB (possible decompression bomb)")
+    out += d.flush()
+    if len(out) > _MAX_DECOMPRESS:
+        raise ValueError("decompressed output exceeds 64 MiB (possible decompression bomb)")
+    return out
+
+
 def _gunzip(s: str) -> str:
-    return _as_text(gzip.decompress(_b64_bytes(s)))
+    return _as_text(_bounded_decompress(_b64_bytes(s), 16 + zlib.MAX_WBITS))   # gzip header
 
 
 def _inflate(s: str) -> str:
     raw = _b64_bytes(s)
     try:
-        return _as_text(zlib.decompress(raw))          # zlib/deflate with header
+        return _as_text(_bounded_decompress(raw, zlib.MAX_WBITS))          # zlib/deflate with header
     except zlib.error:
-        return _as_text(zlib.decompress(raw, -zlib.MAX_WBITS))   # raw deflate (no header)
+        return _as_text(_bounded_decompress(raw, -zlib.MAX_WBITS))         # raw deflate (no header)
 
 
 def _url_parse(s: str) -> str:
@@ -263,7 +278,7 @@ def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
                 try:
                     raw = _b64_bytes(cur)
                     if raw[:2] == b"\x1f\x8b":
-                        dec = _as_text(gzip.decompress(raw))
+                        dec = _as_text(_bounded_decompress(raw, 16 + zlib.MAX_WBITS))
                         if not dec.startswith("hex:"):
                             nxt = ("Gzip decompress", dec)
                 except (binascii.Error, OSError, EOFError, zlib.error, ValueError):
