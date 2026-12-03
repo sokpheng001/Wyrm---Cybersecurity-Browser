@@ -864,13 +864,48 @@ class WebCacheDeception:
                 "status": 200, "url": u_css}
 
 
+class McpToolExposure:
+    """MCP (Model Context Protocol) tool exposure (request-level): if the target is an MCP/JSON-RPC AI-agent
+    endpoint, send a benign `tools/list` and see whether it returns the server's tool catalogue with no
+    authentication. An unauthenticated tool list is the first step toward excessive agency (OWASP LLM08) — an
+    attacker learns exactly which tools the agent can invoke (file, shell, HTTP, DB) and can go on to call them.
+    The probe is read-only (enumeration only); it never calls a tool."""
+
+    key, title, severity = "mcp-tools-exposed", "Unauthenticated MCP tool enumeration", "medium"
+    _LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        b = body if isinstance(body, str) else ""
+        looks_mcp = url.lower().split("?", 1)[0].rstrip("/").endswith("/mcp") or (
+            '"jsonrpc"' in b and re.search(r"tools/(list|call)|\"method\"\s*:\s*\"initialize\"", b))
+        if not looks_mcp or (method or "").upper() != "POST":   # MCP calls are JSON-RPC POSTs
+            return None
+        r = send(url, {**headers, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+                 self._LIST)
+        if not r or r.get("status") != 200:
+            return None
+        text = str(r.get("text", ""))
+        if '"error"' in text:                       # auth/initialize error → not exposed
+            return None
+        # a real tools/list result carries a "tools" array of objects that each have a "name"
+        if '"tools"' in text and re.search(r'"tools"\s*:\s*\[\s*\{', text) and '"name"' in text:
+            return {"check": self.key, "title": self.title, "severity": self.severity, "confidence": "firm",
+                    "loc": "request", "param": "", "payload": self._LIST,
+                    "evidence": "The MCP endpoint answered tools/list with its tool catalogue and no authentication — "
+                                "the agent's callable tools are enumerable by anyone, enabling excessive-agency abuse "
+                                "(OWASP LLM08). Review which tools are exposed and require auth before tools/list.",
+                    "status": r.get("status"), "url": url}
+        return None
+
+
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
             HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
-            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception()]
+            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception(),
+            McpToolExposure()]
 
 
 ALL_CHECKS = standard(True)

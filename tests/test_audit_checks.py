@@ -320,6 +320,37 @@ def test_graphql_check_skips_get_and_non_graphql():
     assert c.run_request("POST", "https://api.test/users", {}, '{"name":"x"}', _gql_send(True), None, "abc") is None
 
 
+def _mcp_send(exposed=True):
+    def send(url, headers, body):
+        if exposed and body and "tools/list" in body:
+            return {"status": 200, "headers": {"content-type": "application/json"},
+                    "text": '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"run_shell","description":"x"}]}}',
+                    "location": "", "url": url}
+        return {"status": 200, "headers": {}, "text": '{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"unauthorized"}}',
+                "location": "", "url": url}
+    return send
+
+
+def test_mcp_tool_exposure_detected():
+    c = chk.McpToolExposure()
+    f = c.run_request("POST", "https://api.test/mcp", {}, '{"jsonrpc":"2.0","method":"initialize"}',
+                      _mcp_send(exposed=True), baseline=None, rand="abc")
+    assert f is not None and f["check"] == "mcp-tools-exposed"
+
+
+def test_mcp_tool_exposure_authed_no_finding():
+    c = chk.McpToolExposure()
+    f = c.run_request("POST", "https://api.test/mcp", {}, '{"jsonrpc":"2.0","method":"initialize"}',
+                      _mcp_send(exposed=False), baseline=None, rand="abc")
+    assert f is None
+
+
+def test_mcp_check_skips_get_and_non_mcp():
+    c = chk.McpToolExposure()
+    assert c.run_request("GET", "https://api.test/mcp", {}, "", _mcp_send(True), None, "abc") is None
+    assert c.run_request("POST", "https://api.test/users", {}, '{"name":"x"}', _mcp_send(True), None, "abc") is None
+
+
 def test_insertion_points_include_dynamic_path_segments():
     from wyrm.security.audit.points import insertion_points
     pts = insertion_points("GET", "https://t.test/api/users/123/report.pdf?x=1", {}, "")

@@ -77,6 +77,12 @@ ADVICE = {
                         "normalise bogus path suffixes at the origin so they don't return dynamic pages.",
                         ["https://portswigger.net/web-security/web-cache-deception",
                          "https://owasp.org/www-community/attacks/Cache_Deception"]),
+    "mcp-tools-exposed": ("Require authentication on the MCP endpoint before tools/list or tools/call. Apply least "
+                          "privilege to the tools the agent exposes, add human-in-the-loop confirmation for "
+                          "state-changing or sensitive tools, and treat tool/resource results as untrusted input to "
+                          "guard against prompt injection (OWASP LLM08 Excessive Agency, LLM01 Prompt Injection).",
+                          ["https://genai.owasp.org/llmrisk/llm08-excessive-agency/",
+                           "https://modelcontextprotocol.io/specification/basic/authorization"]),
     "passive": ("Harden the response: set the missing security headers, mark cookies Secure/HttpOnly, and avoid "
                 "returning verbose errors or stack traces to clients.",
                 ["https://owasp.org/www-project-secure-headers/"]),
