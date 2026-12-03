@@ -153,7 +153,9 @@ so you follow up on introspection, field-level authz, argument injection and que
 LLM-backed inputs in an authorized assessment. The **Injection** category also carries a **GraphQL** set
 (introspection, `__type`/field-suggestion, query batching) to probe GraphQL APIs by hand, and the **Redirects &amp;
 SSRF** category covers per-cloud metadata endpoints (AWS IMDSv2 / GCP / Azure / Alibaba / DigitalOcean / OpenStack)
-plus filter-bypass forms (decimal/octal/hex IP, IPv6-mapped, `nip.io`, userinfo tricks).
+plus filter-bypass forms (decimal/octal/hex IP, IPv6-mapped, `nip.io`, userinfo tricks). An **Evasion / WAF
+bypass** category carries obfuscated XSS, comment/encoding SQLi and path-traversal variants for getting past naive
+signature filters (authorized testing only).
 
 Every finding carries severity, evidence, remediation guidance and references.
 

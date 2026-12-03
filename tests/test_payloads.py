@@ -64,6 +64,19 @@ def test_ssrf_cloud_metadata_and_bypass_sets():
     assert p.META["SSRF filter bypass"].strip()
 
 
+def test_waf_evasion_category_present():
+    cats = dict(p.CATEGORIES)
+    assert "Evasion / WAF bypass" in cats
+    names = cats["Evasion / WAF bypass"]
+    assert "WAF bypass — XSS" in names and "WAF bypass — SQLi" in names
+    # the XSS set carries at least one case-obfuscated <script>
+    assert any("ScRiPt" in x for x in p.LISTS["WAF bypass — XSS"])
+    # the SQLi set uses inline-comment evasion
+    assert any("/**/" in x or "/*!" in x for x in p.LISTS["WAF bypass — SQLi"])
+    for n in names:
+        assert p.LISTS[n] and p.META[n].strip()
+
+
 def test_numbers_ranges():
     assert p.numbers(1, 5) == ["1", "2", "3", "4", "5"]
     assert p.numbers(0, 10, 5) == ["0", "5", "10"]
