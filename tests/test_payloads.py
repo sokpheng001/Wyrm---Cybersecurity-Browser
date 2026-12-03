@@ -38,6 +38,9 @@ def test_ai_llm_category_present_with_injection_sets():
     assert "Prompt injection" in names and "System-prompt leak" in names
     # the prompt-injection set carries a detectable confirmation marker
     assert any("WYRM_PINJ_OK" in x for x in p.LISTS["Prompt injection"])
+    # the agentic/MCP tool-call-injection set is present (LLM08 excessive agency)
+    assert "Agent tool-call injection" in names
+    assert any("tool" in x.lower() for x in p.LISTS["Agent tool-call injection"])
     # every AI/LLM set is non-empty and described
     for n in names:
         assert p.LISTS[n] and p.META[n].strip()
