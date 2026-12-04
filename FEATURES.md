@@ -177,6 +177,10 @@ Every finding carries severity, evidence, remediation guidance and references.
   code and proposes findings, safe verification steps, and remediation. Use any model — Anthropic, OpenAI, Gemini,
   OpenRouter, Groq, Mistral, DeepSeek, xAI, local Ollama/LM Studio, or any OpenAI-compatible endpoint
   (Settings → AI model; keys kept in the OS keyring).
+- **Explain a finding with AI** — in the **Findings** panel, select any finding and click **Explain with AI** for a
+  per-finding *What it is (with CWE) → Why it fired → Safe verification → Remediation* write-up from your configured
+  model. Scope-gated locally: a finding whose host isn't in the engagement scope is refused and never sent to the AI
+  provider.
 - **AI agents (MCP)** — connect an MCP client (Claude Code/Desktop, Cursor, VS Code…) so an AI can work alongside you
   on an authorized engagement: it reads in-scope traffic/site map/findings, runs passive checks and recon, and asks
   approval before any active request. Scope-enforced and audit-logged (Settings → General → AI agents).

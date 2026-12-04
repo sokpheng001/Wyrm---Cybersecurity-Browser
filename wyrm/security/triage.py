@@ -95,3 +95,64 @@ def triage_with(cfg: AIConfig, content: str, scope: str, timeout: int = 90) -> s
         raise TriageError(0, f"'{cfg.model}' is not a Claude model id — pick another provider or fix the model.")
     system = SYSTEM_PROMPT.replace("{scope}", scope or "(no scope set — treat everything as OUT OF SCOPE and refuse)")
     return complete(cfg, system, content, max_tokens=4096, timeout=timeout)
+
+
+# ---------------------------------------------------------------- per-finding explain / verify / fix
+FINDING_SYSTEM_PROMPT = """You are an Application Security assistant helping an authorized penetration tester \
+understand ONE finding from Wyrm's automated scan of an in-scope target. Explain it and help confirm and fix it.
+
+STRICT RULES:
+1. HUMAN-IN-THE-LOOP: never execute anything; only explain and propose steps the human runs manually.
+2. NON-DESTRUCTIVE: any verification step must use benign canaries or safe boolean/timing checks — never \
+weaponized payloads, data-exfiltration queries, or state-changing exploits.
+3. Be concise and specific to THIS finding and its evidence; don't pad with generic advice.
+
+Respond in markdown with exactly these sections:
+## What it is
+Vulnerability class and CWE id, in one or two sentences.
+## Why it fired
+A root-cause reading of the evidence provided.
+## Safe verification
+One or two non-destructive steps the tester can run by hand to confirm it.
+## Remediation
+The concrete fix, with a short secure-code or config snippet where it helps."""
+
+# Fields of a finding dict worth showing the model, in a readable order.
+_FINDING_FIELDS = (
+    ("Title", "title"), ("Severity", "severity"), ("Check", "check"), ("Confidence", "confidence"),
+    ("URL", "url"), ("Location", "loc"), ("Parameter", "param"),
+    ("Payload / request", "payload"), ("HTTP status", "status"),
+    ("Details", "description"), ("Evidence", "evidence"),
+)
+
+
+def finding_to_prompt(finding: dict) -> str:
+    """Render a scanner finding dict as a compact, readable block for the model."""
+    lines = []
+    for label, key in _FINDING_FIELDS:
+        v = finding.get(key)
+        if v not in (None, "", [], {}):
+            lines.append(f"{label}: {v}")
+    return "\n".join(lines) or "(empty finding)"
+
+
+def explain_finding(cfg: AIConfig, finding: dict, scope, timeout: int = 90) -> str:
+    """Explain one scanner finding (what/why/verify/fix) using the configured model.
+
+    Scope-gated locally: the finding's host must be in the authorized scope, so out-of-scope target details are
+    never sent to the AI provider. `scope` may be a list of scope entries or a whitespace/comma-separated string.
+    """
+    from urllib.parse import urlsplit
+    from .store import host_in_scope
+
+    if not isinstance(finding, dict) or not finding.get("title"):
+        raise TriageError(0, "Nothing to explain — no finding was provided.")
+    if cfg.provider == "anthropic" and cfg.model.strip() and not model_looks_valid(cfg.model):
+        raise TriageError(0, f"'{cfg.model}' is not a Claude model id — pick another provider or fix the model.")
+
+    scope_list = scope if isinstance(scope, list) else [s for s in re.split(r"[\s,]+", scope or "") if s]
+    host = (urlsplit(finding.get("url", "")).hostname or "").strip()
+    if not scope_list or not host_in_scope(host, scope_list):
+        raise TriageError(0, f"{host or 'This target'} is not in the authorized scope — add it to the "
+                             "engagement scope before asking the AI about its findings.")
+    return complete(cfg, FINDING_SYSTEM_PROMPT, finding_to_prompt(finding), max_tokens=2048, timeout=timeout)

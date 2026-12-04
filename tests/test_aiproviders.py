@@ -109,6 +109,41 @@ def test_triage_with_any_provider(sent):
     assert "AUTHORIZED_SCOPE: example.com" in calls[0]["body"]["messages"][0]["content"]
 
 
+_FINDING = {"check": "web-cache-poisoning", "title": "Web cache poisoning", "severity": "high",
+            "confidence": "firm", "url": "https://shop.example.com/page", "loc": "request",
+            "param": "X-Forwarded-Scheme", "payload": "X-Forwarded-Scheme: wyrm1cache.example",
+            "status": 200, "evidence": "The unkeyed header was reflected into a cacheable response."}
+
+
+def test_explain_finding_in_scope_sends_the_finding(sent):
+    calls = sent({"choices": [{"message": {"content": "## What it is\nCWE-444 ..."}}]})
+    out = triage.explain_finding(A.AIConfig("deepseek", "k", "m"), _FINDING, ["*.example.com"])
+    assert out.startswith("## What it is")
+    body = calls[0]["body"]["messages"]
+    # the finding fields are rendered into the user message
+    user_msg = body[-1]["content"]
+    assert "Web cache poisoning" in user_msg and "X-Forwarded-Scheme" in user_msg and "https://shop.example.com/page" in user_msg
+
+
+def test_explain_finding_out_of_scope_refuses_without_network(monkeypatch):
+    monkeypatch.setattr(A.requests, "post", lambda *a, **k: pytest.fail("out-of-scope finding must not be sent"))
+    with pytest.raises(triage.TriageError) as e:
+        triage.explain_finding(A.AIConfig("deepseek", "k", "m"), _FINDING, ["only-this.test"])
+    assert "scope" in str(e.value).lower()
+
+
+def test_explain_finding_requires_a_finding(monkeypatch):
+    monkeypatch.setattr(A.requests, "post", lambda *a, **k: pytest.fail("no request for an empty finding"))
+    with pytest.raises(triage.TriageError):
+        triage.explain_finding(A.AIConfig("deepseek", "k", "m"), {}, ["*.example.com"])
+
+
+def test_finding_to_prompt_lists_fields_and_skips_empties():
+    text = triage.finding_to_prompt({"title": "X", "severity": "low", "param": "", "evidence": "because"})
+    assert "Title: X" in text and "Severity: low" in text and "Evidence: because" in text
+    assert "Parameter:" not in text   # empty field omitted
+
+
 class FakeSettings:
     def __init__(self, d):
         self.d = d

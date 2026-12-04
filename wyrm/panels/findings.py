@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .common import SEV_COLOR
 from ..dialogs import FindingDialog
@@ -43,9 +43,12 @@ class FindingsTab(QWidget):
         self.b_edit.clicked.connect(self._edit)
         self.b_del = QPushButton("Delete")
         self.b_del.clicked.connect(self._delete)
+        self.b_ai = QPushButton("Explain with AI")
+        self.b_ai.setToolTip("Scope-gated: ask the configured AI model to explain, verify and remediate the selected finding")
+        self.b_ai.clicked.connect(self._explain_ai)
         self.b_export = QPushButton("Export report…")
         self.b_export.clicked.connect(self._export)
-        for b in (self.b_add, self.b_edit, self.b_del, self.b_export):
+        for b in (self.b_add, self.b_edit, self.b_del, self.b_ai, self.b_export):
             row.addWidget(b)
         v.addLayout(row)
         self.refresh()
@@ -53,7 +56,7 @@ class FindingsTab(QWidget):
     def refresh(self):
         eng = self.win.engagement
         self.tree.clear()
-        for b in (self.b_add, self.b_edit, self.b_del, self.b_export):
+        for b in (self.b_add, self.b_edit, self.b_del, self.b_ai, self.b_export):
             b.setEnabled(bool(eng))
         if not eng:
             self.header.setText("<span style='color:gray'>Select or create an engagement (toolbar) to record "
@@ -93,6 +96,49 @@ class FindingsTab(QWidget):
         if f and QMessageBox.question(self, "Delete finding", f"Delete '{f['title']}'?") == QMessageBox.StandardButton.Yes:
             self.win.store.delete_finding(f["id"])
             self.refresh()
+
+    def _explain_ai(self):
+        """Ask the configured AI model to explain / verify / remediate the selected finding (scope-gated, HITL)."""
+        f = self._selected()
+        if not f:
+            return
+        from ..security import aiproviders, triage
+        cfg = aiproviders.config_from_settings(self.win.settings)
+        try:
+            aiproviders.validate(cfg)
+        except aiproviders.AIError as e:
+            QMessageBox.information(self, "AI model not configured",
+                                   f"{e.reason}\n\nAny provider works (Claude, OpenAI, Gemini, OpenRouter, a local "
+                                   "Ollama/LM Studio model, or any OpenAI-compatible endpoint): set one in "
+                                   "Settings → General → AI model.")
+            return
+        eng = self.win.engagement
+        scope = list(eng.scope) if eng and eng.scope else []
+        self.b_ai.setEnabled(False)
+        self.win.toast(f"Asking {cfg.label()} about “{f['title']}”…")
+
+        def done(ok, r):
+            self.b_ai.setEnabled(True)
+            if ok:
+                self._show_text(f"AI triage — {f['title']}", r)
+            else:
+                reason = getattr(r, "reason", None) or str(r) or type(r).__name__
+                QMessageBox.warning(self, "AI triage failed", reason)
+        self.win.runner.run(lambda: triage.explain_finding(cfg, f, scope), done)
+
+    def _show_text(self, title: str, text: str):
+        d = QDialog(self)
+        d.setWindowTitle(title)
+        d.resize(620, 520)
+        lay = QVBoxLayout(d)
+        view = QTextBrowser()
+        view.setMarkdown(text)                 # the model replies in markdown sections
+        lay.addWidget(view, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(d.reject)
+        bb.accepted.connect(d.accept)
+        lay.addWidget(bb)
+        d.exec()
 
     def _export(self):
         eng = self.win.engagement
