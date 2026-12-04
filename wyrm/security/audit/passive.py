@@ -115,6 +115,10 @@ _OAUTH_AUTHZ = re.compile(r"[?&]response_type=([^&\s\"'<>]+)", re.I)
 # GraphQL response shape — the error "locations" {line,column} form and __typename are GraphQL-specific, so this
 # won't fire on an ordinary JSON API that merely has a "data" field.
 _GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"\s*:', re.I)
+# A served GraphQL *introspection* result — the schema was fully disclosed. Both markers together are specific to
+# an introspection response (the standard query returns __schema with a queryType), so this won't fire on ordinary
+# GraphQL data responses.
+_GRAPHQL_INTROSPECTION = re.compile(r'"__schema"\s*:', re.I)
 
 # API documentation / schema served to the browser — an OpenAPI/Swagger JSON doc, or a Swagger-UI / ReDoc /
 # GraphQL-Playground / Spring-Actuator page. High-signal markers to avoid firing on ordinary pages.
@@ -544,4 +548,10 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "A GraphQL endpoint/response was observed. Test schema introspection (should be disabled in production), "
             "object- and field-level authorization, injection through arguments, and query batching/alias abuse that "
             "can defeat rate limits and brute-force protections.")
+        # Stronger finding: the response actually carried a full introspection schema → introspection is enabled.
+        if _GRAPHQL_INTROSPECTION.search(text) and '"queryType"' in text:
+            add("GraphQL introspection enabled (schema disclosed)", _sev.default("graphql-introspection-exposed"),
+                "The response contained a full GraphQL introspection result (__schema with a queryType), so "
+                "introspection is enabled and the entire schema — every type, field and mutation — is exposed to "
+                "anyone. Disable introspection in production so the API's attack surface isn't freely mapped.")
     return out

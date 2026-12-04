@@ -564,6 +564,27 @@ def test_passive_flags_cookie_prefix_misuse():
                                   {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
                                    "set_cookie": ["__Secure-sid=1; Path=/"]})
     assert any("__Secure- prefix misuse" in f["title"] for f in bad2)
+
+
+def test_passive_flags_graphql_introspection_response():
+    from wyrm.security.audit import passive
+    body = '{"data":{"__schema":{"queryType":{"name":"Query"},"types":[{"name":"User"}]}}}'
+    out = passive.check_response("https://api.test/graphql",
+                                 {"headers": {"content-type": "application/json"}, "status": 200, "text": body})
+    titles = [f["title"] for f in out]
+    assert any("GraphQL endpoint detected" in t for t in titles)
+    intro = [f for f in out if "introspection enabled" in f["title"].lower()]
+    assert intro and intro[0]["severity"] == "medium"
+
+
+def test_passive_graphql_data_response_is_not_introspection():
+    from wyrm.security.audit import passive
+    # an ordinary GraphQL data response (has __typename, no __schema) → endpoint only, no introspection finding
+    body = '{"data":{"me":{"__typename":"User","id":"1"}}}'
+    out = passive.check_response("https://api.test/graphql",
+                                 {"headers": {"content-type": "application/json"}, "status": 200, "text": body})
+    assert any("GraphQL endpoint detected" in f["title"] for f in out)
+    assert not any("introspection enabled" in f["title"].lower() for f in out)
     # correct __Host- usage → no prefix finding
     ok = passive.check_response("https://app.test/",
                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
