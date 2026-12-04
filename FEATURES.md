@@ -74,6 +74,9 @@
 Open it with `Ctrl+Shift+S`. Tabs: **Engagements · Shields · Overview · Traffic · Site map · Recon · Scanner ·
 Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &amp; WebSocket · OOB · Findings**.
 
+The panel's title bar has **detach** (pop into its own window), **float**, and **⛶ full screen** (fill the whole
+screen for a big working view — press `Esc` or the button again to restore its previous place and size).
+
 - **Engagements** — per-target scope with isolated sessions and an authorization gate; IN/OUT-of-scope badge.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
 - **Traffic** — every request, filterable, with per-site focus; route through **Burp/ZAP** (Settings → Network).

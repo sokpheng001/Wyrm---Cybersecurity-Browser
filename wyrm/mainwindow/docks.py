@@ -44,6 +44,10 @@ class DocksMixin:
         b_float.setToolTip("Detach into its own window / dock back")
         b_float.clicked.connect(lambda: self._toggle_float(dock))
         buttons.append((b_float, "win_restore"))
+        b_fs = QToolButton()
+        b_fs.setToolTip("Full screen (Esc to exit)")
+        b_fs.clicked.connect(lambda _c=False, d=dock: self._toggle_dock_fullscreen(d))
+        buttons.append((b_fs, "fullscreen"))
         b_close = None
         if closable:
             b_close = QToolButton(objectName="DockClose")
@@ -69,6 +73,10 @@ class DocksMixin:
             sc = QShortcut(QKeySequence("Ctrl+W"), dock)
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             sc.activated.connect(dock.close)
+        # Esc leaves full screen (only acts while the dock is actually full-screen, so it won't swallow Esc elsewhere)
+        esc = QShortcut(QKeySequence("Escape"), dock)
+        esc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        esc.activated.connect(lambda d=dock: self._toggle_dock_fullscreen(d) if d.isFullScreen() else None)
         # frame the panel whenever it becomes a separate window (button OR dragged out), so the split is obvious
         dock.topLevelChanged.connect(lambda top, d=dock: self._mark_detached(d, top))
 
@@ -144,6 +152,34 @@ class DocksMixin:
             dock.raise_()
             dock.activateWindow()
         self._mark_detached(dock, floating)
+
+    def _toggle_dock_fullscreen(self, dock):
+        """Make a panel fill the whole screen and back. It floats (becomes its own top-level window) and goes
+        full-screen; toggling again — or Esc — restores its previous docked/floating place and size."""
+        if dock.isFullScreen():
+            was_floating = bool(dock.property("_fs_was_floating"))
+            geo = dock.property("_fs_prev_geo")
+            dock.showNormal()
+            if was_floating:
+                dock.setFloating(True)
+                if geo is not None:
+                    dock.setGeometry(geo)
+            else:
+                area = dock.property("_fs_dock_area") or Qt.DockWidgetArea.RightDockWidgetArea
+                dock.setFloating(False)
+                self.addDockWidget(area, dock)
+                dock.show()
+            self._mark_detached(dock, dock.isFloating())
+        else:
+            dock.setProperty("_fs_was_floating", dock.isFloating())
+            if dock.isFloating():
+                dock.setProperty("_fs_prev_geo", dock.geometry())
+            else:
+                dock.setProperty("_fs_dock_area", self.dockWidgetArea(dock))
+                dock.setFloating(True)   # a floating dock is a top-level window, so it can go full-screen
+            dock.showFullScreen()
+        dock.raise_()
+        dock.activateWindow()
 
     def _setup_dock_titlebars(self):
         self._dock_titlebar(self.security, "Security")

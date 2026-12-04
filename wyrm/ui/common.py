@@ -41,6 +41,7 @@ ICONS = {
     "intercept": "<circle cx='12' cy='12' r='9'/><path d='M10 8.5v7M14 8.5v7'/>",
     "puzzle": "<path d='M10 3.5a2 2 0 0 1 4 0V5h4a1 1 0 0 1 1 1v4h-1.5a2 2 0 0 0 0 4H19v4a1 1 0 0 1-1 1h-4v-1.5a2 2 0 0 0-4 0V19H6a1 1 0 0 1-1-1v-4h1.5a2 2 0 0 0 0-4H5V6a1 1 0 0 1 1-1h4z'/>",
     "flag": "<path d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/><path d='M4 22v-7'/>",
+    "fullscreen": "<path d='M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3'/>",
     "win_min": "<path d='M7 12h10'/>",
     "win_max": "<rect x='7' y='7' width='10' height='10'/>",
     "win_restore": "<rect x='7' y='9' width='8' height='8'/><path d='M9 9V7h8v8h-2'/>",
