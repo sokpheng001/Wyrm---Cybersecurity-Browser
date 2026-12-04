@@ -161,7 +161,8 @@ cookies, URL or body — an RCE-class attack surface).
 (LLM07), jailbreak/guardrail-bypass scaffolds, insecure-output (LLM02), indirect-injection and **agent tool-call
 injection** (LLM08 excessive agency / MCP) probes — to fuzz
 LLM-backed inputs in an authorized assessment. The **Injection** category also carries a **GraphQL** set
-(introspection, `__type`/field-suggestion, query batching) to probe GraphQL APIs by hand, and the **Redirects &amp;
+(introspection, `__type`/field-suggestion, query batching) and a **Prototype pollution** set (`__proto__` /
+`constructor.prototype` in query-string and JSON-body forms) to probe GraphQL and JS back-ends by hand, and the **Redirects &amp;
 SSRF** category covers per-cloud metadata endpoints (AWS IMDSv2 / GCP / Azure / Alibaba / DigitalOcean / OpenStack)
 plus filter-bypass forms (decimal/octal/hex IP, IPv6-mapped, `nip.io`, userinfo tricks). An **Evasion / WAF
 bypass** category carries obfuscated XSS, comment/encoding SQLi and path-traversal variants for getting past naive

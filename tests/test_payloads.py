@@ -75,6 +75,19 @@ def test_api_cloud_discovery_list_present():
     assert p.META["API & cloud paths"].strip()
 
 
+def test_prototype_pollution_set_present():
+    import json
+    assert "Prototype pollution" in p.LISTS
+    items = p.LISTS["Prototype pollution"]
+    assert p.META["Prototype pollution"].strip()
+    assert any("__proto__[wyrmpp]=polluted" in x for x in items)     # query-string form
+    assert any(x.strip().startswith("{") for x in items)             # JSON-body form
+    # every JSON-body payload parses
+    for x in items:
+        if x.strip().startswith("{"):
+            json.loads(x)
+
+
 def test_waf_evasion_category_present():
     cats = dict(p.CATEGORIES)
     assert "Evasion / WAF bypass" in cats
