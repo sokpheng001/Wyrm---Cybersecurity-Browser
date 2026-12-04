@@ -77,6 +77,33 @@ def test_rust_export_no_body_omits_body_call():
 def test_new_langs_registered():
     assert "Node.js (axios)" in reqexport.LANGS and "Go (net/http)" in reqexport.LANGS
     assert "Rust (reqwest)" in reqexport.LANGS
+    assert "PHP (cURL)" in reqexport.LANGS and "HTTPie" in reqexport.LANGS
+
+
+def test_php_curl_export():
+    out = reqexport.to_code(REQ, "PHP (cURL)")
+    assert out.startswith("<?php")
+    assert "$ch = curl_init('https://api.test/login');" in out
+    assert "CURLOPT_CUSTOMREQUEST, 'POST'" in out
+    assert "'Content-Type: application/json'," in out
+    assert "CURLOPT_POSTFIELDS," in out
+    # the single quote inside the body is backslash-escaped for a PHP single-quoted string
+    assert "{\"u\":\"a\\'b\"}" in out
+    assert "Content-Length" not in out and "Host:" not in out   # client-computed headers dropped
+
+
+def test_php_export_omits_body_for_get():
+    req = {"method": "GET", "url": "https://x.test/a", "headers": {"X-A": "1"}, "body": ""}
+    out = reqexport.to_code(req, "PHP (cURL)")
+    assert "CURLOPT_POSTFIELDS" not in out
+
+
+def test_httpie_export():
+    out = reqexport.to_code(REQ, "HTTPie")
+    assert out.startswith("http POST 'https://api.test/login'")
+    assert "'Content-Type:application/json'" in out      # HTTPie Name:Value header syntax
+    assert "--raw" in out
+    assert "Content-Length" not in out and "Host:" not in out
 
 
 def test_curl_and_skip_computed_headers():

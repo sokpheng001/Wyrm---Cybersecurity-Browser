@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from .tools import to_curl
 
 LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "Go (net/http)",
-         "Rust (reqwest)", "PowerShell", "HTTP (raw)"]
+         "Rust (reqwest)", "PHP (cURL)", "HTTPie", "PowerShell", "HTTP (raw)"]
 
 # headers a client computes for itself; exporting them only breaks the copy (wrong length, stale host after edits)
 _SKIP = {"content-length", "host", "connection", "accept-encoding"}
@@ -114,6 +114,15 @@ def _s(s: str) -> str:
 
 def _ps(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"   # PowerShell single-quoted: only ' needs doubling
+
+
+def _php(s: str) -> str:
+    # PHP single-quoted string: only \ and ' are special, and $ is NOT interpolated (unlike double-quoted)
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def _shq(s: str) -> str:
+    return "'" + s.replace("'", "'\\''") + "'"   # POSIX shell single-quote
 
 
 def _raw_http(req: dict) -> str:
@@ -217,4 +226,25 @@ def to_code(req: dict, lang: str) -> str:
             call += " -Body $body"
         out.append(call + " -UseBasicParsing")
         return "\n".join(out)
+    if lang == "PHP (cURL)":
+        out = ["<?php", f"$ch = curl_init({_php(url)});",
+               "curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);",
+               f"curl_setopt($ch, CURLOPT_CUSTOMREQUEST, {_php(method)});"]
+        if hdrs:
+            out.append("curl_setopt($ch, CURLOPT_HTTPHEADER, [")
+            out += [f"    {_php(f'{k}: {v}')}," for k, v in hdrs.items()]
+            out.append("]);")
+        if body and method not in ("GET", "HEAD"):
+            out.append(f"curl_setopt($ch, CURLOPT_POSTFIELDS, {_php(body)});")
+        out += ["$response = curl_exec($ch);",
+                'echo curl_getinfo($ch, CURLINFO_HTTP_CODE) . "\\n";',
+                "echo $response;",
+                "curl_close($ch);"]
+        return "\n".join(out)
+    if lang == "HTTPie":
+        parts = ["http", method, _shq(url)]
+        parts += [_shq(f"{k}:{v}") for k, v in hdrs.items()]   # HTTPie header syntax is Name:Value
+        if body and method not in ("GET", "HEAD"):
+            parts += ["--raw", _shq(body)]
+        return " ".join(parts)
     raise ValueError(f"unknown language: {lang}")
