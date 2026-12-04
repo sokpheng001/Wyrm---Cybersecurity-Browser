@@ -546,6 +546,60 @@ class HostHeaderInjection:
         return None
 
 
+class WebCachePoisoning:
+    """Web cache poisoning (request-level): if the app reflects an *unkeyed* request header — one a shared cache
+    ignores when forming its cache key — into a response the cache will store, an attacker can prime the cache so
+    every later visitor is served attacker-controlled content (XSS, bogus redirects, broken assets). This probes
+    unkeyed forwarding headers Host-header injection doesn't cover and only flags when the reflection lands in a
+    response that advertises itself as cacheable, which is what separates a real poisoning primitive from a
+    harmless reflection."""
+
+    key, title, severity = "web-cache-poisoning", "Web cache poisoning", "high"
+
+    # Classic unkeyed headers (X-Forwarded-Host / X-Host are already covered by HostHeaderInjection).
+    _UNKEYED = ("X-Forwarded-Scheme", "X-Forwarded-Proto", "X-Forwarded-Port",
+                "X-Forwarded-For", "X-Original-URL", "X-Rewrite-URL", "X-Forwarded-Server")
+
+    @staticmethod
+    def _cacheable(H: dict) -> bool:
+        """True when the response headers say a shared cache may store it."""
+        cc = str(H.get("cache-control", "")).lower()
+        if "no-store" in cc or "private" in cc:
+            return False
+        if "public" in cc:
+            return True
+        m = re.search(r"max-age=(\d+)", cc)
+        if m and int(m.group(1)) > 0:
+            return True
+        if H.get("age") is not None:                       # already served from a cache
+            return True
+        xc = str(H.get("x-cache", "")).lower()
+        if "hit" in xc or "miss" in xc:                    # Varnish/CDN cache marker present
+            return True
+        if H.get("cf-cache-status") or H.get("x-cache-hits") or H.get("x-served-by"):
+            return True
+        return False
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        marker = f"wyrm{rand}cache.example"
+        for h in self._UNKEYED:
+            r = send(url, {**headers, h: marker}, body)
+            if not r:
+                continue
+            if marker not in str(r.get("text", "")):
+                continue
+            H = r.get("headers", {})                       # lower-cased keys
+            if not self._cacheable(H):
+                continue
+            return {"check": self.key, "title": self.title, "severity": "high", "confidence": "firm",
+                    "loc": "request", "param": h, "payload": f"{h}: {marker}",
+                    "evidence": f"The unkeyed header {h} was reflected into a cacheable response "
+                                f"(Cache-Control: {H.get('cache-control', '?')}) — an attacker can poison the "
+                                "shared cache so other users are served this injected value.",
+                    "status": r.get("status"), "url": url}
+        return None
+
+
 class CorsMisconfig:
     """CORS misconfiguration (request-level): send an attacker Origin and see whether the app trusts it. Reflecting
     an arbitrary Origin in Access-Control-Allow-Origin lets any site make cross-origin reads; doing so with
@@ -911,7 +965,8 @@ def standard(time_based: bool = True) -> list:
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
-            HostHeaderInjection(), GraphqlIntrospection(), Xxe(), Ssrf(), CommandInjection(time_based=time_based),
+            HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), Xxe(), Ssrf(),
+            CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception(),
             McpToolExposure()]
 

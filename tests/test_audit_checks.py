@@ -158,6 +158,54 @@ def test_cors_fixed_allowlist_is_clean():
     assert f is None
 
 
+def _cache_send(reflect=True, cache_control="public, max-age=60", extra_headers=None):
+    """Fake endpoint that reflects a chosen unkeyed header into the body and sets a cache posture."""
+    def send(url, headers, body):
+        reflected = ""
+        for h in ("X-Forwarded-Scheme", "X-Forwarded-Proto", "X-Forwarded-For", "X-Original-URL"):
+            if h in headers:
+                reflected = headers[h]
+                break
+        H = {"content-type": "text/html"}
+        if cache_control is not None:
+            H["cache-control"] = cache_control
+        if extra_headers:
+            H.update(extra_headers)
+        text = f"<link href='{reflected}/style.css'>" if (reflect and reflected) else "<html>ok</html>"
+        return {"status": 200, "headers": H, "text": text, "url": url}
+    return send
+
+
+def test_web_cache_poisoning_reflected_into_cacheable_is_high():
+    c = chk.WebCachePoisoning()
+    f = c.run_request("GET", "https://cdn.test/page", {}, "", _cache_send(reflect=True), baseline=None, rand="abc")
+    assert f is not None and f["check"] == "web-cache-poisoning" and f["severity"] == "high"
+    assert f["param"] in c._UNKEYED and "poison" in f["evidence"].lower()
+
+
+def test_web_cache_poisoning_requires_cacheability():
+    # reflected, but the response is explicitly not cacheable → not a poisoning primitive
+    c = chk.WebCachePoisoning()
+    f = c.run_request("GET", "https://cdn.test/page", {}, "",
+                      _cache_send(reflect=True, cache_control="no-store, private"), baseline=None, rand="abc")
+    assert f is None
+
+
+def test_web_cache_poisoning_detects_cache_via_age_header():
+    # no explicit Cache-Control, but an Age header proves a shared cache served it
+    c = chk.WebCachePoisoning()
+    f = c.run_request("GET", "https://cdn.test/page", {}, "",
+                      _cache_send(reflect=True, cache_control=None, extra_headers={"age": "12"}),
+                      baseline=None, rand="abc")
+    assert f is not None and f["severity"] == "high"
+
+
+def test_web_cache_poisoning_clean_when_not_reflected():
+    c = chk.WebCachePoisoning()
+    f = c.run_request("GET", "https://cdn.test/page", {}, "", _cache_send(reflect=False), baseline=None, rand="abc")
+    assert f is None
+
+
 def _cors_bypass_send(predicate, creds=False):
     """Fake endpoint that reflects the request Origin in ACAO only when predicate(origin) is True."""
     def send(url, headers, body):

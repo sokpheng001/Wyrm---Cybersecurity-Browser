@@ -63,6 +63,11 @@ ADVICE = {
     "host-header": ("Don't build absolute URLs from the incoming Host / X-Forwarded-Host. Use a configured "
                     "canonical hostname, and validate the Host header against an allow-list of expected domains.",
                     ["https://portswigger.net/web-security/host-header"]),
+    "web-cache-poisoning": ("Don't reflect unkeyed request headers (X-Forwarded-Scheme/Proto/Host, X-Original-URL, "
+                            "etc.) into responses. Add every header that affects the response to the cache key, "
+                            "strip unexpected forwarding headers at the edge, and mark user-influenced responses "
+                            "Cache-Control: no-store / private.",
+                            ["https://portswigger.net/web-security/web-cache-poisoning"]),
     "xxe": ("Disable external entities and DTDs in the XML parser (set a no-DTD / no-external-entities secure "
             "configuration for your language's parser) and don't echo parsed XML content back to the user.",
             ["https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html"]),
