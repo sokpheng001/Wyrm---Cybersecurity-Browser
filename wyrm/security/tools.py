@@ -160,6 +160,27 @@ def _b58_decode(s: str) -> str:
     return _as_text(b"\x00" * pad + body)
 
 
+def _a85_encode(s: str) -> str:
+    return base64.a85encode(s.encode()).decode("ascii")
+
+
+def _a85_decode(s: str) -> str:
+    # Ascii85 (Adobe/PostScript/PDF streams); strip whitespace and optional <~ ~> framing first
+    t = re.sub(r"\s+", "", s)
+    if t.startswith("<~") and t.endswith("~>"):
+        t = t[2:-2]
+    return _as_text(base64.a85decode(t))
+
+
+def _b85_encode(s: str) -> str:
+    return base64.b85encode(s.encode()).decode("ascii")
+
+
+def _b85_decode(s: str) -> str:
+    # Base85 / RFC1924 (git binary diffs, ZeroMQ Z85-adjacent)
+    return _as_text(base64.b85decode(re.sub(r"\s+", "", s)))
+
+
 def _idn_decode(s: str) -> str:
     """Decode a Punycode/IDNA hostname (xn--… labels) back to Unicode — to reveal homograph/look-alike phishing
     domains (e.g. xn--pple-43d.com → 'аpple.com' with a Cyrillic 'а')."""
@@ -219,6 +240,10 @@ TRANSFORMS = {
     "Base32 decode": _b32_decode,
     "Base58 encode": _b58_encode,
     "Base58 decode": _b58_decode,
+    "Ascii85 encode": _a85_encode,
+    "Ascii85 decode": _a85_decode,
+    "Base85 encode": _b85_encode,
+    "Base85 decode": _b85_decode,
     "Unix time → UTC": _epoch_to_utc,
     "Punycode/IDN decode (xn--)": _idn_decode,
     "Punycode/IDN encode": _idn_encode,

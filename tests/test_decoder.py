@@ -47,6 +47,18 @@ def test_decompression_bomb_is_refused():
     assert t.transform("Gzip decompress (base64 in)", small) == "hello wyrm"
 
 
+def test_ascii85_and_base85_roundtrip():
+    # Ascii85 (Adobe/PDF) round-trips, and tolerates <~ ~> framing
+    enc = t.transform("Ascii85 encode", "Hello, Wyrm!")
+    assert t.transform("Ascii85 decode", enc) == "Hello, Wyrm!"
+    assert t.transform("Ascii85 decode", "<~" + enc + "~>") == "Hello, Wyrm!"
+    # Base85 (RFC1924 / git) round-trips
+    b85 = t.transform("Base85 encode", "wyrm-browser")
+    assert t.transform("Base85 decode", b85) == "wyrm-browser"
+    # bad input is reported, not crashed
+    assert t.transform("Base85 decode", "~~~ not b85 ~~~").startswith("[error]")
+
+
 def test_base58_roundtrip_and_known_vector():
     assert t.transform("Base58 encode", "Hello World!") == "2NEpo7TZRRrLZSi2U"
     assert t.transform("Base58 decode", "2NEpo7TZRRrLZSi2U") == "Hello World!"
