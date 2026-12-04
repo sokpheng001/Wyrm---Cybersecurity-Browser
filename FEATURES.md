@@ -142,7 +142,7 @@ security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/
 max-age &amp; missing includeSubDomains; Referrer-Policy; Permissions-Policy; COOP) ·
 cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
 headers · third-party scripts/styles without Subresource Integrity (SRI) · directory listing ·
-mixed content · insecure WebSocket (`ws://`) · session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · exposed JS source maps · server/framework/CMS version
+mixed content · insecure WebSocket (`ws://`) · session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · **known-vulnerable JS libraries** (retire.js-style — jQuery/AngularJS/Bootstrap/Lodash/Moment/Handlebars/DOMPurify with CVE notes) · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
 exposed API docs/schema (Swagger UI / OpenAPI / ReDoc / GraphQL Playground / Spring Actuator) · exposed Prometheus `/metrics` ·

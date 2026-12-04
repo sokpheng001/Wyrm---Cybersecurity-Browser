@@ -565,6 +565,14 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 "introspection is enabled and the entire schema — every type, field and mutation — is exposed to "
                 "anyone. Disable introspection in production so the API's attack surface isn't freely mapped.")
 
+    # Known-vulnerable front-end JS libraries (retire.js-style) — only when a version is bound to the library.
+    if text:
+        from .. import jslibs
+        for lib in jslibs.scan(text):
+            add(f"Outdated/vulnerable JS library: {lib['library']} {lib['version']}",
+                _sev.default("vulnerable-js-library"),
+                f"{lib['note']} Observed {lib['library']} {lib['version']}; upgrade to {lib['fixed']} or later.")
+
     # Insecure deserialization — serialized object blobs in the URL, response body or cookies.
     deser_hay = url + "\n" + text + "\n" + "\n".join(str(c) for c in (resp.get("set_cookie") or []))
     seen_deser = set()

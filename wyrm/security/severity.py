@@ -49,6 +49,7 @@ DEFAULTS = {
     "graphql-endpoint": "info",
     "graphql-introspection-exposed": "medium",
     "insecure-deserialization": "high",
+    "vulnerable-js-library": "medium",
     "sri-missing": "low",
     "mcp-endpoint": "info",
     "api-docs-exposed": "low",
