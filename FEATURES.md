@@ -76,6 +76,7 @@ Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &a
 
 The panel's title bar has **detach** (pop into its own window), **float**, and **⛶ full screen** (fill the whole
 screen for a big working view — press `Esc` or the button again to restore its previous place and size).
+`Shift+F11` toggles the Security panel full screen from anywhere (opening it first if it's closed).
 
 - **Engagements** — per-target scope with isolated sessions and an authorization gate; IN/OUT-of-scope badge.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
@@ -243,6 +244,7 @@ Press `Ctrl+/` in the app for this list at any time. On macOS, use `⌘` where `
 |---|---|
 | `Ctrl+K` | Command palette |
 | `Ctrl+Shift+S` | Security panel |
+| `Shift+F11` | Security panel full screen |
 | `Ctrl+Shift+F` | Add finding |
 | `Ctrl+D` | Bookmark |
 | `Ctrl+Shift+B` | Bookmarks bar |

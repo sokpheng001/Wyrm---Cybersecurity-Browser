@@ -1438,6 +1438,7 @@ emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark or Follow sy
 <tr><td>{k(mod, ",")}</td><td>Settings</td></tr>
 <tr><td>{k("F12")} · {k(mod, "U")}</td><td>Developer tools · view source</td></tr>
 <tr><td>{k("F11")}</td><td>Full screen</td></tr>
+<tr><td>{k(sh, "F11")}</td><td>Security panel full screen</td></tr>
 <tr><td>{k("F1")}</td><td>This guide</td></tr>
 <tr><td>{k(mod, "Y") if mac else k(mod, "H")}</td><td>History</td></tr>
 <tr><td>{k(mod, sh, "N")}</td><td>New private window</td></tr>

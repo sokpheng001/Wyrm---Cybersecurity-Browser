@@ -48,6 +48,7 @@ class DocksMixin:
         b_fs.setToolTip("Full screen (Esc to exit)")
         b_fs.clicked.connect(lambda _c=False, d=dock: self._toggle_dock_fullscreen(d))
         buttons.append((b_fs, "fullscreen"))
+        dock._fs_btn = b_fs   # kept so _toggle_dock_fullscreen can update its tooltip to reflect state
         b_close = None
         if closable:
             b_close = QToolButton(objectName="DockClose")
@@ -178,8 +179,27 @@ class DocksMixin:
                 dock.setProperty("_fs_dock_area", self.dockWidgetArea(dock))
                 dock.setFloating(True)   # a floating dock is a top-level window, so it can go full-screen
             dock.showFullScreen()
+        btn = getattr(dock, "_fs_btn", None)
+        if btn is not None:
+            btn.setToolTip("Exit full screen (Esc)" if dock.isFullScreen() else "Full screen (Esc to exit)")
         dock.raise_()
         dock.activateWindow()
+
+    def _toggle_security_fullscreen(self):
+        """Shift+F11 / menu: full-screen the Security panel from anywhere — open it first if it's closed, and if the
+        tools are popped out into their own window, full-screen that window instead."""
+        tw = getattr(self, "_tools_window", None)
+        if tw is not None:
+            tw.showNormal() if tw.isFullScreen() else tw.showFullScreen()
+            tw.raise_()
+            tw.activateWindow()
+            return
+        dock = getattr(self, "security", None)
+        if dock is None:
+            return
+        if not dock.isFullScreen() and not dock.isVisible():
+            dock.show()
+        self._toggle_dock_fullscreen(dock)
 
     def _setup_dock_titlebars(self):
         self._dock_titlebar(self.security, "Security")

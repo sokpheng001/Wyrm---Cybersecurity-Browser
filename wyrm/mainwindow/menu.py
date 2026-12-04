@@ -109,6 +109,7 @@ class MenuMixin:
         tools.addAction(za)
         tools.aboutToShow.connect(self._refresh_zoom_pct)
         tools.addAction("Full screen   F11", self._toggle_fullscreen)
+        tools.addAction("Security panel full screen   Shift+F11", self._toggle_security_fullscreen)
         tools.addAction("Reader mode   Ctrl+Alt+R", self._toggle_reader)
         tools.addAction("Keyboard shortcuts   Ctrl+/", self._show_shortcuts)
         tools.addSeparator()
@@ -302,7 +303,8 @@ class MenuMixin:
         ("Tools", [
             ("Ctrl+K", "Command palette"), ("Ctrl+Shift+S", "Security panel"),
             ("Ctrl+Shift+F", "Add finding"), ("Ctrl+D", "Bookmark"), ("Ctrl+Shift+B", "Bookmarks bar"),
-            ("Ctrl+,", "Settings"), ("Ctrl+/", "This shortcut list"), ("F11", "Full screen"), ("F1", "Help")]),
+            ("Ctrl+,", "Settings"), ("Ctrl+/", "This shortcut list"), ("F11", "Full screen"),
+            ("Shift+F11", "Security panel full screen"), ("F1", "Help")]),
     ]
 
     def _show_shortcuts(self):
@@ -347,6 +349,7 @@ class MenuMixin:
             ("Zoom out", "smaller", lambda: self._zoom(-0.1)),
             ("Reset zoom to 100%", "zoom default", lambda: self._zoom(0)),
             ("Toggle full screen", "fullscreen f11", self._toggle_fullscreen),
+            ("Full-screen the Security panel", "security panel fullscreen shift+f11 tools", self._toggle_security_fullscreen),
             ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
             ("Toggle dark mode on websites", "theme night", self._toggle_web_dark),
             ("Reader mode", "article read distraction-free clean", self._toggle_reader),

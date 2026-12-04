@@ -429,6 +429,7 @@ class ChromeMixin:
             (["Ctrl+Alt+R"], self._toggle_reader),
             (["Ctrl+/"], self._show_shortcuts),
             (["F11"], self._toggle_fullscreen),
+            (["Shift+F11"], self._toggle_security_fullscreen),
             (["F1"], self.open_help),
             (["Ctrl+Shift+N"], self.open_private_window),
             (["Ctrl+Shift+B"], self._toggle_bookmarks_bar),
