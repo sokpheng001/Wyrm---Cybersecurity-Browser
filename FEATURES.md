@@ -104,7 +104,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Sequencer** — token entropy analysis.
 - **Secrets** — detects API keys/tokens in traffic (AWS, GitHub, GitLab, Google, Slack, Stripe, npm, OpenAI,
   Anthropic, Hugging Face, Groq, xAI/Grok, Perplexity, Replicate, LangSmith, Postman, Databricks, DigitalOcean,
-  PyPI, Shopify, Square, Telegram, private keys, and more).
+  PyPI, Shopify, Square, Telegram, private keys, **crypto/web3 wallet keys** (Bitcoin WIF, BIP32 `xprv`, labelled
+  Ethereum private keys), and more).
 
 ### Proxy, WebSocket &amp; Workflows
 

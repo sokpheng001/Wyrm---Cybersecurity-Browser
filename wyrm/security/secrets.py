@@ -49,6 +49,13 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("Replicate API token", re.compile(r"\br8_[0-9A-Za-z]{37,40}\b"), "high", 0),
     ("LangSmith API key", re.compile(r"\blsv2_(?:pt|sk)_[0-9a-f]{32}_[0-9a-f]{10}\b"), "high", 0),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "high", 0),
+    # Crypto / web3 wallet secrets. These formats are self-delimiting enough to avoid matching ordinary hashes.
+    ("Bitcoin WIF private key", re.compile(r"\b5[HJK][1-9A-HJ-NP-Za-km-z]{49}\b"), "high", 0),          # uncompressed WIF (51 chars)
+    ("Extended private key (xprv)", re.compile(r"\bxprv[0-9A-Za-z]{107,112}\b"), "high", 0),            # BIP32 master priv
+    # EVM/Ethereum private key — only when a 'private key' label is right next to a 64-hex value (bare 64-hex is a
+    # SHA-256 digest far more often than a key, so the label is required to keep this high-confidence).
+    ("Ethereum private key",
+     re.compile(r"(?i)priv(?:ate)?[_-]?key\W{0,4}(?:0x)?([a-f0-9]{64})\b"), "high", 1),
 ]
 
 # Generic rule: an identifier that CONTAINS a secret keyword (with any prefix/suffix word chars — the bug that

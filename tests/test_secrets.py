@@ -100,6 +100,24 @@ def test_modern_token_brands_detected_by_all_tools():
     assert any(n == "GitLab personal access token" for n, _s, _sev in jsrecon.find_secrets(token))
 
 
+def test_crypto_wallet_secrets_detected():
+    # uncompressed Bitcoin WIF (51 chars, starts 5H/5J/5K)
+    wif = "5H" + "u" * 49
+    assert secrets.find_secrets(wif)[0][0] == "Bitcoin WIF private key"
+    # BIP32 extended private key
+    xprv = "xprv" + "9" * 110
+    assert secrets.find_secrets(xprv)[0][0] == "Extended private key (xprv)"
+    # Ethereum private key only with a nearby label
+    hit = secrets.find_secrets('private_key = "0x' + "a" * 64 + '"')
+    assert hit and hit[0][0] == "Ethereum private key" and hit[0][2] == "high"
+
+
+def test_bare_64_hex_is_not_an_eth_key():
+    # a plain 64-hex value with no 'private key' label is a hash, not a wallet key → must NOT be flagged
+    digest = "b" * 64
+    assert not any(n == "Ethereum private key" for n, *_ in secrets.find_secrets(f"sha256 = {digest}"))
+
+
 if __name__ == "__main__":
     import traceback
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
