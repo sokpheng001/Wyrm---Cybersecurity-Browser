@@ -151,7 +151,9 @@ results) · **BaaS backends**
 (Firebase / Supabase — go test the access rules) · **open cloud-storage bucket listings** · **OAuth/OIDC
 authorization-request weaknesses** (implicit flow, missing `state`, missing PKCE) · **GraphQL endpoints** (flagged
 so you follow up on introspection, field-level authz, argument injection and query batching/alias abuse) ·
-**GraphQL introspection enabled** (flags a served `__schema` response — the whole schema is disclosed).
+**GraphQL introspection enabled** (flags a served `__schema` response — the whole schema is disclosed) ·
+**insecure-deserialization markers** (Java `rO0AB…` / PHP `O:…` / .NET BinaryFormatter blobs round-tripping through
+cookies, URL or body — an RCE-class attack surface).
 
 **AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak

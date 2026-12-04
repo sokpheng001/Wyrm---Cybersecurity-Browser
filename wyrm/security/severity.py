@@ -48,6 +48,7 @@ DEFAULTS = {
     "oauth-no-pkce": "low",
     "graphql-endpoint": "info",
     "graphql-introspection-exposed": "medium",
+    "insecure-deserialization": "high",
     "sri-missing": "low",
     "mcp-endpoint": "info",
     "api-docs-exposed": "low",

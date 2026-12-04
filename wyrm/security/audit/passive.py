@@ -120,6 +120,16 @@ _GRAPHQL_BODY = re.compile(r'"locations"\s*:\s*\[\s*\{\s*"line"\s*:|"__typename"
 # GraphQL data responses.
 _GRAPHQL_INTROSPECTION = re.compile(r'"__schema"\s*:', re.I)
 
+# Insecure-deserialization markers — a serialized object blob round-tripped through the client (cookie, hidden
+# field, URL param, response body) is an RCE-class attack surface if the server deserializes it from attacker
+# input. Each signature is specific to one platform's wire format, so these won't fire on ordinary data.
+_DESER_SIGS = (
+    ("Java serialized object", re.compile(r'(?<![A-Za-z0-9+/])rO0AB[A-Za-z0-9+/]{6,}={0,2}')),  # base64 of AC ED 00 05
+    ("Java serialized object", re.compile(r'(?<![0-9A-Fa-f])aced0005[0-9A-Fa-f]{8,}')),           # raw hex stream
+    ("PHP serialized object",  re.compile(r'O:\d{1,3}:"[A-Za-z_\\][\w\\]{0,64}":\d+:\{')),         # O:8:"stdClass":1:{
+    (".NET BinaryFormatter payload", re.compile(r'AAEAAAD/////[A-Za-z0-9+/]{16,}')),              # base64 BinaryFormatter header
+)
+
 # API documentation / schema served to the browser — an OpenAPI/Swagger JSON doc, or a Swagger-UI / ReDoc /
 # GraphQL-Playground / Spring-Actuator page. High-signal markers to avoid firing on ordinary pages.
 _APIDOC = re.compile(
@@ -554,4 +564,19 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 "The response contained a full GraphQL introspection result (__schema with a queryType), so "
                 "introspection is enabled and the entire schema — every type, field and mutation — is exposed to "
                 "anyone. Disable introspection in production so the API's attack surface isn't freely mapped.")
+
+    # Insecure deserialization — serialized object blobs in the URL, response body or cookies.
+    deser_hay = url + "\n" + text + "\n" + "\n".join(str(c) for c in (resp.get("set_cookie") or []))
+    seen_deser = set()
+    for label, rx in _DESER_SIGS:
+        if label in seen_deser:
+            continue
+        m = rx.search(deser_hay)
+        if m:
+            seen_deser.add(label)
+            add(f"Insecure deserialization: {label} observed", _sev.default("insecure-deserialization"),
+                f"A {label.lower()} was found in the response, a cookie or the URL ({m.group(0)[:48]}…). If the "
+                "application deserializes this value when the client sends it back, a crafted object can lead to "
+                "remote code execution. Don't deserialize untrusted input; use a safe, allow-listed data format "
+                "and sign/encrypt any state that must round-trip through the client.")
     return out

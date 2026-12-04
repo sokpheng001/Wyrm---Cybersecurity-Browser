@@ -585,6 +585,33 @@ def test_passive_graphql_data_response_is_not_introspection():
                                  {"headers": {"content-type": "application/json"}, "status": 200, "text": body})
     assert any("GraphQL endpoint detected" in f["title"] for f in out)
     assert not any("introspection enabled" in f["title"].lower() for f in out)
+
+
+def test_passive_flags_java_serialized_cookie():
+    from wyrm.security.audit import passive
+    # a Java serialized object (base64 of AC ED 00 05) in a cookie → insecure-deserialization surface
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "ok",
+                                  "set_cookie": ["state=rO0ABXNyABptZXNzYWdl; Path=/"]})
+    f = [x for x in out if "deserialization" in x["title"].lower()]
+    assert f and f[0]["severity"] == "high" and "Java" in f[0]["title"]
+
+
+def test_passive_flags_php_serialized_object_in_body():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "text/html"}, "status": 200,
+                                  "text": 'data = O:8:"stdClass":1:{s:4:"name";s:3:"bob";}'})
+    f = [x for x in out if "deserialization" in x["title"].lower()]
+    assert f and "PHP" in f[0]["title"]
+
+
+def test_passive_deserialization_no_false_positive_on_plain_json():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+                                 {"headers": {"content-type": "application/json"}, "status": 200,
+                                  "text": '{"user":"rO0 is not a token here","id":5}'})
+    assert not any("deserialization" in x["title"].lower() for x in out)
     # correct __Host- usage → no prefix finding
     ok = passive.check_response("https://app.test/",
                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
