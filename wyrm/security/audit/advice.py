@@ -26,6 +26,11 @@ ADVICE = {
                  "JWT's signature with the correct key before trusting any claim. Never let the token choose the "
                  "algorithm.",
                  ["https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html"]),
+    "jwt-weak-secret": ("Sign JWTs with a long, high-entropy random secret (or switch to asymmetric RS256/ES256 and "
+                        "keep the private key off the verifier), rotate the key and invalidate old tokens, and never "
+                        "ship a framework-default or example secret to production.",
+                        ["https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
+                         "https://portswigger.net/web-security/jwt"]),
     "exposed-file": ("Don't deploy VCS metadata (.git/.svn), environment files (.env), editor/OS files (.DS_Store) "
                      "or backups to the web root; block them at the server and remove them from the document root. "
                      "Rotate any credentials that were exposed.",

@@ -725,6 +725,72 @@ def _b64url_nopad(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
+def _jwt_in_request(headers, body):
+    """Find a JWT carried by a request's Authorization header or Cookie.
+    Returns (location, header_key, header_value, token) or None."""
+    for k, v in (headers or {}).items():
+        lk = k.lower()
+        if lk in ("authorization", "cookie") and isinstance(v, str):
+            m = _JWT_RE.search(v)
+            if m:
+                return ("header" if lk == "authorization" else "cookie", k, v, m.group(0))
+    return None
+
+
+# HMAC JWT algorithms -> hashlib digest name (these are the ones that share a guessable secret).
+_HS_ALGS = {"HS256": "sha256", "HS384": "sha384", "HS512": "sha512"}
+
+# Secrets that actually turn up in the wild: framework defaults, jwt.io's sample, tutorial/boilerplate
+# values and the top of common wordlists. Deliberately short — this is a signature check, not a cracking rig.
+_JWT_WEAK_SECRETS = (
+    "secret", "secretkey", "secret_key", "your-256-bit-secret", "your_jwt_secret", "jwt_secret",
+    "jwtsecret", "jwtkey", "jwt", "key", "password", "passw0rd", "123456", "12345678", "changeme",
+    "admin", "root", "test", "demo", "qwerty", "s3cr3t", "mysecret", "supersecret", "token", "default",
+)
+
+
+class JwtWeakSecret:
+    """Offline check: if the request carries an HMAC-signed JWT (HS256/384/512), re-sign the token's own
+    header.payload with a short list of well-known/default secrets. If one reproduces the exact signature,
+    the token is signed with a guessable key — anyone who knows it can forge arbitrary tokens (full auth
+    bypass / privilege escalation). This is a pure signature comparison on the captured token: it sends NO
+    request to the target, so it is completely safe and runs at every intensity."""
+
+    key, title, severity = "jwt-weak-secret", "JWT signed with a weak/known secret", "high"
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        import base64
+        import hmac
+        import json
+        found = _jwt_in_request(headers, body)
+        if not found:
+            return None
+        loc, hkey, _hval, jwt = found
+        parts = jwt.split(".")
+        if len(parts) != 3 or not parts[2]:
+            return None   # need a real (non-empty) signature to test
+        try:
+            pad = parts[0] + "=" * (-len(parts[0]) % 4)
+            alg = str(json.loads(base64.urlsafe_b64decode(pad)).get("alg", "")).upper()
+        except Exception:  # noqa: BLE001
+            return None
+        digestmod = _HS_ALGS.get(alg)
+        if not digestmod:
+            return None   # only HMAC algorithms have a shared secret to guess
+        signing_input = (parts[0] + "." + parts[1]).encode()
+        sig = parts[2]
+        for secret in _JWT_WEAK_SECRETS:
+            mac = hmac.new(secret.encode(), signing_input, digestmod).digest()
+            if hmac.compare_digest(_b64url_nopad(mac), sig):
+                return {"check": self.key, "title": self.title, "severity": "high", "confidence": "firm",
+                        "loc": "request", "param": hkey, "payload": f"{alg} secret = {secret!r}",
+                        "evidence": f"The {alg} JWT in {loc} {hkey} is signed with the guessable secret {secret!r} — "
+                                    "its signature was reproduced offline. Anyone who knows this key can forge "
+                                    "arbitrary tokens (impersonation / privilege escalation).",
+                        "status": None, "url": url}
+        return None
+
+
 class JwtNoneAlg:
     """Defensive check: if the request authenticates with a JWT, forge an unsigned copy (alg:none, same payload,
     empty signature) and resend once. If the server still accepts it (same success page, not 401/403), it isn't
@@ -967,8 +1033,8 @@ def standard(time_based: bool = True) -> list:
             CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
             HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), Xxe(), Ssrf(),
             CommandInjection(time_based=time_based),
-            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), WebCacheDeception(),
-            McpToolExposure()]
+            DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), JwtWeakSecret(),
+            WebCacheDeception(), McpToolExposure()]
 
 
 ALL_CHECKS = standard(True)

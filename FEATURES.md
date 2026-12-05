@@ -138,7 +138,8 @@ open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command inj
 &amp; **allow-list bypass** · host-header injection · **web cache poisoning** (unkeyed-header reflection into a
 cacheable response) · GraphQL introspection · **MCP unauthenticated tool
 enumeration** (OWASP LLM08 excessive agency) · **web cache deception** · dangerous HTTP methods · CSRF-enforcement ·
-JWT `alg:none` · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
+JWT `alg:none` · **JWT weak/known signing secret** (offline HS256/384/512 key check — reproduces the token
+signature against framework-default/common secrets, no request to the target) · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
 Terraform state, `.aws/credentials`, `.npmrc`, `.git-credentials`, `appsettings.json`).
 
 **Passive checks** (run automatically as you browse, no extra requests):

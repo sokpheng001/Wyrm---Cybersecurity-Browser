@@ -1542,6 +1542,52 @@ def test_jwt_none_registered():
     assert any(getattr(c, "key", "") == "jwt-none" for c in chk.standard(True))
 
 
+# ---------------------------------------------------------------- JWT weak/known secret
+def _hs_jwt(payload, secret, alg="HS256"):
+    import base64, hashlib, hmac, json
+    def b(raw): return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    digest = {"HS256": hashlib.sha256, "HS384": hashlib.sha384, "HS512": hashlib.sha512}[alg]
+    header = b(json.dumps({"alg": alg, "typ": "JWT"}).encode())
+    body = b(json.dumps(payload).encode())
+    sig = b(hmac.new(secret.encode(), (header + "." + body).encode(), digest).digest())
+    return header + "." + body + "." + sig
+
+
+def test_jwt_weak_secret_detected():
+    c = chk.JwtWeakSecret()
+    jwt = _hs_jwt({"sub": "admin"}, "secret")   # a secret in the known list
+    f = c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", lambda *a: None, None, "r")
+    assert f is not None and f["check"] == "jwt-weak-secret" and f["severity"] == "high"
+    assert "secret" in f["payload"]
+
+
+def test_jwt_weak_secret_in_cookie_detected():
+    c = chk.JwtWeakSecret()
+    jwt = _hs_jwt({"sub": "u1"}, "changeme", alg="HS512")
+    f = c.run_request("GET", "http://t/", {"Cookie": "session=" + jwt}, "", lambda *a: None, None, "r")
+    assert f is not None and f["check"] == "jwt-weak-secret"
+
+
+def test_jwt_strong_secret_no_finding():
+    c = chk.JwtWeakSecret()
+    jwt = _hs_jwt({"sub": "admin"}, "F3q!x8Zk2v$Lp9wR7nT1cYh6bG4dMs0")   # not in the list
+    assert c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", lambda *a: None, None, "r") is None
+
+
+def test_jwt_weak_secret_skips_rs256():
+    c = chk.JwtWeakSecret()
+    # an RS256 token has no shared secret to guess — must be ignored even if the sig happens to be present
+    jwt = _mk_bearer_jwt({"sub": "admin"}).split(".")
+    import base64, json
+    hdr = base64.urlsafe_b64encode(json.dumps({"alg": "RS256", "typ": "JWT"}).encode()).decode().rstrip("=")
+    rs = hdr + "." + jwt[1] + "." + jwt[2]
+    assert c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + rs}, "", lambda *a: None, None, "r") is None
+
+
+def test_jwt_weak_secret_registered():
+    assert any(getattr(c, "key", "") == "jwt-weak-secret" for c in chk.standard(True))
+
+
 # ---------------------------------------------------------------- web cache deception
 def _wcd_send(css_resp, plain_resp):
     """bound-send whose .send_method('GET', u, ..) returns css_resp for a .css URL, else plain_resp."""
