@@ -1,0 +1,37 @@
+# CI-based SonarCloud analysis.
+#
+# Why this exists: SonarCloud's "Automatic Analysis" ignores the exclusions and issue-ignore rules in
+# sonar-project.properties, so it keeps grading test fixtures (fake keys) and the secret-detector's own
+# pattern list as real leaked secrets. Running the scanner from CI makes sonar-project.properties fully
+# apply, so the grade reflects real application-code quality.
+#
+# ONE-TIME SETUP (see the repo notes / chat):
+#   1. In SonarCloud: Project → Administration → Analysis Method → turn OFF "Automatic Analysis"
+#      (otherwise this CI run is rejected as a conflict).
+#   2. Add a repository secret SONAR_TOKEN (SonarCloud → My Account → Security → generate a token).
+#   3. Confirm sonar.organization / sonar.projectKey in sonar-project.properties match your project.
+#
+# Until SONAR_TOKEN exists, the scan step is skipped (the job stays green — no spurious red check).
+name: SonarCloud
+on:
+  push:
+    branches: [wyrm-browser]
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  sonarcloud:
+    name: SonarCloud Code Analysis
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so SonarCloud can attribute "new code" and blame correctly
+      - name: SonarCloud scan
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v4
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
