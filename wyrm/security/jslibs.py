@@ -15,8 +15,6 @@ from __future__ import annotations
 
 import re
 
-Version = tuple
-
 
 def _ver(s: str) -> tuple:
     """'3.4.1' -> (3, 4, 1); missing parts are 0. Non-numeric parts stop the parse."""
@@ -67,7 +65,7 @@ _BANNER = {
     "jQuery": re.compile(r"jQuery\s+v?(\d+\.\d+\.\d+)"),
     "AngularJS": re.compile(r"AngularJS\s+v?(1\.\d+\.\d+)"),
     "Bootstrap": re.compile(r"Bootstrap\s+v?(\d+\.\d+\.\d+)"),
-    "Lodash": re.compile(r"[Ll]odash.{0,40}?\bv?(\d+\.\d+\.\d+)"),
+    "Lodash": re.compile(r"[Ll]odash[^\n]{0,40}?\bv?(\d+\.\d+\.\d+)"),
     "Handlebars": re.compile(r"Handlebars\s+v?(\d+\.\d+\.\d+)"),
 }
 

@@ -26,6 +26,9 @@ LANGS = ["cURL", "Python (requests)", "JavaScript (fetch)", "Node.js (axios)", "
 # headers a client computes for itself; exporting them only breaks the copy (wrong length, stale host after edits)
 _SKIP = {"content-length", "host", "connection", "accept-encoding"}
 
+# methods that don't carry a request body — a body is emitted only for the others
+_BODYLESS = ("GET", "HEAD")
+
 
 def parse_raw(text: str, scheme: str = "https") -> dict:
     """Parse a raw HTTP/1.x request. An absolute URL on the request line wins over the Host header.
@@ -168,7 +171,7 @@ def to_code(req: dict, lang: str) -> str:
         opts = [f"  method: {_s(method)},", "  headers: {"]
         opts += [f"    {_s(k)}: {_s(v)}," for k, v in hdrs.items()]
         opts.append("  },")
-        if body and method not in ("GET", "HEAD"):
+        if body and method not in _BODYLESS:
             opts.append(f"  body: {_s(body)},")
         return (f"fetch({_s(url)}, {{\n" + "\n".join(opts) + "\n})\n"
                 "  .then(r => r.text()).then(t => console.log(t));")
@@ -176,7 +179,7 @@ def to_code(req: dict, lang: str) -> str:
         opts = [f"  method: {_s(method)},", f"  url: {_s(url)},", "  headers: {"]
         opts += [f"    {_s(k)}: {_s(v)}," for k, v in hdrs.items()]
         opts.append("  },")
-        if body and method not in ("GET", "HEAD"):
+        if body and method not in _BODYLESS:
             opts.append(f"  data: {_s(body)},")
         return ("const axios = require('axios');\n\n"
                 "axios({\n" + "\n".join(opts) + "\n})\n"
@@ -206,7 +209,7 @@ def to_code(req: dict, lang: str) -> str:
                "    let client = reqwest::blocking::Client::new();",
                f"    let resp = client.request({_s(method)}.parse()?, {_s(url)})"]
         out += [f"        .header({_s(k)}, {_s(v)})" for k, v in hdrs.items()]
-        if body and method not in ("GET", "HEAD"):
+        if body and method not in _BODYLESS:
             out.append(f"        .body({_s(body)})")
         out += ["        .send()?;",
                 '    println!("{}", resp.status());',
@@ -234,7 +237,7 @@ def to_code(req: dict, lang: str) -> str:
             out.append("curl_setopt($ch, CURLOPT_HTTPHEADER, [")
             out += [f"    {_php(f'{k}: {v}')}," for k, v in hdrs.items()]
             out.append("]);")
-        if body and method not in ("GET", "HEAD"):
+        if body and method not in _BODYLESS:
             out.append(f"curl_setopt($ch, CURLOPT_POSTFIELDS, {_php(body)});")
         out += ["$response = curl_exec($ch);",
                 'echo curl_getinfo($ch, CURLINFO_HTTP_CODE) . "\\n";',
@@ -244,7 +247,7 @@ def to_code(req: dict, lang: str) -> str:
     if lang == "HTTPie":
         parts = ["http", method, _shq(url)]
         parts += [_shq(f"{k}:{v}") for k, v in hdrs.items()]   # HTTPie header syntax is Name:Value
-        if body and method not in ("GET", "HEAD"):
+        if body and method not in _BODYLESS:
             parts += ["--raw", _shq(body)]
         return " ".join(parts)
     raise ValueError(f"unknown language: {lang}")
