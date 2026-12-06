@@ -509,7 +509,7 @@ class ChromeMixin:
         import socket
         import ssl
         from datetime import datetime, timezone
-        ctx = ssl.create_default_context()
+        ctx = ssl.create_default_context()  # NOSONAR - viewer only: must display invalid/self-signed certs, nothing is sent
         ctx.check_hostname = False  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
         ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
         with socket.create_connection((host, port), timeout=8) as s:
