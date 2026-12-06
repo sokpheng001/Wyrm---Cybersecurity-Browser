@@ -1741,3 +1741,172 @@ def test_every_check_is_well_formed():
         assert hasattr(c, "run") or hasattr(c, "run_request"), f"{type(c).__name__} has no run/run_request"
         tip, refs = _advice.advice(c.key)
         assert tip and isinstance(refs, list), f"no remediation advice for check key {c.key!r}"
+
+
+# ================================================================ advanced batch (10 features)
+# ---- active: cookie injection (reflected into Set-Cookie) ----
+def test_cookie_injection_detected():
+    c = chk.CookieInjection()
+    def send(u, h, b):
+        return {"status": 200, "headers": {"set-cookie": f"pref={u.split('=')[-1]}; Path=/"}, "text": "", "url": u}
+    build = lambda v: (f"http://t/p?x={v}", {}, None)
+    f = c.run({"loc": "query", "name": "x", "value": "1"}, build, send, None, "abc")
+    assert f is not None and f["check"] == "cookie-injection"
+
+def test_cookie_injection_clean_when_not_reflected():
+    c = chk.CookieInjection()
+    send = lambda u, h, b: {"status": 200, "headers": {"set-cookie": "sid=fixed; Path=/"}, "text": "", "url": u}
+    build = lambda v: (f"http://t/p?x={v}", {}, None)
+    assert c.run({"loc": "query", "name": "x", "value": "1"}, build, send, None, "abc") is None
+
+
+# ---- active: induced verbose error / stack trace ----
+def test_induced_error_detected():
+    c = chk.InducedError()
+    def send(u, h, b):
+        bad = any(s in u for s in ("'\"\\", "[]", "%00", "{{"))
+        return {"status": 500, "headers": {}, "url": u,
+                "text": "Traceback (most recent call last): File app.py line 9" if bad else "ok"}
+    build = lambda v: (f"http://t/p?x={v}", {}, None)
+    base = {"status": 200, "headers": {}, "text": "ok", "url": "http://t/p?x=1"}
+    f = c.run({"loc": "query", "name": "x", "value": "1"}, build, send, base, "abc")
+    assert f is not None and f["check"] == "verbose-error"
+
+def test_induced_error_skips_when_baseline_already_errors():
+    c = chk.InducedError()
+    send = lambda u, h, b: {"status": 500, "headers": {}, "text": "Traceback (most recent call last):", "url": u}
+    build = lambda v: (f"http://t/p?x={v}", {}, None)
+    base = {"status": 500, "headers": {}, "text": "Traceback (most recent call last):", "url": "http://t/p?x=1"}
+    assert c.run({"loc": "query", "name": "x", "value": "1"}, build, send, base, "abc") is None
+
+
+# ---- active: IP-based access-control bypass via forwarded header ----
+def test_ip_auth_bypass_detected():
+    c = chk.ForwardedIpAuthBypass()
+    base = {"status": 403, "headers": {}, "text": "Forbidden", "url": "http://t/admin"}
+    def send(u, h, b):
+        return {"status": 200 if any(k.lower() == "x-forwarded-for" for k in h) else 403,
+                "headers": {}, "text": "ok", "url": u}
+    f = c.run_request("GET", "http://t/admin", {}, "", send, base, "abc")
+    assert f is not None and f["check"] == "ip-auth-bypass" and f["severity"] == "high"
+
+def test_ip_auth_bypass_skips_when_not_denied():
+    c = chk.ForwardedIpAuthBypass()
+    base = {"status": 200, "headers": {}, "text": "ok", "url": "http://t/x"}
+    assert c.run_request("GET", "http://t/x", {}, "", lambda *a: base, base, "abc") is None
+
+
+# ---- active: GraphQL CSRF (executes over GET) ----
+def test_graphql_csrf_detected():
+    c = chk.GraphqlCsrf()
+    def send(m, u, h, b):
+        return {"status": 200, "headers": {}, "text": '{"data":{"__typename":"Query"}}', "url": u}
+    bound = lambda u, h, b: send("GET", u, h, b)
+    bound.send_method = send
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}', bound, None, "abc")
+    assert f is not None and f["check"] == "graphql-csrf"
+
+def test_graphql_csrf_clean_when_get_rejected():
+    c = chk.GraphqlCsrf()
+    def send(m, u, h, b):
+        return {"status": 400, "headers": {}, "text": '{"errors":[{"message":"GET not allowed"}]}', "url": u}
+    bound = lambda u, h, b: send("GET", u, h, b)
+    bound.send_method = send
+    assert c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}', bound, None, "abc") is None
+
+
+# ---- active: JSONP / XSSI ----
+def test_jsonp_xssi_detected():
+    c = chk.JsonpXssi()
+    def send(m, u, h, b):
+        if "callback=wyrmcb" in u:
+            cb = u.split("callback=")[-1].split("&")[0]
+            return {"status": 200, "headers": {"content-type": "application/javascript"},
+                    "text": f'{cb}({{"user":"admin"}});', "url": u}
+        return {"status": 200, "headers": {}, "text": "{}", "url": u}
+    bound = lambda u, h, b: send("GET", u, h, b)
+    bound.send_method = send
+    f = c.run_request("GET", "https://api.test/data", {}, "", bound, None, "abc")
+    assert f is not None and f["check"] == "jsonp-xssi"
+
+def test_jsonp_xssi_clean_plain_json():
+    c = chk.JsonpXssi()
+    def send(m, u, h, b):
+        return {"status": 200, "headers": {"content-type": "application/json"}, "text": '{"user":"admin"}', "url": u}
+    bound = lambda u, h, b: send("GET", u, h, b)
+    bound.send_method = send
+    assert c.run_request("GET", "https://api.test/data", {}, "", bound, None, "abc") is None
+
+
+def test_new_active_checks_registered_and_have_advice():
+    from wyrm.security.audit import advice
+    for key in ("cookie-injection", "verbose-error", "ip-auth-bypass", "graphql-csrf", "jsonp-xssi"):
+        assert any(getattr(c, "key", "") == key for c in chk.standard(True)), key
+        assert advice.advice(key)[0], key
+
+
+# ---- passive: reverse tabnabbing ----
+def test_passive_reverse_tabnabbing():
+    from wyrm.security.audit import passive
+    bad = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200,
+         "text": '<a target="_blank" href="https://evil.test/">x</a>'})
+    assert any("Reverse tabnabbing" in f["title"] for f in bad)
+    ok = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200,
+         "text": '<a target="_blank" rel="noopener noreferrer" href="https://ok.test/">x</a>'})
+    assert not any("Reverse tabnabbing" in f["title"] for f in ok)
+
+
+# ---- passive: password field autocomplete ----
+def test_passive_password_autocomplete():
+    from wyrm.security.audit import passive
+    bad = passive.check_response("https://app.test/login",
+        {"headers": {"content-type": "text/html"}, "status": 200, "text": '<input type="password" name="p">'})
+    assert any("autocomplete enabled" in f["title"] for f in bad)
+    ok = passive.check_response("https://app.test/login",
+        {"headers": {"content-type": "text/html"}, "status": 200,
+         "text": '<input type="password" name="p" autocomplete="new-password">'})
+    assert not any("autocomplete enabled" in f["title"] for f in ok)
+
+
+# ---- passive: sensitive HTML comment ----
+def test_passive_html_comment_secret():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200,
+         "text": '<!-- aws key AKIAIOSFODNN7EXAMPLE -->'})
+    assert any("Secret in HTML comment" in f["title"] and f["severity"] == "high" for f in out)
+
+def test_passive_html_comment_keyword():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200,
+         "text": '<!-- TODO: remove the internal-only debug backdoor before launch -->'})
+    assert any("Sensitive developer comment" in f["title"] for f in out)
+
+
+# ---- passive: broad-domain session cookie ----
+def test_passive_cookie_broad_domain():
+    from wyrm.security.audit import passive
+    out = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200, "text": "<h1>x</h1>",
+         "set_cookie": ["sessionid=abc; Domain=.example.com; Path=/"]})
+    assert any("broad parent domain" in f["title"] for f in out)
+    ok = passive.check_response("https://app.test/",
+        {"headers": {"content-type": "text/html"}, "status": 200, "text": "<h1>x</h1>",
+         "set_cookie": ["sessionid=abc; Path=/"]})   # host-only, no Domain
+    assert not any("broad parent domain" in f["title"] for f in ok)
+
+
+# ---- passive: CORS allowed origin without Vary: Origin ----
+def test_passive_cors_no_vary():
+    from wyrm.security.audit import passive
+    bad = passive.check_response("https://api.test/data",
+        {"headers": {"content-type": "application/json", "access-control-allow-origin": "https://app.test"},
+         "status": 200, "text": "{}"})
+    assert any("without Vary: Origin" in f["title"] for f in bad)
+    ok = passive.check_response("https://api.test/data",
+        {"headers": {"content-type": "application/json", "access-control-allow-origin": "https://app.test",
+                     "vary": "Origin"}, "status": 200, "text": "{}"})
+    assert not any("without Vary: Origin" in f["title"] for f in ok)

@@ -64,6 +64,11 @@ DEFAULTS = {
     "cookie-prefix": "low",
     "server-version": "info",
     "powered-by": "info",
+    "reverse-tabnabbing": "low",
+    "password-autocomplete": "low",
+    "html-comment-sensitive": "medium",
+    "cookie-broad-domain": "low",
+    "cors-no-vary": "low",
 }
 
 

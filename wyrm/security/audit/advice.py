@@ -104,6 +104,30 @@ ADVICE = {
                           "guard against prompt injection (OWASP LLM08 Excessive Agency, LLM01 Prompt Injection).",
                           ["https://genai.owasp.org/llmrisk/llm08-excessive-agency/",
                            "https://modelcontextprotocol.io/specification/basic/authorization"]),
+    "cookie-injection": ("Never reflect user input into a Set-Cookie header. If a value must drive a cookie, "
+                         "allow-list it and strip cookie metacharacters (; , = CR LF); set security-relevant cookies "
+                         "server-side only, with Secure/HttpOnly/SameSite and __Host- prefixes.",
+                         ["https://owasp.org/www-community/attacks/HTTP_Response_Splitting",
+                          "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"]),
+    "verbose-error": ("Return generic error pages to clients and log the details server-side; disable debug mode "
+                      "and stack traces in production, and validate/normalise input so malformed values don't reach "
+                      "an unhandled code path.",
+                      ["https://owasp.org/www-community/Improper_Error_Handling"]),
+    "ip-auth-bypass": ("Don't trust client-supplied forwarding headers (X-Forwarded-For, X-Real-IP, True-Client-IP) "
+                       "for authentication or access control. Enforce auth server-side; only honour forwarding "
+                       "headers from a known, trusted proxy and strip them at the edge otherwise.",
+                       ["https://owasp.org/www-community/attacks/Spoofing",
+                        "https://portswigger.net/web-security/access-control"]),
+    "graphql-csrf": ("Only accept GraphQL operations over POST with an application/json content-type (not GET or "
+                     "form-encoded), reject mutations sent over GET, and protect the endpoint with an anti-CSRF "
+                     "token and SameSite cookies.",
+                     ["https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
+                      "https://portswigger.net/web-security/csrf"]),
+    "jsonp-xssi": ("Avoid JSONP: serve data as application/json via CORS with a strict origin allow-list instead of "
+                   "wrapping it in a caller-supplied callback. If JSONP must stay, don't expose sensitive/"
+                   "authenticated data through it and require an anti-CSRF token.",
+                   ["https://owasp.org/www-community/attacks/Cross_Site_Scripting_Flaw",
+                    "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"]),
     "passive": ("Harden the response: set the missing security headers, mark cookies Secure/HttpOnly, and avoid "
                 "returning verbose errors or stack traces to clients.",
                 ["https://owasp.org/www-project-secure-headers/"]),

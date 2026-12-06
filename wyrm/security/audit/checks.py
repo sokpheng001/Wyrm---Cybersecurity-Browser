@@ -1100,6 +1100,165 @@ class McpToolExposure:
         return None
 
 
+class CookieInjection:
+    """Cookie injection (per-parameter): if a user-controlled value is reflected verbatim into a Set-Cookie
+    response header, an attacker can set or overwrite cookies in the victim's browser (session fixation, and —
+    if cookie metacharacters survive — overwriting security-relevant cookies). One request per point."""
+
+    key, title, severity = "cookie-injection", "Cookie injection (reflected into Set-Cookie)", "medium"
+
+    def run(self, point, build, send, baseline, rand, oob=None):
+        if point.get("loc") not in ("query", "body-form", "json", "path"):
+            return None
+        marker = f"wyrm{rand}inj"
+        r = send(*build(marker))
+        if not r:
+            return None
+        sc = str(r.get("headers", {}).get("set-cookie", ""))
+        if marker in sc:
+            return _finding(self, point, marker,
+                            f"The value was reflected into a Set-Cookie response header ({sc[:120]}) — an attacker "
+                            "can set or overwrite cookies in the victim's browser (session fixation / cookie "
+                            "injection). Verify whether cookie metacharacters (; =) also pass through.", "tentative", r)
+        return None
+
+
+# Stack-trace / verbose framework errors that an induced-error probe can provoke (broader than the DB/XPath/LDAP
+# signatures above — these catch generic framework internals that leak file paths, versions and config).
+_STACK_ERR = re.compile("|".join([
+    r"Traceback \(most recent call last\)", r"Fatal error:", r"Exception in thread",
+    r"at [\w.$]+\([\w.]+\.(?:java|kt|scala):\d+\)", r"System\.\w+(?:\.\w+)*Exception",
+    r"org\.springframework\.", r"werkzeug\.", r"goroutine \d+ \[", r"panic:\s",
+    r"(?m:^\s*(?:Warning|Notice|Deprecated):\s.+ on line \d+)", r"Microsoft OLE DB", r"ODBC .*Driver",
+    r"Undefined (?:index|offset|variable):", r"Call to (?:a member function|undefined)",
+]), re.I)
+
+
+class InducedError:
+    """Induced verbose error (per-parameter): send a few malformed values and look for a server stack trace /
+    verbose framework error the baseline didn't show. Error-based only (firm) — no blind probing — and guarded on
+    the baseline so a page that already errors isn't flagged. Leaked stack traces disclose file paths, framework
+    versions and config that aid further attacks."""
+
+    key, title, severity = "verbose-error", "Verbose error / stack trace (induced)", "low"
+
+    def run(self, point, build, send, baseline, rand, oob=None):
+        if point.get("loc") not in ("query", "body-form", "json", "path"):
+            return None
+        if baseline and _STACK_ERR.search(baseline.get("text", "")):
+            return None   # the page already shows an error without us
+        base = point.get("value", "")
+        for inj in (base + "'\"\\", base + "[]", base + "%00", base + "\x00", "{{" + base + "}}"):
+            r = send(*build(inj))
+            if r and _STACK_ERR.search(r.get("text", "")):
+                m = _STACK_ERR.search(r["text"])
+                return _finding(self, point, inj,
+                                f"Malformed input produced a server error the normal page didn't show: "
+                                f"…{m.group(0)[:100]}… — verbose errors/stack traces leak framework, file paths and "
+                                "internals. Return generic error pages and log details server-side.", "firm", r)
+        return None
+
+
+class ForwardedIpAuthBypass:
+    """IP-based access-control bypass (request-level): when a request is denied (401/403), retry it adding a
+    client-supplied forwarding header that claims a trusted source IP (127.0.0.1). If the app then accepts the
+    request, it trusts an attacker-controlled header for access control — a common way to reach admin/internal
+    endpoints. Only runs when the baseline is actually denied, so it never probes allowed requests."""
+
+    key, title, severity = "ip-auth-bypass", "IP-based access control bypass via forwarded header", "high"
+    _HEADERS = ("X-Forwarded-For", "X-Real-IP", "X-Client-IP", "X-Originating-IP", "True-Client-IP",
+                "X-Remote-Addr", "X-Forwarded-Host")
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if not baseline or baseline.get("status") not in (401, 403):
+            return None
+        for h in self._HEADERS[:-1]:   # the IP headers; X-Forwarded-Host kept for the combined probe below
+            r = send(url, {**headers, h: "127.0.0.1"}, body)
+            st = r.get("status") if r else None
+            if r and isinstance(st, int) and st < 400 and st not in (401, 403):
+                return {"check": self.key, "title": self.title, "severity": "high", "confidence": "firm",
+                        "loc": "request", "param": h, "payload": f"{h}: 127.0.0.1",
+                        "evidence": f"A request denied with HTTP {baseline.get('status')} was accepted (HTTP {st}) "
+                                    f"after adding {h}: 127.0.0.1 — the app trusts a client-supplied IP header for "
+                                    "access control, allowing a localhost/allow-list bypass.",
+                        "status": st, "url": url}
+        return None
+
+
+class GraphqlCsrf:
+    """GraphQL CSRF (request-level): a GraphQL endpoint that executes operations sent over HTTP GET (query in the
+    URL) is CSRF-able — a GET carries ambient cookies, needs no CORS preflight, and can be triggered by an
+    attacker page (img/script/link). If mutations are allowed over GET this is a full CSRF; even query-only GET
+    enables cache/log leakage. Probes a benign `{__typename}` over GET."""
+
+    key, title, severity = "graphql-csrf", "GraphQL endpoint accepts GET (CSRF)", "medium"
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        send_method = getattr(send, "send_method", None)
+        b = body if isinstance(body, str) else ""
+        looks_gql = "graphql" in url.lower() or '"query"' in b or bool(re.search(r"\b(query|mutation)\s*[\({]", b))
+        if send_method is None or not looks_gql:
+            return None
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return None
+        q = dict(parse_qsl(parts.query))
+        q["query"] = "{__typename}"
+        u = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(q), ""))
+        r = send_method("GET", u, headers, "")
+        if r and r.get("status") == 200 and '"__typename"' in str(r.get("text", "")):
+            return {"check": self.key, "title": self.title, "severity": "medium", "confidence": "firm",
+                    "loc": "request", "param": "", "payload": "GET ?query={__typename}",
+                    "evidence": "The GraphQL endpoint executed a query sent over HTTP GET — GET requests carry "
+                                "cookies, need no CORS preflight and are CSRF-able. If mutations also run over GET, "
+                                "an attacker page can trigger state changes cross-site. Require POST + a JSON "
+                                "content-type and a CSRF defense, and disallow mutations over GET.",
+                    "status": r.get("status"), "url": u}
+        return None
+
+
+class JsonpXssi:
+    """JSONP / cross-site script inclusion (request-level): if an endpoint wraps its JSON response in a
+    caller-supplied callback name (…?callback=foo -> `foo({...})`) served as JavaScript, any website can load it
+    with <script src> and read the data cross-origin (XSSI / data theft), bypassing the same-origin policy. Probes
+    a handful of common callback parameter names with a unique marker; fires only when the marker is reflected as
+    a function-call wrapper."""
+
+    key, title, severity = "jsonp-xssi", "JSONP endpoint (cross-site script inclusion)", "medium"
+    _NAMES = ("callback", "cb", "jsonp", "jsonpcallback", "json_callback", "jscallback")
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        send_method = getattr(send, "send_method", None)
+        if send_method is None or (method or "GET").upper() != "GET":
+            return None
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https"):
+            return None
+        marker = f"wyrmcb{rand}"
+        base_q = dict(parse_qsl(parts.query))
+        for name in self._NAMES:
+            q = dict(base_q)
+            q[name] = marker
+            u = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(q), ""))
+            r = send_method("GET", u, headers, "")
+            if not r:
+                continue
+            text = str(r.get("text", ""))
+            ct = str(r.get("headers", {}).get("content-type", "")).lower()
+            wrapped = re.search(rf"(?:^|[^\w.]){re.escape(marker)}\s*\(", text)
+            if wrapped and ("javascript" in ct or "ecmascript" in ct or text.lstrip().startswith(marker)):
+                return {"check": self.key, "title": self.title, "severity": "medium", "confidence": "firm",
+                        "loc": "request", "param": name, "payload": f"{name}={marker}",
+                        "evidence": f"The endpoint wrapped its response in the attacker-supplied callback "
+                                    f"{marker}(…) (Content-Type: {ct or '?'}) — a JSONP endpoint. Any site can "
+                                    "<script src> it to read the data cross-origin (XSSI / data theft). If it "
+                                    "returns sensitive data, remove JSONP or require an anti-CSRF token.",
+                        "status": r.get("status"), "url": u}
+        return None
+
+
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
@@ -1109,7 +1268,8 @@ def standard(time_based: bool = True) -> list:
             GraphqlSuggestions(), Xxe(), Ssrf(),
             CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), JwtWeakSecret(),
-            WebCacheDeception(), McpToolExposure()]
+            WebCacheDeception(), McpToolExposure(), CookieInjection(), InducedError(), ForwardedIpAuthBypass(),
+            GraphqlCsrf(), JsonpXssi()]
 
 
 ALL_CHECKS = standard(True)

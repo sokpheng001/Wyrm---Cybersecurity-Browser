@@ -277,6 +277,13 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "Access-Control-Allow-Origin: * together with Access-Control-Allow-Credentials: true is a CORS "
             "misconfiguration — browsers reject this exact combination, but it shows the policy isn't restricting "
             "origins as intended; a server that computes the origin may reflect arbitrary ones elsewhere.")
+    # A specific (reflected/dynamic) allowed origin without `Vary: Origin` lets a shared cache serve one origin's
+    # CORS response to another — cache poisoning that can leak cross-origin reads.
+    if acao and acao not in ("*",) and acao.lower() != "null" and "origin" not in str(H.get("vary", "")).lower():
+        add("CORS allowed origin without Vary: Origin", _sev.default("cors-no-vary"),
+            f"Access-Control-Allow-Origin is a specific origin ({acao[:120]}) but the response has no 'Vary: Origin'. "
+            "If the origin is computed per-request, a shared cache/CDN may store one origin's CORS response and serve "
+            "it to another. Add 'Vary: Origin' (and mark such responses uncacheable) when the ACAO is dynamic.")
     srv = str(H.get("server", ""))
     if re.search(r"\d+\.\d+", srv):
         add("Server version disclosure", _sev.default("server-version"), f"Server: {srv}")
@@ -333,6 +340,22 @@ def check_response(url: str, resp: dict) -> list[dict]:
             add(f"Cookie __Secure- prefix misuse: {name}", _sev.default("cookie-prefix"),
                 f"A __Secure- cookie must carry the Secure flag or browsers reject the prefix. Evidence: {c[:120]}")
     cookies = resp.get("set_cookie") or []
+    for c in cookies:
+        dm = re.search(r"(?i)\bdomain\s*=\s*\.?([^;,\s]+)", c)
+        if not dm:
+            continue
+        dom = dm.group(1).lower().lstrip(".")
+        labels = [p for p in dom.split(".") if p]
+        # a registrable apex (two labels, e.g. example.com) scopes the cookie to every subdomain — too broad for a
+        # session/auth cookie, which lets any (possibly attacker-controlled) subdomain read or set it.
+        name = c.split("=", 1)[0].strip()
+        sessiony_cookie = re.match(r"(?i)(sess|sid|auth|token|jwt|sso|remember|csrf|xsrf|login|id)", name)
+        if sessiony_cookie and len(labels) <= 2 and not dom.replace(".", "").isdigit():
+            add("Session cookie scoped to a broad parent domain", _sev.default("cookie-broad-domain"),
+                f"Cookie '{name}' sets Domain={dm.group(1)} — it is shared with every subdomain of {dom}. A "
+                "compromised or attacker-controlled subdomain can then read or overwrite it (session fixation / "
+                "theft). Omit Domain so the cookie is host-only, or scope it to the exact host.")
+            break
     cc = str(H.get("cache-control", "")).lower()
     sessiony = any(re.match(r"(?i)(sess|sid|auth|token|jwt|sso|remember|csrf|xsrf)", c.split("=", 1)[0].strip())
                    for c in cookies)
@@ -417,6 +440,43 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 + (" including a password" if has_pw else "") + " is sent unencrypted and can be intercepted in "
                 "transit. Use an https:// action.")
             break
+    if html:
+        for a in re.findall(r"<a\b[^>]*\btarget\s*=\s*['\"]?_blank[^>]*>", text, re.I)[:60]:
+            if not re.search(r"\bhref\s*=\s*['\"]?https?://", a, re.I):
+                continue   # only an external link can abuse window.opener
+            if not re.search(r"\brel\s*=\s*['\"][^'\"]*\bno(?:opener|referrer)\b", a, re.I):
+                add("Reverse tabnabbing (target=_blank without rel=noopener)", _sev.default("reverse-tabnabbing"),
+                    "A link opens an external page with target=\"_blank\" but no rel=\"noopener\" — the opened page "
+                    "can rewrite this tab via window.opener (phishing). Add rel=\"noopener noreferrer\". "
+                    f"Evidence: {a[:120]}")
+                break
+    if html:
+        for inp in re.findall(r"<input\b[^>]*type\s*=\s*['\"]?\s*password[^>]*>", text, re.I)[:20]:
+            if not re.search(r"\bautocomplete\s*=\s*['\"]?\s*(?:off|new-password)\b", inp, re.I):
+                add("Password field with autocomplete enabled", _sev.default("password-autocomplete"),
+                    "A password input does not set autocomplete=\"off\"/\"new-password\", so the credential may be "
+                    "cached by the browser (a risk on shared machines). Set an explicit autocomplete on sensitive "
+                    f"fields. Evidence: {inp[:120]}")
+                break
+    if html:
+        _blob = "\n".join(re.findall(r"<!--(.*?)-->", text, re.S)[:200])
+        if _blob:
+            from ..secrets import find_secrets
+            _hits = find_secrets(_blob)
+            if _hits:
+                _names = ", ".join(sorted({h[0] for h in _hits}))[:120]
+                add("Secret in HTML comment", "high",
+                    f"HTML comment(s) contain what looks like a credential ({_names}). Comments are shipped to every "
+                    "visitor — remove secrets from the source and rotate anything exposed.")
+            else:
+                _kw = re.search(r"(?i)\b(pass(?:wo?rd)?|api[_-]?key|secret|todo|fixme|hack|backdoor|"
+                                r"do not (?:ship|commit|deploy)|internal[ -](?:only|url|api)|debug)\b", _blob)
+                if _kw:
+                    _ctx = _blob[max(0, _kw.start() - 30):_kw.start() + 40].strip().replace("\n", " ")
+                    add("Sensitive developer comment in HTML", _sev.default("html-comment-sensitive"),
+                        f"An HTML comment contains a sensitive developer note (…{_ctx}…). Comments are visible to "
+                        "every visitor and can leak internal paths, known security gaps or credentials. Strip "
+                        "comments from production HTML.")
     if (not https) and html and re.search(r"<input\b[^>]*type\s*=\s*['\"]?\s*password", text, re.I):
         add("Password field on a non-HTTPS page", "high",
             "A password input is served over plaintext HTTP — credentials entered here can be read or altered by "

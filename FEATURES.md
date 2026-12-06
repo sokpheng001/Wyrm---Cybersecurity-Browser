@@ -142,15 +142,22 @@ credential stuffing &amp; OTP brute force) · **GraphQL field-suggestion leakage
 introspection off) · **MCP unauthenticated tool
 enumeration** (OWASP LLM08 excessive agency) · **web cache deception** · dangerous HTTP methods · CSRF-enforcement ·
 JWT `alg:none` · **JWT weak/known signing secret** (offline HS256/384/512 key check — reproduces the token
-signature against framework-default/common secrets, no request to the target) · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
+signature against framework-default/common secrets, no request to the target) · **GraphQL CSRF** (operations
+executed over GET) · **cookie injection** (input reflected into `Set-Cookie`) · **IP-based access-control bypass**
+(spoofed `X-Forwarded-For`/`X-Real-IP` flips a 401/403 to 200) · **JSONP / cross-site script inclusion** (callback
+reflection → cross-origin data theft) · **induced verbose errors** (malformed input provokes a stack trace the
+page doesn't normally show) · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
 Terraform state, `.aws/credentials`, `.npmrc`, `.git-credentials`, `appsettings.json`).
 
 **Passive checks** (run automatically as you browse, no extra requests):
 security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards, missing base-uri; HSTS incl. weak
 max-age &amp; missing includeSubDomains; Referrer-Policy; Permissions-Policy; COOP) ·
-cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · dangerous CORS response
-headers · third-party scripts/styles without Subresource Integrity (SRI) · directory listing ·
-mixed content · insecure WebSocket (`ws://`) · session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · **known-vulnerable JS libraries** (retire.js-style — jQuery/AngularJS/Bootstrap/Lodash/Moment/Handlebars/DOMPurify with CVE notes) · exposed JS source maps · server/framework/CMS version
+cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · **session cookies scoped to
+a broad parent domain** (`Domain=.example.com`) · dangerous CORS response
+headers · **CORS allowed-origin without `Vary: Origin`** (cache-poisoning risk) · third-party scripts/styles without Subresource Integrity (SRI) · directory listing ·
+mixed content · insecure WebSocket (`ws://`) · **reverse tabnabbing** (`target=_blank` without `rel=noopener`) ·
+**password fields with autocomplete enabled** · **secrets &amp; sensitive developer notes in HTML comments** ·
+session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · **known-vulnerable JS libraries** (retire.js-style — jQuery/AngularJS/Bootstrap/Lodash/Moment/Handlebars/DOMPurify with CVE notes) · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
 exposed API docs/schema (Swagger UI / OpenAPI / ReDoc / GraphQL Playground / Spring Actuator) · exposed Prometheus `/metrics` ·
