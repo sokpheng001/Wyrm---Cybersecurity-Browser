@@ -9,14 +9,11 @@
 # wyrm/__init__.py (e.g. 0.0.1); each release also gets a build number (the GitHub run number, always
 # increasing), so installed copies see a newer build of the same version and show "Update".
 # The release replaces the previous one, so only the newest stays. Every push builds and releases (nothing is
-# skipped). A weekly scheduled run (Saturday 00:00 Asia/Seoul) also rebuilds HEAD, and it can be run manually from
-# the Actions tab ("Build installers").
+# skipped). It can also be run manually from the Actions tab ("Build installers").
 name: Build installers
 on:
   push:
     branches: [wyrm-browser]
-  schedule:
-    - cron: "0 15 * * 5"   # Friday 15:00 UTC = Saturday 00:00 Asia/Seoul (midnight) — weekly release of the week's work
   workflow_dispatch:
 permissions:
   contents: read    # least privilege by default; only the release job below can write
