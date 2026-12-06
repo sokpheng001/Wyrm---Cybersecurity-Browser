@@ -32,15 +32,13 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Wyrm/1.0 (start p
 
 def _geolocate(proxies, verify) -> dict | None:
     """IP geolocation from several free, keyless providers (first that answers wins) — ipapi.co is heavily
-    rate-limited, so fall back to ipwho.is and ip-api.com."""
+    rate-limited, so fall back to ipwho.is. HTTPS only: a location lookup must not travel in plain text."""
     import requests
     providers = [
         ("https://ipapi.co/json/", lambda d: (d.get("city"), d.get("region"),
                                               d.get("country_name") or d.get("country"), d.get("latitude"), d.get("longitude"))),
         ("https://ipwho.is/", lambda d: (d.get("city"), d.get("region"), d.get("country"),
                                          d.get("latitude"), d.get("longitude")) if d.get("success", True) else (None,) * 5),
-        ("http://ip-api.com/json/", lambda d: (d.get("city"), d.get("regionName"), d.get("country"),
-                                               d.get("lat"), d.get("lon"))),
     ]
     for url, parse in providers:
         try:

@@ -868,7 +868,7 @@ class SensitiveFiles:
         "/api-docs": (re.compile(r'"swagger"\s*:|"openapi"\s*:', re.I), "medium"),
         "/.well-known/security.txt": (re.compile(r"Contact:", re.I), "info"),
         # Modern IaC / cloud / CI leak files
-        "/.aws/credentials": (re.compile(r"(?mi)^\[\w+\]|aws_access_key_id\s*="), "high"),
+        "/.aws/credentials": (re.compile(r"(?mi)(?:^\[\w+\])|(?:aws_access_key_id\s*=)"), "high"),
         "/terraform.tfstate": (re.compile(r'"terraform_version"\s*:|"resources"\s*:', re.I), "high"),
         "/.npmrc": (re.compile(r"_authToken\s*=|//.*registry", re.I), "high"),
         "/.git-credentials": (re.compile(r"https?://[^:]+:[^@]+@", re.I), "high"),

@@ -42,7 +42,7 @@ def cors_test(url: str, proxies=None, verify=True) -> dict:
         ("Suffix look-alike trusted (attacker registers <host>.evil)", f"https://{host}.wyrm-test.example", "high"),
         ("Prefix look-alike trusted (attacker registers evil<host>)", f"https://wyrmtest{host}", "high"),
         ("Any subdomain trusted (one XSS on a subdomain is enough)", f"https://wyrm-test.{host}", "medium"),
-        ("Plain-HTTP origin trusted (network attacker can inject)", f"http://{host}", "medium"),
+        ("Plain-HTTP origin trusted (network attacker can inject)", f"http://{host}", "medium"),  # NOSONAR - Origin header value the CORS test probes with
     ]
     findings, checked = [], []
     for label, origin, sev in probes:

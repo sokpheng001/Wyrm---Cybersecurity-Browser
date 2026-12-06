@@ -501,7 +501,7 @@ DOCS: dict[str, dict] = {
         "needs": _PROXY,
         "steps": [
             "Open <b>Session / auth</b>. In <b>Login macro</b>, set the method, the login URL, the headers and "
-            "the body (e.g. <code>username=…&amp;password=…</code>).",
+            "the body (the login form's fields, exactly as your browser sends them).",
             "Or right-click a login request in <b>Proxy</b> → <b>Send to Session macro</b> to fill it in.",
             "In <b>When to re-login &amp; where to apply</b>, set <b>Apply to hosts containing</b>, the "
             "<b>Logged-out statuses</b> (default 401, 403) and optionally <b>or body matches</b> a regex.",

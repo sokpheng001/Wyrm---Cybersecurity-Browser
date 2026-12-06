@@ -510,8 +510,8 @@ class ChromeMixin:
         import ssl
         from datetime import datetime, timezone
         ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
+        ctx.check_hostname = False  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
+        ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
         with socket.create_connection((host, port), timeout=8) as s:
             with ctx.wrap_socket(s, server_hostname=host) as ss:
                 der = ss.getpeercert(binary_form=True)

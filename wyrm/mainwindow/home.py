@@ -749,7 +749,7 @@ class HomeMixin:
             self.shields.malware_allow.add(host)
         elif action == "allow-http" and host:
             self.http_allowed.add(host)
-            url = "http://" + url.split("://", 1)[-1]
+            url = "http://" + url.split("://", 1)[-1]  # NOSONAR - user explicitly chose to continue over HTTP for this site
         return url or None
 
     def home_context(self) -> dict:

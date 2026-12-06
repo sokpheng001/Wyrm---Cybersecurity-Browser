@@ -111,7 +111,7 @@ class OobTab(QWidget):
         host = self.host.currentText().strip() or "127.0.0.1"
         tok = oob.InteractionServer.new_token()
         self._token = tok
-        self.payload.setText(f"http://{host}:{self.server.port}/{tok}")
+        self.payload.setText(f"http://{host}:{self.server.port}/{tok}")  # NOSONAR - callback URL for the local plain-HTTP OOB listener
 
     def _on_hit(self, hit):
         self.hits.insert(0, hit)
@@ -139,7 +139,7 @@ class OobTab(QWidget):
         if self.server is None:
             return None
         host = self.host.currentText().strip() or "127.0.0.1"
-        return f"http://{host}:{self.server.port}/{token}"
+        return f"http://{host}:{self.server.port}/{token}"  # NOSONAR - callback URL for the local plain-HTTP OOB listener
 
     def oob_hit(self, token: str) -> bool:
         return any(token in (h.get("path", "") or "") for h in self.hits)

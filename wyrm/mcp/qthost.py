@@ -194,7 +194,10 @@ class QtHost:
 
         def start(done):
             v = self._view(tab)
-            url = v.url().toString() if v is not None else ""
+            if v is None:
+                done(None)
+                return
+            url = v.url().toString()
             if not url.startswith(("http://", "https://")):
                 done(None)
                 return

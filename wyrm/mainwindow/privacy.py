@@ -168,7 +168,7 @@ class PrivacyMixin:
         s = self.settings
         if not s.value("proxy/enabled", False, type=bool):
             return None
-        p = f"http://{s.value('proxy/host', '127.0.0.1')}:{s.value('proxy/port', 8080, type=int)}"
+        p = f"http://{s.value('proxy/host', '127.0.0.1')}:{s.value('proxy/port', 8080, type=int)}"  # NOSONAR - scheme of the user's own HTTP proxy (CONNECT tunnels TLS)
         return {"http": p, "https": p}
 
     def verify_tls(self) -> bool:

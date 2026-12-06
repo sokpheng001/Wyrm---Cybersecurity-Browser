@@ -211,7 +211,7 @@ _PERMS = {
 }
 _HIGH = {"cookies", "webRequest", "webRequestBlocking", "scripting", "nativeMessaging", "proxy", "debugger",
          "management", "desktopCapture", "clipboardRead", "privacy", "contentSettings", "history"}
-_ALL_SITES = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*"}
+_ALL_SITES = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*"}  # NOSONAR - extension host-permission patterns, not a request
 
 
 def assess(manifest: dict) -> tuple[str, list[str]]:
@@ -226,7 +226,7 @@ def assess(manifest: dict) -> tuple[str, list[str]]:
     if all_sites:
         risks.append("Read and change all your data on every website you visit")
     elif hosts:
-        shown = sorted({re.sub(r"^\*?:?/*|/\*$", "", h) for h in hosts})[:5]
+        shown = sorted({re.sub(r"(?:^\*?:?/*)|(?:/\*$)", "", h) for h in hosts})[:5]
         risks.append("Read and change your data on: " + ", ".join(shown) + (" ..." if len(hosts) > 5 else ""))
     seen = set()
     for p in perms:

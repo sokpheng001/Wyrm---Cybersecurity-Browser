@@ -12,6 +12,8 @@ is no wordlist, no guessing, and no directory/file enumeration. Everything is sc
 """
 from __future__ import annotations
 
+import itertools
+
 import xml.etree.ElementTree as ET
 from urllib.parse import urljoin, urlparse
 
@@ -93,7 +95,7 @@ def discover(base: str, proxies=None, verify=True) -> dict:
     from_robots = [urljoin(origin + "/", p) for p in robots["paths"]]
     sitemaps = robots["sitemaps"] or [urljoin(origin, "/sitemap.xml")]
     from_sitemap: list[str] = []
-    for sm in sitemaps[:5]:
+    for sm in itertools.islice(sitemaps, 5):
         from_sitemap += fetch_sitemap(sm, proxies, verify)
         if len(from_sitemap) >= MAX_URLS:
             break

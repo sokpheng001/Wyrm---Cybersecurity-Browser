@@ -7,6 +7,8 @@
 """Research side panel: current-paper card, papers linked on this page, and the saved library."""
 from __future__ import annotations
 
+import itertools
+
 from html import escape
 
 from PySide6.QtCore import Qt, Signal
@@ -117,7 +119,7 @@ class ResearchPanel(QDockWidget):
             self._update_buttons()
             return
         authors = meta.get("authors") or []
-        a = ", ".join(authors[:6]) + (f" + {len(authors) - 6} more" if len(authors) > 6 else "")
+        a = ", ".join(itertools.islice(authors, 6)) + (f" + {len(authors) - 6} more" if len(authors) > 6 else "")
         facts = [str(x) for x in (meta.get("year"), meta.get("venue")) if x]
         if meta.get("citations") is not None:
             facts.append(f"{meta['citations']:,} citations")

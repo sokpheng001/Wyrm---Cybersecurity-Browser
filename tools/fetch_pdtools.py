@@ -20,7 +20,6 @@ import platform
 import re
 import shutil
 import stat
-import sys
 import zipfile
 from pathlib import Path
 
@@ -202,4 +201,4 @@ def fetch_tor() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

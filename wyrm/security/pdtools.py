@@ -173,7 +173,7 @@ def probe_scheme(target: str, proxies=None) -> str:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")  # unverified-cert warning: only reachability matters here
                     requests.request(method, url, timeout=10, allow_redirects=False, proxies=proxies,
-                                     verify=False, stream=True).close()
+                                     verify=False, stream=True).close()  # NOSONAR - reachability probe only: no data or credentials sent
                 return url
             except requests.RequestException:
                 continue
@@ -427,9 +427,9 @@ def detect_technologies(url: str, proxies=None, should_stop=None) -> dict:
               timeout=60, should_stop=should_stop)
     if res.get("stopped"):
         raise RuntimeError(f"Technology detection {res['stopped']}.")
-    if not rows:
+    o = next(reversed(rows), None)   # the last JSON row httpx printed
+    if o is None:
         raise RuntimeError("The site didn't answer (or blocked the request).")
-    o = rows[-1]
     tech = []
     for t in o.get("tech") or []:
         name, _, ver = str(t).partition(":")

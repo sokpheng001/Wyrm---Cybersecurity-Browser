@@ -8,12 +8,12 @@
  wyrm/fingerprint.js injected before page scripts run, e.g. by tests/test_fingerprint.py). Each check prints
  PASS/FAIL below and in the console as "FPRESULT {...}".
 -->
-<html><head><meta charset="utf-8"><title>Wyrm anti-fingerprinting checks</title>
+<html lang="en"><head><meta charset="utf-8"><title>Wyrm anti-fingerprinting checks</title>
 <style>body{font:14px monospace;margin:16px} .PASS{color:#080} .FAIL{color:#c00}</style></head>
 <body><h3>Wyrm anti-fingerprinting checks</h3><ul id="out"></ul>
-<div style="display:none"><iframe src="frame.html"></iframe><iframe src="frame.html"></iframe>
-<iframe src="frame.html"></iframe><iframe src="frame.html"></iframe><iframe src="frame.html"></iframe>
-<iframe src="frame.html"></iframe></div>
+<div style="display:none"><iframe src="frame.html" title="fingerprint test frame"></iframe><iframe src="frame.html" title="fingerprint test frame"></iframe>
+<iframe src="frame.html" title="fingerprint test frame"></iframe><iframe src="frame.html" title="fingerprint test frame"></iframe><iframe src="frame.html" title="fingerprint test frame"></iframe>
+<iframe src="frame.html" title="fingerprint test frame"></iframe></div>
 <script>
 (function () {
   var results = {};

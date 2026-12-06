@@ -417,7 +417,7 @@ class SettingsDialog(QDialog):
         self.proxy_port.setButtonSymbols(QSpinBox.ButtonSymbols.PlusMinus)
         self._row(lay, "Port", self.proxy_port, "proxy port")
         # QA-U6: Host/Port are only meaningful when an upstream proxy is enabled
-        def _sync_proxy_fields(on=None):
+        def _sync_proxy_fields(_checked=None):
             on = self.proxy_enabled.isChecked()
             self.proxy_host.setEnabled(on)
             self.proxy_port.setEnabled(on)

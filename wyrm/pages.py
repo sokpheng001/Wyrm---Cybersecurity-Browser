@@ -583,7 +583,7 @@ SEARCH_ICON = ("<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stro
 def _sc_domain(u: str) -> str:
     from urllib.parse import urlparse
     try:
-        h = urlparse(u if "://" in u else "http://" + u).netloc.lower()
+        h = urlparse(u if "://" in u else "//" + u).netloc.lower()   # "//host" parses as a netloc
         return h[4:] if h.startswith("www.") else h
     except ValueError:
         return u

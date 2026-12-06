@@ -248,7 +248,7 @@ def ca_trusted(cert) -> bool:
     if sys.platform != "win32":
         return False
     try:
-        tp = cert.fingerprint(hashes.SHA1()).hex()
+        tp = cert.fingerprint(hashes.SHA1()).hex()  # NOSONAR - Windows certutil identifies store certificates by SHA-1 thumbprint; lookup only, not a security check
         r = subprocess.run(["certutil", "-verifystore", "-user", "Root", tp],
                            capture_output=True, timeout=30, creationflags=0x08000000)
         return r.returncode == 0

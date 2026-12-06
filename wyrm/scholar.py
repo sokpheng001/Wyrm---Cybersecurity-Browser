@@ -111,7 +111,7 @@ def _from_s2(p: dict) -> dict:
 
 
 # ---------------------------------------------------------------- arXiv
-_ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+_ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}  # NOSONAR - XML namespace identifiers, never fetched
 
 
 def _arxiv_query(**params) -> list[dict]:

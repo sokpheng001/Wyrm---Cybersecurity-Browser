@@ -425,7 +425,7 @@ def check_response(url: str, resp: dict) -> list[dict]:
         active = re.findall(r"<(?:script|iframe|link|object|embed)\b[^>]*\b(?:src|href|data)\s*=\s*['\"]http://[^'\"]+",
                             text, re.I)
         if active:
-            ex = re.search(r"http://[^'\"]+", active[0])
+            ex = re.search(r"http://[^'\"]+", active[0])  # NOSONAR - regex that detects insecure http:// resources
             add("Mixed content (active HTTP resource on an HTTPS page)", "medium",
                 f"{len(active)} active resource(s) (script/iframe/…) loaded over http:// — "
                 f"e.g. {ex.group(0)[:120] if ex else ''}. These can be tampered with in transit.")
