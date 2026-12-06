@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- New scanner check: JWTs signed with a weak or well-known HMAC secret (HS256/384/512). The key is cracked offline
+  against a built-in wordlist — no extra requests are sent to the target — and a hit is reported as high severity
+  with remediation guidance.
 - **AI agents (MCP).** Connect the AI assistant you already use (Claude Code, Claude Desktop, Cursor, VS Code or
   any MCP client) to Wyrm so it can work alongside you on an authorized engagement. It reads in-scope traffic
   (requests flagged as possible IDOR, reflected input, verbose errors and more), the site map, findings and open
