@@ -64,6 +64,19 @@ PALETTES = {
                         icon="#dbe7f7", error="#ff5f6d", success="#3ddc97", warning="#ffc65c",
                         tag_ok_bg="#0d3326", tag_ok_fg="#7cf0bd", tag_bad_bg="#45131c", tag_bad_fg="#ffb3bd",
                         banner="#152238", banner_text="#9fdcff", banner_border="#4cc9f0"),
+    # Dragonglass Light: the same glass look in frosted white — bright translucent layers, a cool blue accent
+    # glow and the dragon-scale texture, but dark text on light frosted panes. The glass highlights/edges adapt
+    # for a light surface (see _glass_qss light branch). A dark UI-shell header is kept, like Carbon's.
+    "dragonglass-light": dict(shell="#0b1020", shell_text="#eaf2ff", shell_muted="#9fb0c8", shell_hover="#19223a",
+                              shell_active="#222d49", shell_border="#243049",
+                              bg="#eef3fb", layer="#f7faff", layer2="#ffffff", hover="#e4edf9", selected="#d8e7fb",
+                              field="#ffffff", text="#0b1320", muted="#425269", placeholder="#8a9bb3",
+                              border="#cfdcee", strong="#9cb0cc", interactive="#1b7fd4", button="#1b7fd4",
+                              button_hover="#0f6ec0", secondary="#e2ebf7", secondary_hover="#d4e2f4",
+                              link="#0b6fc0", focus="#1b7fd4", icon="#17263a",
+                              error="#da1e28", success="#24a148", warning="#b28600",
+                              tag_ok_bg="#a7f0ba", tag_ok_fg="#0e6027", tag_bad_bg="#ffd7d9", tag_bad_fg="#a2191f",
+                              banner="#dbe9fc", banner_text="#0b1320", banner_border="#1b7fd4"),
 }
 
 # Red/Blue team modes: Blue (default, defensive) keeps the blue accent; Red (offensive) swaps it to red.
@@ -82,6 +95,9 @@ MODE_ACCENT = {
                             interactive="#ff7a45", button="#e0482a", button_hover="#ff6b3d", secondary="#3a2420",
                             secondary_hover="#4a2e29", link="#ffab85", focus="#ff7a45", icon="#f7e4de",
                             banner="#2e1a14", banner_text="#ffc2a3", banner_border="#ff7a45", select="#ff7a45"),
+        # Red Dragonglass Light: warm the accent to ember on the frosted-white glass
+        "dragonglass-light": dict(interactive="#d9363e", button="#e0482a", button_hover="#c43d22",
+                                  link="#bb1720", focus="#d9363e", select="#d9363e"),
     },
 }
 
@@ -378,8 +394,8 @@ def stylesheet(theme: str, cache_dir: Path, mode: str = "blue") -> str:
     qss = QSS.substitute(p, sans=SANS, check=check, chevron=chevron, close=close, dclose=dclose, dfloat=dfloat)
     if theme == "hacker":
         qss += HACKER_QSS.substitute(p, mono=MONO)
-    elif theme == "dragonglass":
-        qss += _glass_qss(p, cache_dir)
+    elif theme in ("dragonglass", "dragonglass-light"):
+        qss += _glass_qss(p, cache_dir, light=theme.endswith("-light"))
     return qss
 
 
@@ -410,13 +426,20 @@ def _scales_svg(cache_dir: Path, accent: str) -> str:
     return path.as_posix()
 
 
-def _glass_qss(p: dict, cache_dir: Path) -> str:
+def _glass_qss(p: dict, cache_dir: Path, light: bool = False) -> str:
     a = p["interactive"]
+    if light:
+        # On frosted-white glass, white gloss highlights read as a bright sheen, and the pane edges/separators
+        # must be a dark translucent line (a white edge would be invisible on a light surface).
+        hi, hi2, sheen = "rgba(255, 255, 255, 230)", "rgba(255, 255, 255, 255)", "rgba(255, 255, 255, 150)"
+        edge, edge_strong = "rgba(11, 19, 32, 26)", "rgba(11, 19, 32, 46)"
+    else:
+        hi, hi2, sheen = "rgba(255, 255, 255, 18)", "rgba(255, 255, 255, 28)", "rgba(255, 255, 255, 10)"
+        edge, edge_strong = "rgba(255, 255, 255, 22)", "rgba(255, 255, 255, 38)"
     return GLASS_QSS.substitute(
         p, mono=MONO, scales=_scales_svg(cache_dir, a),
         glow=_rgba(a, 0.45), glow_soft=_rgba(a, 0.16), glow_faint=_rgba(a, 0.08),
-        hi="rgba(255, 255, 255, 18)", hi2="rgba(255, 255, 255, 28)", sheen="rgba(255, 255, 255, 10)",
-        edge="rgba(255, 255, 255, 22)", edge_strong="rgba(255, 255, 255, 38)")
+        hi=hi, hi2=hi2, sheen=sheen, edge=edge, edge_strong=edge_strong)
 
 
 # Extra rules for the Hacker theme: mono type where you read data, accent edges, flatter controls.

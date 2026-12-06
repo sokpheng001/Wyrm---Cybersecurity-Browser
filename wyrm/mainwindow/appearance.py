@@ -41,7 +41,7 @@ class AppearanceMixin:
 
     # ================================================================ theme / settings
     def _effective_theme(self) -> str:
-        if self.theme_mode in ("dark", "light", "hacker", "dragonglass"):
+        if self.theme_mode in ("dark", "light", "hacker", "dragonglass", "dragonglass-light"):
             return self.theme_mode
         scheme = QGuiApplication.styleHints().colorScheme()
         return "light" if scheme == Qt.ColorScheme.Light else "dark"
@@ -69,7 +69,9 @@ class AppearanceMixin:
             finally:
                 self.setUpdatesEnabled(True)
         p = theme.resolve_palette(name, self.mode)
-        pages.THEME = "dark" if name in ("hacker", "dragonglass") else name  # internal pages: dark styling
+        # internal pages: glass-light follows light, the dark themes follow dark, everything else uses its own name
+        pages.THEME = ("light" if name == "dragonglass-light"
+                       else "dark" if name in ("hacker", "dragonglass") else name)
         pages.MODE = self.mode
         self.loading_bar.COLOR = QColor(p["interactive"])
         ic = p["icon"]

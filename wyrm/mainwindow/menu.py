@@ -51,7 +51,8 @@ class MenuMixin:
         group = QActionGroup(self)
         self._theme_actions = {}
         for mode, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                            ("hacker", "Hacker (pro dark)"), ("dragonglass", "Dragonglass (glass)")):
+                            ("hacker", "Hacker (pro dark)"), ("dragonglass", "Dragonglass (glass)"),
+                            ("dragonglass-light", "Dragonglass Light (glass)")):
             act = tm.addAction(label, lambda md=mode: self.apply_theme(md))
             act.setCheckable(True)
             act.setData(mode)
@@ -222,20 +223,17 @@ class MenuMixin:
         d.setObjectName("ConfirmDialog")
         d.setMinimumWidth(580)
         d.setMaximumWidth(680)
+        # Carbon (IBM) styling: flat layer surfaces, square corners, a left accent bar per item, structured type.
         d.setStyleSheet(f"""
-            QFrame#WnCard {{ background: {rgba(p['text'], 0.035)}; border: 1px solid {p['border']};
-                             border-radius: 10px; }}
-            QLabel#WnTitle {{ font-size: 22px; font-weight: 700; color: {p['text']}; }}
+            QFrame#WnCard {{ background: {p['layer']}; border: none; border-radius: 0; }}
+            QLabel#WnTitle {{ font-size: 22px; font-weight: 600; color: {p['text']}; }}
             QLabel#WnSub {{ font-size: 12.5px; color: {p['muted']}; }}
             QLabel#WnItemTitle {{ font-size: 14px; font-weight: 600; color: {p['text']}; }}
             QLabel#WnItemBody {{ font-size: 13px; color: {p['muted']}; }}
             QLabel#WnArea {{ font-size: 11px; font-weight: 600; color: {p['muted']};
-                             background: {rgba(p['text'], 0.07)}; border-radius: 8px; padding: 1px 8px; }}
+                             background: {p['selected']}; border-radius: 0; padding: 1px 8px; }}
             QLabel#WnSection {{ font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
             QLabel#WnCount {{ font-size: 11px; color: {p['muted']}; }}
-            QPushButton#WnLink {{ background: transparent; border: none; color: {p['link']}; padding: 6px 2px;
-                                  font-weight: 500; }}
-            QPushButton#WnLink:hover {{ text-decoration: underline; }}
         """)
         outer = QVBoxLayout(d)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -269,7 +267,7 @@ class MenuMixin:
                 c = colour(key)
                 pill = QLabel(f"{counts[k]}  {label}")
                 pill.setStyleSheet(f"background: {rgba(c, 0.16)}; color: {c}; border: 1px solid {rgba(c, 0.35)};"
-                                   "border-radius: 10px; padding: 2px 10px; font-size: 11.5px; font-weight: 600;")
+                                   "border-radius: 0; padding: 2px 10px; font-size: 11.5px; font-weight: 600;")
                 pills.addWidget(pill)
         pills.addStretch(1)
         tcol.addLayout(pills)
@@ -320,10 +318,12 @@ class MenuMixin:
                         top = QHBoxLayout()
                         top.setSpacing(8)
                         if it["area"]:
-                            top.addWidget(QLabel(escape(it["area"]), objectName="WnArea"), 0,
-                                          Qt.AlignmentFlag.AlignTop)
+                            area = QLabel(it["area"], objectName="WnArea")
+                            area.setTextFormat(Qt.TextFormat.PlainText)   # render ' and & literally, never as entities
+                            top.addWidget(area, 0, Qt.AlignmentFlag.AlignTop)
                         if title:
-                            tl = QLabel(escape(title), objectName="WnItemTitle")
+                            tl = QLabel(title, objectName="WnItemTitle")
+                            tl.setTextFormat(Qt.TextFormat.PlainText)      # ditto — fixes "What&#x27;s" showing raw
                             tl.setWordWrap(True)
                             top.addWidget(tl, 1)
                         else:
@@ -338,25 +338,20 @@ class MenuMixin:
                         cl.addWidget(dl)
                     bl.addWidget(card)
         else:
-            lab = QLabel("This build has no listed changes. The full changelog is on the Releases page.",
-                         objectName="WnItemBody")
+            lab = QLabel("This build has no listed changes.", objectName="WnItemBody")
             lab.setWordWrap(True)
             bl.addWidget(lab)
         bl.addStretch(1)
         sa.setWidget(body)
         outer.addWidget(sa)
 
-        # ---- footer: full notes link + primary action ----
+        # ---- footer: primary action only (no external source/repo link) ----
         line = QFrame()
         line.setFixedHeight(1)
         line.setStyleSheet(f"background: {p['border']};")
         outer.addWidget(line)
         foot = QHBoxLayout()
         foot.setContentsMargins(26, 12, 26, 16)
-        notes = QPushButton("Full release notes  ↗", objectName="WnLink")
-        notes.setCursor(Qt.CursorShape.PointingHandCursor)
-        notes.clicked.connect(lambda: (d.accept(), self.open_url(updater.RELEASES_PAGE, new_tab=True)))
-        foot.addWidget(notes)
         foot.addStretch(1)
         ok = QPushButton("Got it", objectName="Primary")
         ok.setMinimumWidth(120)

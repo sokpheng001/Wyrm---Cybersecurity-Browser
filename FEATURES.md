@@ -45,7 +45,8 @@
   straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
-- **Light / Dark / Follow-system** themes.
+- **Themes** — Light, Dark, Follow-system, **Hacker** (pro dark), and **Dragonglass** glass look in both
+  **dark** and **light (frosted-white)** variants; each also honours the Blue/Red team mode accent.
 - **Customize the start page** — rotating cybersecurity wallpapers, colour themes, your own image, or none.
 - **Update button** (top-right) — appears only when a newer release is published.
 - **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
