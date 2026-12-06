@@ -238,8 +238,11 @@ class SettingsDialog(QDialog):
         self._row(lay, "Default search engine", self.engine, "search provider query")
         self.theme = QComboBox()
         for key, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                           ("hacker", "Hacker (pro dark)"), ("dragonglass", "Dragonglass (glass)"),
-                           ("dragonglass-light", "Dragonglass Light (glass)")):
+                           ("hacker", "Hacker (pro dark)"),
+                           ("dragonglass", "Dragonglass (rounded glass)"),
+                           ("dragonglass-light", "Dragonglass Light (rounded glass)"),
+                           ("dragonglass-square", "Dragonglass Square (IBM glass)"),
+                           ("dragonglass-square-light", "Dragonglass Square Light (IBM glass)")):
             self.theme.addItem(label, key)
         self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "system"))))
         self._row(lay, "Theme", self.theme, "appearance dark light colour")

@@ -51,8 +51,11 @@ class MenuMixin:
         group = QActionGroup(self)
         self._theme_actions = {}
         for mode, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                            ("hacker", "Hacker (pro dark)"), ("dragonglass", "Dragonglass (glass)"),
-                            ("dragonglass-light", "Dragonglass Light (glass)")):
+                            ("hacker", "Hacker (pro dark)"),
+                            ("dragonglass", "Dragonglass (rounded glass)"),
+                            ("dragonglass-light", "Dragonglass Light (rounded glass)"),
+                            ("dragonglass-square", "Dragonglass Square (IBM glass)"),
+                            ("dragonglass-square-light", "Dragonglass Square Light (IBM glass)")):
             act = tm.addAction(label, lambda md=mode: self.apply_theme(md))
             act.setCheckable(True)
             act.setData(mode)

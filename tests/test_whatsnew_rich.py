@@ -36,3 +36,25 @@ def test_dragonglass_stylesheet_both_modes(tmp_path):
         assert "border-radius" in qss and "scales-" in qss and "$" not in qss
     assert theme.resolve_palette("dragonglass", "red")["interactive"] != \
         theme.resolve_palette("dragonglass", "blue")["interactive"]
+
+
+def test_all_four_glass_variants_build(tmp_path):
+    # Rounded + Square, each in Dark + Light; every $ token must resolve and the ambient glow must be present.
+    for name in ("dragonglass", "dragonglass-light", "dragonglass-square", "dragonglass-square-light"):
+        for mode in ("blue", "red"):
+            qss = theme.stylesheet(name, tmp_path, mode)
+            assert "$" not in qss, f"unsubstituted token in {name}/{mode}"
+            assert "qradialgradient" in qss, f"missing ambient glow in {name}"
+            theme.palette(name, mode)  # must not raise
+
+
+def test_glass_rounded_vs_square_corners(tmp_path):
+    # The glass layer itself: square variants keep every corner at 0 (IBM Carbon), rounded variants carry
+    # real pixel radii. (The base Carbon QSS has its own radii, so test the glass portion in isolation.)
+    p = theme.resolve_palette("dragonglass", "blue")
+    square = theme._glass_qss(p, tmp_path, light=False, rounded=False)
+    rounded = theme._glass_qss(p, tmp_path, light=False, rounded=True)
+    import re
+    sq_radii = {r for r in re.findall(r"border-radius: ([^;]+)", square)}
+    assert sq_radii == {"0"}, f"square glass must be all-0 corners, got {sq_radii}"
+    assert "14px" in rounded and "8px" in rounded
