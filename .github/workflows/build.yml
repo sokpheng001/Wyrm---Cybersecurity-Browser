@@ -180,7 +180,7 @@ jobs:
           git fetch --tags --force
           prev=$(git tag -l 'v*' --sort=-v:refname | head -1)
           if [ -n "$prev" ]; then range="$prev..${{ github.sha }}"; else range="-15 ${{ github.sha }}"; fi
-          commits=$(git log $range --no-merges --format='- %s' | grep -v -i 'skip release' | head -30 || true)
+          commits=$(git log $range --no-merges --format='- %s' | sed -E 's/ *\[skip release\]//I' | grep -v -E '^- (ci|chore|docs|test|style)(\(|:)' | head -30 || true)
           {
             echo "## What's new in Wyrm Browser v$VERSION (build $BUILD)"
             echo
