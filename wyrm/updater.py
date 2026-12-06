@@ -220,6 +220,149 @@ def current_changes(limit: int = 20) -> list[str]:
     return whats_new(rest[:nxt.start()] if nxt else rest, limit)
 
 
+# ---- structured "What's new" (the redesigned dialog groups changes by kind, with an area tag and a title) ----
+_KIND_OF_TYPE = {"feat": "new", "fix": "fixed", "perf": "improved", "security": "security", "sec": "security",
+                 "harden": "security"}
+_AREA_NAMES = {"ui": "Interface", "ai": "AI", "mcp": "AI agents", "jwt": "JWT", "dom": "DOM", "oob": "OOB",
+               "tls": "TLS", "csp": "CSP", "api": "API", "pdtools": "Recon tools"}
+_RICH_PREFIX = re.compile(r"^(feat|fix|perf|security|sec|harden|chore|docs|test|tests|style|ci|build|refactor|revert)"
+                          r"(?:\(([^)]*)\))?!?:\s*", re.I)
+
+
+def _area_name(scope: str) -> str:
+    scope = (scope or "").strip().split(",")[0].split("/")[0]
+    if not scope:
+        return ""
+    return _AREA_NAMES.get(scope.lower(), scope.replace("-", " ").replace("_", " ").title())
+
+
+def _split_title(text: str, max_title: int = 72) -> tuple[str, str]:
+    """Short headline + the rest as detail: '**Title.** body' markdown, else the first clause/sentence."""
+    text = re.sub(r"\s*\[skip release\]", "", text, flags=re.I).strip()
+    m = re.match(r"\*\*(.+?)\*\*\s*(.*)$", text, re.S)
+    if m:
+        return _clean_change(m.group(1)).rstrip(".:"), _clean_change(m.group(2))
+    text = _clean_change(text)
+    depth, top = 0, []        # depth of parentheses at each index: never split inside "( … )"
+    for ch in text:
+        top.append(depth == 0)
+        depth += (ch == "(") - (ch == ")")
+        depth = max(depth, 0)
+    for sep in (" — ", " – ", "; ", ": ", ". ", " (", ", "):
+        i = text.find(sep)
+        while i != -1 and (not top[i] or (sep == ". " and re.search(r"(?:e\.g|i\.e|etc|vs)$", text[:i], re.I))):
+            i = text.find(sep, i + 1)
+        if i == -1:
+            continue
+        if sep == " (" and not text.endswith(")"):
+            continue   # only peel off a trailing parenthetical
+        if 12 <= i <= max_title:
+            head, rest = text[:i], text[i + len(sep):]
+            if sep == " (":
+                rest = rest[:-1]
+            return head.rstrip("."), _cap(rest.strip())
+    return text.rstrip("."), ""
+
+
+def _guess_kind(text: str) -> str:
+    """Kind for a changelog bullet: judged on its headline (a fix mentioned in passing doesn't make it a fix)."""
+    bold = re.match(r"\*\*(.+?)\*\*", text.strip())
+    title, body = _split_title(text)
+    t, low = title.lower(), (title + " " + body).lower()
+    if re.search(r"\bfix(e[sd])?\b|\bcrash|\bregression", t):
+        return "fixed"
+    if bold or t.startswith(("new", "add", "a new")):
+        return "new"
+    if re.search(r"\b(vulnerab|harden|least[- ]privilege)", t):
+        return "security"
+    if re.search(r"\b(now|faster|better|no longer|improv)", low):
+        return "improved"
+    return "new"
+
+
+def _cap(s: str) -> str:
+    return s[:1].upper() + s[1:] if s else s
+
+
+def rich_changes(limit: int = 20) -> list[dict]:
+    """This build's changes as dicts {kind, area, title, body} for the What's new dialog. kind is one of
+    'new' | 'improved' | 'fixed' | 'security'. Uses the bundled per-build commit list (conventional-commit type ->
+    kind, scope -> area tag) and falls back to the CHANGELOG section for the version."""
+    from pathlib import Path
+    out: list[dict] = []
+    seen: set[str] = set()
+    for base in (getattr(sys, "_MEIPASS", None), Path(__file__).resolve().parent.parent):
+        if not base:
+            continue
+        try:
+            raw = (Path(base) / "wyrm" / "_buildchanges.txt").read_text(encoding="utf-8-sig")
+        except OSError:
+            continue
+        for line in raw.splitlines():
+            line = line.strip()
+            m = _RICH_PREFIX.match(line)
+            if not line or (m and m.group(1).lower() in _NOISE_TYPES):
+                continue
+            body_txt = _RICH_PREFIX.sub("", line)
+            title, body = _split_title(body_txt)
+            if not title or title.lower() in seen:
+                continue
+            seen.add(title.lower())
+            kind = _KIND_OF_TYPE.get(m.group(1).lower(), "new") if m else _guess_kind(body_txt)
+            out.append({"kind": kind, "area": _area_name(m.group(2) if m else ""), "title": _cap(title),
+                        "body": _cap(body)})
+            if len(out) >= limit:
+                return out
+        if out:
+            return out
+    for c in _changelog_raw_bullets():
+        title, body = _split_title(c)
+        if title and title.lower() not in seen:
+            seen.add(title.lower())
+            out.append({"kind": _guess_kind(c), "area": "", "title": _cap(title), "body": _cap(body)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _changelog_raw_bullets() -> list[str]:
+    """The CHANGELOG bullets for this version with their markdown kept (so **bold titles** survive)."""
+    from pathlib import Path
+    from . import __version__
+    txt = None
+    for base in (getattr(sys, "_MEIPASS", None), Path(__file__).resolve().parent.parent):
+        if not base:
+            continue
+        try:
+            txt = (Path(base) / "CHANGELOG.md").read_text(encoding="utf-8")
+            break
+        except OSError:
+            continue
+    if not txt:
+        return []
+    m = re.search(r"(?m)^##\s+.*" + re.escape(__version__), txt)
+    if not m:
+        return []
+    rest = txt[m.end():]
+    nxt = re.search(r"(?m)^##\s", rest)
+    out, cur = [], None
+    for raw in (rest[:nxt.start()] if nxt else rest).splitlines():
+        st = raw.strip()
+        if st.startswith(("- ", "* ")):
+            if cur:
+                out.append(cur)
+            cur = st[2:]
+        elif not st:
+            if cur:
+                out.append(cur)
+            cur = None
+        elif cur is not None:
+            cur += " " + st
+    if cur:
+        out.append(cur)
+    return out
+
+
 def _expected_sha256(asset: dict, notes: str) -> str | None:
     """SHA-256 the release says this installer has: GitHub's own asset digest, else the checksum list CI writes
     into the release notes. None for old releases that have neither."""

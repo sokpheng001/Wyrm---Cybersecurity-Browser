@@ -51,7 +51,7 @@ class MenuMixin:
         group = QActionGroup(self)
         self._theme_actions = {}
         for mode, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                            ("hacker", "Hacker (pro dark)")):
+                            ("hacker", "Hacker (pro dark)"), ("dragonglass", "Dragonglass (glass)")):
             act = tm.addAction(label, lambda md=mode: self.apply_theme(md))
             act.setCheckable(True)
             act.setData(mode)
@@ -195,78 +195,171 @@ class MenuMixin:
         if lbl is not None:
             lbl.setText(f"{pct}%")
 
+    # kind -> (label, palette key or fixed colour) for the What's new dialog
+    _WN_KINDS = (("new", "New", "interactive"), ("improved", "Improved", "success"),
+                 ("security", "Security", "#b48cff"), ("fixed", "Fixed", "warning"))
+
     def _show_whats_new(self):
+        """The What's new dialog: a header with the version and a count per kind, then the changes grouped
+        (New / Improved / Security / Fixed) as cards — area tag, bold headline, readable detail underneath."""
         from html import escape
-        from pathlib import Path
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QPixmap
         from PySide6.QtWidgets import (QAbstractScrollArea, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
                                        QScrollArea, QVBoxLayout, QWidget)
-        from .. import updater
-        changes = updater.current_changes()
+        from .. import __build__, __version__, theme, updater
+        p = theme.resolve_palette(getattr(self, "theme_name", "dark"), getattr(self, "mode", "blue"))
+        items = updater.rich_changes()
+
+        def colour(key):
+            return key if key.startswith("#") else p.get(key, p["interactive"])
+
+        def rgba(hex_color, a):
+            h = hex_color.lstrip("#")
+            return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {a})"
+
         d = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         d.setObjectName("ConfirmDialog")
-        d.setMinimumWidth(480)    # comfortable reading width; the height hugs the content (see below)
-        d.setMaximumWidth(640)    # bound it so a long note wraps instead of stretching the dialog wide
+        d.setMinimumWidth(580)
+        d.setMaximumWidth(680)
+        d.setStyleSheet(f"""
+            QFrame#WnCard {{ background: {rgba(p['text'], 0.035)}; border: 1px solid {p['border']};
+                             border-radius: 10px; }}
+            QLabel#WnTitle {{ font-size: 22px; font-weight: 700; color: {p['text']}; }}
+            QLabel#WnSub {{ font-size: 12.5px; color: {p['muted']}; }}
+            QLabel#WnItemTitle {{ font-size: 14px; font-weight: 600; color: {p['text']}; }}
+            QLabel#WnItemBody {{ font-size: 13px; color: {p['muted']}; }}
+            QLabel#WnArea {{ font-size: 11px; font-weight: 600; color: {p['muted']};
+                             background: {rgba(p['text'], 0.07)}; border-radius: 8px; padding: 1px 8px; }}
+            QLabel#WnSection {{ font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
+            QLabel#WnCount {{ font-size: 11px; color: {p['muted']}; }}
+            QPushButton#WnLink {{ background: transparent; border: none; color: {p['link']}; padding: 6px 2px;
+                                  font-weight: 500; }}
+            QPushButton#WnLink:hover {{ text-decoration: underline; }}
+        """)
         outer = QVBoxLayout(d)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        # header: app logo + title
+
+        # ---- header: logo, title, exact version, and a pill per kind with its count ----
         head = QWidget(objectName="WnHead")
         head.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         hl = QHBoxLayout(head)
-        hl.setContentsMargins(24, 20, 24, 16)
-        hl.setSpacing(14)
+        hl.setContentsMargins(26, 22, 26, 18)
+        hl.setSpacing(16)
         icon = self._app_icon_path() if hasattr(self, "_app_icon_path") else ""
         pm = QPixmap(icon) if icon else QPixmap()
         if not pm.isNull():
             lg = QLabel()
-            lg.setPixmap(pm.scaled(40, 40, Qt.AspectRatioMode.KeepAspectRatio,
+            lg.setPixmap(pm.scaled(52, 52, Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation))
-            lg.setFixedSize(40, 40)
-            hl.addWidget(lg, 0, Qt.AlignmentFlag.AlignVCenter)
+            lg.setFixedSize(52, 52)
+            hl.addWidget(lg, 0, Qt.AlignmentFlag.AlignTop)
         tcol = QVBoxLayout()
-        tcol.setSpacing(1)
-        t = QLabel("What's new")
-        t.setObjectName("DialogTitle")
-        sub = QLabel(f"Wyrm Browser {version_label()}")
-        sub.setObjectName("Muted")
-        tcol.addWidget(t)
-        tcol.addWidget(sub)
+        tcol.setSpacing(3)
+        tcol.addWidget(QLabel("What's new", objectName="WnTitle"))
+        ver = f"Wyrm Browser {__version__}" + (f"  ·  build {__build__}" if __build__ else "")
+        tcol.addWidget(QLabel(ver, objectName="WnSub"))
+        counts = {k: sum(1 for i in items if i["kind"] == k) for k, _, _ in self._WN_KINDS}
+        pills = QHBoxLayout()
+        pills.setSpacing(6)
+        pills.setContentsMargins(0, 8, 0, 0)
+        for k, label, key in self._WN_KINDS:
+            if counts[k]:
+                c = colour(key)
+                pill = QLabel(f"{counts[k]}  {label}")
+                pill.setStyleSheet(f"background: {rgba(c, 0.16)}; color: {c}; border: 1px solid {rgba(c, 0.35)};"
+                                   "border-radius: 10px; padding: 2px 10px; font-size: 11.5px; font-weight: 600;")
+                pills.addWidget(pill)
+        pills.addStretch(1)
+        tcol.addLayout(pills)
         hl.addLayout(tcol, 1)
         outer.addWidget(head)
-        # list of changes — the dialog sizes to this content (no fixed height), so a short changelog gets a
-        # compact box with no empty space; a long one is capped and scrolls instead of growing off-screen.
+
+        # ---- body: sections of cards; hugs short lists, scrolls long ones ----
         sa = QScrollArea()
         sa.setWidgetResizable(True)
         sa.setFrameShape(QFrame.Shape.NoFrame)
-        sa.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)   # hug the content height
+        sa.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
         sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        sa.setMaximumHeight(440)   # only this cap forces a scrollbar — when there are many release notes
+        sa.setMaximumHeight(470)
         body = QWidget()
+        body.setObjectName("WnBody")
         bl = QVBoxLayout(body)
-        bl.setContentsMargins(24, 10, 24, 14)
-        bl.setSpacing(12)
-        if changes:
-            for c in changes:
-                row = QLabel("•  " + escape(c))
-                row.setObjectName("DialogBody")
-                row.setWordWrap(True)
-                row.setTextFormat(Qt.TextFormat.RichText)
-                bl.addWidget(row)
+        bl.setContentsMargins(26, 16, 26, 10)
+        bl.setSpacing(8)
+        if items:
+            for k, label, key in self._WN_KINDS:
+                group = [i for i in items if i["kind"] == k]
+                if not group:
+                    continue
+                c = colour(key)
+                sec = QHBoxLayout()
+                sec.setContentsMargins(0, 8 if bl.count() else 0, 0, 2)
+                sec.setSpacing(8)
+                dot = QLabel()
+                dot.setFixedSize(8, 8)
+                dot.setStyleSheet(f"background: {c}; border-radius: 4px;")
+                sec.addWidget(dot, 0, Qt.AlignmentFlag.AlignVCenter)
+                st = QLabel(label.upper(), objectName="WnSection")
+                st.setStyleSheet(f"color: {c};")
+                sec.addWidget(st)
+                sec.addWidget(QLabel(str(len(group)), objectName="WnCount"))
+                sec.addStretch(1)
+                bl.addLayout(sec)
+                for it in group:
+                    card = QFrame(objectName="WnCard")
+                    card.setStyleSheet(f"QFrame#WnCard {{ border-left: 3px solid {c}; }}")
+                    cl = QVBoxLayout(card)
+                    cl.setContentsMargins(14, 10, 14, 11)
+                    cl.setSpacing(4)
+                    title, detail = it["title"], it["body"]
+                    if len(title) > 80 and not detail:   # one long sentence: show it as plain readable text
+                        title, detail = "", title
+                    if title or it["area"]:
+                        top = QHBoxLayout()
+                        top.setSpacing(8)
+                        if it["area"]:
+                            top.addWidget(QLabel(escape(it["area"]), objectName="WnArea"), 0,
+                                          Qt.AlignmentFlag.AlignTop)
+                        if title:
+                            tl = QLabel(escape(title), objectName="WnItemTitle")
+                            tl.setWordWrap(True)
+                            top.addWidget(tl, 1)
+                        else:
+                            top.addStretch(1)
+                        cl.addLayout(top)
+                    if len(detail) > 280:   # keep cards scannable; the full text is under "Full release notes"
+                        detail = detail[:280].rsplit(" ", 1)[0].rstrip(",;:—– ") + " …"
+                    if detail:
+                        dl = QLabel(f"<div style='line-height:140%'>{escape(detail)}</div>", objectName="WnItemBody")
+                        dl.setTextFormat(Qt.TextFormat.RichText)
+                        dl.setWordWrap(True)
+                        cl.addWidget(dl)
+                    bl.addWidget(card)
         else:
-            lab = QLabel("See the Releases page for the full changelog.")
-            lab.setObjectName("DialogBody")
+            lab = QLabel("This build has no listed changes. The full changelog is on the Releases page.",
+                         objectName="WnItemBody")
             lab.setWordWrap(True)
             bl.addWidget(lab)
+        bl.addStretch(1)
         sa.setWidget(body)
-        outer.addWidget(sa)   # no stretch: the scroll area reports its content size and the dialog hugs it
-        # footer OK
+        outer.addWidget(sa)
+
+        # ---- footer: full notes link + primary action ----
+        line = QFrame()
+        line.setFixedHeight(1)
+        line.setStyleSheet(f"background: {p['border']};")
+        outer.addWidget(line)
         foot = QHBoxLayout()
-        foot.setContentsMargins(24, 12, 24, 18)
+        foot.setContentsMargins(26, 12, 26, 16)
+        notes = QPushButton("Full release notes  ↗", objectName="WnLink")
+        notes.setCursor(Qt.CursorShape.PointingHandCursor)
+        notes.clicked.connect(lambda: (d.accept(), self.open_url(updater.RELEASES_PAGE, new_tab=True)))
+        foot.addWidget(notes)
         foot.addStretch(1)
-        ok = QPushButton("OK", objectName="Primary")
-        ok.setMinimumWidth(110)
+        ok = QPushButton("Got it", objectName="Primary")
+        ok.setMinimumWidth(120)
         ok.setDefault(True)
         ok.clicked.connect(d.accept)
         foot.addWidget(ok)

@@ -84,6 +84,12 @@ def main() -> None:
     print(f"ProjectDiscovery tools for {tag} -> {DEST}")
     with requests.Session() as s:
         s.headers.update(UA)
+        # GitHub's API/CDN returns the odd 502/503 under load; retry with backoff instead of failing the build
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
+        retry = Retry(total=6, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504),
+                      allowed_methods=("GET", "HEAD"), raise_on_status=False)
+        s.mount("https://", HTTPAdapter(max_retries=retry))
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         if token:  # CI: avoids the 60 requests/hour limit for anonymous GitHub API calls
             s.headers["Authorization"] = f"Bearer {token}"

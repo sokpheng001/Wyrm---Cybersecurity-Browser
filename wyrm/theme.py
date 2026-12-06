@@ -51,6 +51,19 @@ PALETTES = {
                    error="#ff5c5c", success="#3fb950", warning="#f0b429",
                    tag_ok_bg="#0f2e1a", tag_ok_fg="#7ee2a0", tag_bad_bg="#4a1414", tag_bad_fg="#ffb0b0",
                    banner="#2b1d0e", banner_text="#ffc078", banner_border="#e8620c"),
+    # Dragonglass: Wyrm's own glass look — smoked obsidian layers with soft highlights, rounded floating
+    # surfaces, a faint dragon-scale texture and an accent glow that follows the team mode (frost-cyan for Blue,
+    # ember-orange for Red; see MODE_ACCENT and GLASS_QSS). Palette values stay solid hex (QColor/HTML use them);
+    # the translucency lives in GLASS_QSS.
+    "dragonglass": dict(shell="#090c13", shell_text="#e8f1ff", shell_muted="#93a4bd", shell_hover="#151c29",
+                        shell_active="#1c2535", shell_border="#1d2738",
+                        bg="#0b0f17", layer="#121925", layer2="#1a2332", hover="#192232", selected="#1f2d45",
+                        field="#0e131d", text="#e8f1ff", muted="#9fb0c8", placeholder="#5b6a80", border="#212e44",
+                        strong="#3b4c66", interactive="#4cc9f0", button="#1b7fd4", button_hover="#2a93ec",
+                        secondary="#233049", secondary_hover="#2d3c59", link="#7fd8ff", focus="#4cc9f0",
+                        icon="#dbe7f7", error="#ff5f6d", success="#3ddc97", warning="#ffc65c",
+                        tag_ok_bg="#0d3326", tag_ok_fg="#7cf0bd", tag_bad_bg="#45131c", tag_bad_fg="#ffb3bd",
+                        banner="#152238", banner_text="#9fdcff", banner_border="#4cc9f0"),
 }
 
 # Red/Blue team modes: Blue (default, defensive) keeps the blue accent; Red (offensive) swaps it to red.
@@ -62,6 +75,13 @@ MODE_ACCENT = {
                       select="#da1e28", focus="#da1e28"),
         "hacker": dict(interactive="#ff4d4f", button="#d9363e", button_hover="#ff4d4f", link="#ff8a8c",
                        select="#ff4d4f", focus="#ff4d4f"),
+        # Red Dragonglass: the whole glass warms to ember, not just the accent
+        "dragonglass": dict(shell="#0f0909", shell_hover="#221414", shell_active="#2c1a18", shell_border="#2e1d1b",
+                            shell_muted="#bda39c", bg="#110b0b", layer="#1a1212", layer2="#251a19", hover="#241817",
+                            selected="#3a221d", field="#140e0e", muted="#c8aaa2", border="#3a2522", strong="#674640",
+                            interactive="#ff7a45", button="#e0482a", button_hover="#ff6b3d", secondary="#3a2420",
+                            secondary_hover="#4a2e29", link="#ffab85", focus="#ff7a45", icon="#f7e4de",
+                            banner="#2e1a14", banner_text="#ffc2a3", banner_border="#ff7a45", select="#ff7a45"),
     },
 }
 
@@ -358,7 +378,45 @@ def stylesheet(theme: str, cache_dir: Path, mode: str = "blue") -> str:
     qss = QSS.substitute(p, sans=SANS, check=check, chevron=chevron, close=close, dclose=dclose, dfloat=dfloat)
     if theme == "hacker":
         qss += HACKER_QSS.substitute(p, mono=MONO)
+    elif theme == "dragonglass":
+        qss += _glass_qss(p, cache_dir)
     return qss
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    """'#rrggbb' + alpha (0..1) -> a QSS rgba() string."""
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r}, {g}, {b}, {int(round(alpha * 255))})"
+
+
+def _scales_svg(cache_dir: Path, accent: str) -> str:
+    """A faint dragon-scale (offset hexagon) tile for the glass chrome — Wyrm's signature texture. Barely visible:
+    it reads as material, not pattern."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    name = f"scales-{accent.lstrip('#')}.svg"
+    path = cache_dir / name
+    hexa = "M14 1 L26 8 L26 22 L14 29 L2 22 L2 8 Z"
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'>"
+           f"<g fill='none' stroke='{accent}' stroke-opacity='0.07' stroke-width='0.8'>"
+           f"<path d='{hexa}'/><path d='{hexa}' transform='translate(-14 24)'/>"
+           f"<path d='{hexa}' transform='translate(14 24)'/></g></svg>")
+    try:
+        if path.read_text(encoding="utf-8") == svg:
+            return path.as_posix()
+    except OSError:
+        pass
+    path.write_text(svg, encoding="utf-8")
+    return path.as_posix()
+
+
+def _glass_qss(p: dict, cache_dir: Path) -> str:
+    a = p["interactive"]
+    return GLASS_QSS.substitute(
+        p, mono=MONO, scales=_scales_svg(cache_dir, a),
+        glow=_rgba(a, 0.45), glow_soft=_rgba(a, 0.16), glow_faint=_rgba(a, 0.08),
+        hi="rgba(255, 255, 255, 18)", hi2="rgba(255, 255, 255, 28)", sheen="rgba(255, 255, 255, 10)",
+        edge="rgba(255, 255, 255, 22)", edge_strong="rgba(255, 255, 255, 38)")
 
 
 # Extra rules for the Hacker theme: mono type where you read data, accent edges, flatter controls.
@@ -374,6 +432,135 @@ QPushButton:hover { border-color: $interactive; }
 QToolTip { background: $layer; color: $text; border: 1px solid $interactive; font-family: "$mono"; }
 QTabBar::tab:selected { border-top: 2px solid $interactive; }
 QDockWidget::title { font-family: "$mono"; color: $interactive; }
+""")
+
+
+# Dragonglass: glass layers drawn with gradients + translucent highlights (works on every OS, no compositor or
+# native blur needed), rounded floating surfaces, a 1px light top edge on every pane (the "glass lip"), the
+# dragon-scale texture in the chrome, and an accent glow that follows the Red/Blue mode.
+GLASS_QSS = Template("""
+QMainWindow { background: $shell; }
+#Root, #Content { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $bg, stop:0.55 $bg, stop:1 $layer); }
+QMainWindow::separator { background: $edge; }
+
+/* chrome: tab strip with the scale texture and an accent glow line */
+#TabStrip { background-color: $shell; background-image: url("$scales"); border-bottom: 1px solid $glow_soft; }
+QTabBar#MainTabs::tab { border-radius: 10px; margin: 5px 3px 4px 3px; height: 32px; padding: 0 8px 0 14px; }
+QTabBar#MainTabs::tab:hover:!selected { background: $hi; color: $shell_text; }
+QTabBar#MainTabs::tab:selected {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $layer2, stop:1 $layer);
+    color: $text; border: 1px solid $edge; border-top: 1px solid $glow; }
+QTabBar#MainTabs::close-button { border-radius: 8px; }
+QTabBar#MainTabs QToolButton { border-radius: 8px; margin: 5px 1px 4px 1px; }
+#TabStrip QToolButton { border-radius: 10px; margin: 2px; }
+#TabStrip QToolButton#CaptionButton, #TabStrip QToolButton#CloseButton { border-radius: 0; margin: 0; }
+#VTabs { background-color: $shell; background-image: url("$scales"); border-right: 1px solid $glow_soft; }
+#VTabList::item { border-radius: 10px; }
+#VTabList::item:selected { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $glow_soft, stop:1 $layer);
+    color: $text; border: 1px solid $edge; }
+
+/* navigation bar: a glass shelf with a lit top edge; floating pill address bar */
+QToolBar#NavToolBar, QToolBar#BookmarksToolBar { background: $layer; }
+#NavBar { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $layer2, stop:1 $layer);
+    border-top: 1px solid $hi; border-bottom: 1px solid $edge; }
+#NavBar QToolButton { border-radius: 12px; min-width: 34px; min-height: 34px; max-width: 34px; max-height: 34px; margin: 3px 1px; }
+#NavBar QToolButton:hover { background: $hi2; }
+#NavBar QToolButton:checked { background: $glow_soft; }
+#NavBar QToolButton:focus { border: 1px solid $glow; }
+#NavBar QPushButton#UpdateButton {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $button, stop:1 $interactive); border: 1px solid $glow; }
+QLineEdit#UrlBar { background: $sheen; border: 1px solid $edge; border-radius: 17px; min-height: 34px; padding: 0 18px; }
+QLineEdit#UrlBar:hover { background: $hi; border: 1px solid $edge_strong; }
+QLineEdit#UrlBar:focus { background: $glow_faint; border: 1px solid $glow; padding: 0 18px; }
+QComboBox#Engine, QComboBox#Engagement { background: $sheen; border: 1px solid $edge; border-radius: 15px; min-height: 32px; }
+QComboBox#Engine:hover, QComboBox#Engagement:hover { background: $hi; }
+QLabel#ZoomBadge { background: $sheen; border: 1px solid $edge; }
+#BookmarksBar { background: $layer; border-bottom: 1px solid $edge; }
+#BookmarksBar QToolButton#BmBtn { border-radius: 9px; }
+#BookmarksBar QToolButton#BmBtn:hover { background: $hi2; }
+
+/* popups: rounded glass cards with a glowing rim */
+#CmdPalette, #TabSearchPopup, #DownloadsPopup {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $layer2, stop:1 $bg);
+    border: 1px solid $glow_soft; border-radius: 14px; }
+#CmdPalette QLineEdit#CmdInput, #TabSearchPopup QLineEdit#TabSearchInput {
+    background: $sheen; border: 1px solid $edge; border-radius: 10px; }
+#CmdPalette QListWidget#CmdList::item, #TabSearchPopup QListWidget#TabSearchList::item { border-radius: 8px; }
+#CmdPalette QListWidget#CmdList::item:selected, #CmdPalette QListWidget#CmdList::item:hover,
+#TabSearchPopup QListWidget#TabSearchList::item:selected, #TabSearchPopup QListWidget#TabSearchList::item:hover {
+    background: $glow_soft; }
+#DownloadsPopup QFrame#DlRow { background: $sheen; border: 1px solid $edge; border-radius: 10px; }
+#DownloadsPopup QProgressBar { border: 1px solid $edge; border-radius: 7px; background: $field; }
+#DownloadsPopup QProgressBar::chunk { border-radius: 6px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $button, stop:1 $interactive); }
+QListView#UrlPopup { background: $layer; border: 1px solid $glow_soft; border-radius: 12px; }
+QListView#UrlPopup::item { border-radius: 8px; }
+QListView#UrlPopup::item:selected, QListView#UrlPopup::item:hover { background: $glow_soft; border-left: none; padding-left: 10px; }
+QMenu { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $layer2, stop:1 $layer);
+    border: 1px solid $edge_strong; border-radius: 10px; padding: 6px; }
+QMenu::item { border-radius: 7px; padding: 7px 18px; }
+QMenu::item:selected { background: $glow_soft; color: $text; }
+QMenu::separator { background: $edge; }
+QToolTip { background: $layer2; color: $text; border: 1px solid $glow; border-radius: 8px; padding: 6px 10px; }
+#InfoBanner, #OfflineBanner { border-radius: 10px; }
+
+/* panels */
+QWidget#NavColumn, QScrollArea#PanelNav, QWidget#NavBody { background: $layer; }
+QWidget#NavColumn { border-right: 1px solid $edge; }
+QPushButton#NavItem { border-radius: 9px; border-left: none; margin: 1px 6px; padding: 8px 12px; }
+QPushButton#NavItem:hover { background: $hi; }
+QPushButton#NavItem:checked { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $glow_soft, stop:1 $sheen);
+    border: 1px solid $edge; border-left: 2px solid $interactive; }
+QPushButton#ToolChip { border: 1px solid $edge; background: $sheen; }
+QPushButton#ToolChip:hover { background: $hi2; }
+QPushButton#ToolChip:checked { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $button, stop:1 $interactive);
+    border: 1px solid $glow; }
+#DockTitle { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $layer2, stop:1 $bg); border-bottom: 1px solid $edge; }
+#DockTitle QToolButton { border-radius: 8px; }
+QDockWidget[detached="true"] { border: 1px solid $glow; }
+QTabWidget > QTabBar::tab { border-bottom: 2px solid transparent; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+QTabWidget > QTabBar::tab:hover:!selected { background: $sheen; border-bottom: 2px solid $edge_strong; }
+QTabWidget > QTabBar::tab:selected { background: $glow_faint; border-bottom: 2px solid $interactive; }
+
+/* controls: soft rounded glass fields and buttons */
+QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QComboBox {
+    background: $field; border: 1px solid $edge; border-radius: 9px; }
+QLineEdit:hover, QSpinBox:hover, QComboBox:hover { border: 1px solid $edge_strong; }
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus { border: 1px solid $glow; }
+QComboBox QAbstractItemView { border: 1px solid $edge_strong; border-radius: 8px; }
+QComboBox QAbstractItemView::item { border-radius: 6px; }
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected { background: $glow_soft; }
+QPushButton { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $secondary_hover, stop:1 $secondary);
+    color: $text; border: 1px solid $edge; border-radius: 9px; padding: 8px 18px; }
+QPushButton:hover { background: $secondary_hover; border: 1px solid $edge_strong; }
+QPushButton:focus { border: 1px solid $glow; padding: 8px 18px; }
+QPushButton:disabled { background: $layer2; border: 1px solid $edge; }
+QPushButton#Primary { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $button, stop:1 $interactive);
+    color: #ffffff; border: 1px solid $glow; }
+QPushButton#Primary:hover { background: $button_hover; }
+QPushButton#Danger { border-radius: 9px; border: 1px solid rgba(255, 120, 120, 90); }
+QPushButton#Segment { border-radius: 8px; }
+QPushButton#Segment:checked { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 $button, stop:1 $interactive); }
+QCheckBox::indicator { border-radius: 5px; border: 1.5px solid $strong; }
+QCheckBox::indicator:checked { background: $interactive; border-color: $interactive; }
+#FindBar { border: 1px solid $glow_soft; border-radius: 12px; }
+#FindBar QToolButton { border-radius: 6px; }
+QLabel#LinkBubble { background: $layer2; border: 1px solid $edge; border-radius: 9px; }
+
+/* data stays solid and high-contrast: glass is for the frame, not the evidence */
+QTreeWidget, QTableView, QListWidget { border: 1px solid $edge; border-radius: 12px; }
+QListWidget::item { border-radius: 6px; }
+QTreeWidget::item, QTreeView::item, QTableView::item { border-radius: 0; }
+QTreeWidget::item:hover, QListWidget::item:hover, QTableView::item:hover { background: $sheen; }
+QTreeWidget::item:selected, QListWidget::item:selected, QTableView::item:selected { background: $glow_soft; color: $text; }
+QHeaderView::section { color: $muted; letter-spacing: 0.3px; }
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: $edge_strong; border-radius: 4px; }
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: $glow; }
+QStatusBar { background: $layer; border-top: 1px solid $edge; }
+
+/* dialogs: glass card with a glowing rim; What's new header carries the scale texture */
+QMessageBox, QDialog#ClearDataDialog, QDialog#ConfirmDialog { border: 1px solid $glow_soft; }
+#WnHead { background-color: $layer; background-image: url("$scales"); border-bottom: 1px solid $glow_soft; }
 """)
 
 

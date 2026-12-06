@@ -6,6 +6,13 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Dragonglass theme.** A new glass look made for Wyrm: smoked obsidian layers, rounded floating surfaces, a
+  faint dragon-scale texture in the tab strip and an accent glow that follows your team mode — frost-cyan in Blue
+  team, and the whole glass warms to ember in Red team. Data views stay solid and high-contrast. Choose it in
+  ⋮ → Theme → Dragonglass, or Settings → General → Theme.
+- **A clearer What's new.** The update window now groups changes into New, Improved, Security and Fixed, with
+  a count for each, an area tag, a bold headline and a readable description for every change, plus a link to the
+  full release notes.
 - New scanner check: JWTs signed with a weak or well-known HMAC secret (HS256/384/512). The key is cracked offline
   against a built-in wordlist — no extra requests are sent to the target — and a hit is reported as high severity
   with remediation guidance.

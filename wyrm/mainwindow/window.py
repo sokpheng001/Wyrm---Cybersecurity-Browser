@@ -101,7 +101,7 @@ class MainWindow(
         secretstore.migrate(self.settings)
         triage.migrate_model_setting(self.settings)
         self.theme_mode = self.settings.value("theme", "system")
-        if self.theme_mode not in ("dark", "light", "hacker", "system"):
+        if self.theme_mode not in ("dark", "light", "hacker", "dragonglass", "system"):
             self.theme_mode = "system"
         self.mode = self.settings.value("mode", "blue")  # blue (defensive) | red (offensive)
         if self.mode not in ("blue", "red"):
