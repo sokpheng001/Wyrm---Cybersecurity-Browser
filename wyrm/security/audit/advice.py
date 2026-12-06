@@ -65,6 +65,12 @@ ADVICE = {
     "graphql-introspection": ("Disable GraphQL introspection in production, and enforce query depth/complexity "
                               "limits and field-level authorization so the schema and data aren't freely mapped.",
                               ["https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html"]),
+    "graphql-batching": ("Enforce rate limiting on the number of operations and aliases per request, not just per "
+                         "HTTP request: cap query depth/complexity and alias/batch count, disable array batching if "
+                         "unused, and apply account-protection (lockout/throttling) on authentication and OTP "
+                         "mutations so batched or aliased attempts can't bypass it.",
+                         ["https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
+                          "https://portswigger.net/web-security/graphql"]),
     "host-header": ("Don't build absolute URLs from the incoming Host / X-Forwarded-Host. Use a configured "
                     "canonical hostname, and validate the Host header against an allow-list of expected domains.",
                     ["https://portswigger.net/web-security/host-header"]),

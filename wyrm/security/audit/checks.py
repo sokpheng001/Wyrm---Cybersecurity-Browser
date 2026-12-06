@@ -509,6 +509,53 @@ class GraphqlIntrospection:
         return None
 
 
+class GraphqlBatching:
+    """GraphQL batching / alias amplification (request-level): if a GraphQL endpoint runs many operations in one
+    HTTP request — an array of queries ("batching") or many aliased copies of a field in one query — an attacker
+    can pack hundreds of attempts into a single request, bypassing per-request rate limiting and account
+    protection (credential stuffing, OTP/2FA brute force, resource exhaustion). The probes use only the universal
+    `__typename` meta-field, so no real data is read and no mutation is run."""
+
+    key, title, severity = "graphql-batching", "GraphQL batching / alias amplification enabled", "low"
+    _ALIAS = '{"query":"{wyrmA:__typename wyrmB:__typename}"}'
+    _BATCH = '[{"query":"{__typename}"},{"query":"{__typename}"}]'
+
+    def _finding(self, url, resp, payload, evidence):
+        return {"check": self.key, "title": self.title, "severity": self.severity, "confidence": "firm",
+                "loc": "request", "param": "", "payload": payload, "evidence": evidence,
+                "status": resp.get("status"), "url": url}
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        import json
+        b = body if isinstance(body, str) else ""
+        looks_gql = "graphql" in url.lower() or '"query"' in b or bool(re.search(r"\b(query|mutation)\s*[\({]", b))
+        if not looks_gql or (method or "").upper() != "POST":   # GraphQL calls are POSTs; avoid probing on GET
+            return None
+        hdr = {**headers, "Content-Type": "application/json"}
+        # 1) array batching — the strongest signal: one request returns an array of N independent results
+        r = send(url, hdr, self._BATCH)
+        if r and r.get("status") == 200:
+            try:
+                data = json.loads(str(r.get("text", "")))
+            except Exception:  # noqa: BLE001
+                data = None
+            if isinstance(data, list) and len(data) >= 2 and all(isinstance(x, dict) for x in data):
+                return self._finding(url, r, self._BATCH,
+                    "The endpoint executed an array of 2 operations in one HTTP request (query batching) — an "
+                    "attacker can pack many attempts into a single request to bypass per-request rate limiting "
+                    "(credential stuffing, OTP/2FA brute force).")
+        # 2) alias amplification — two aliased copies of a field run in one query and both results come back
+        r2 = send(url, hdr, self._ALIAS)
+        if r2 and r2.get("status") == 200:
+            text = str(r2.get("text", ""))
+            if '"wyrmA"' in text and '"wyrmB"' in text:
+                return self._finding(url, r2, self._ALIAS,
+                    "A single query ran two aliased copies of a field and both results were returned (alias "
+                    "amplification) — an attacker can alias one operation hundreds of times to bypass "
+                    "per-request rate limiting.")
+        return None
+
+
 class HostHeaderInjection:
     """Host header injection (request-level): many apps build absolute URLs (password-reset links, redirects,
     cached asset URLs) from the incoming Host / X-Forwarded-Host. If an attacker-controlled host is reflected in
@@ -1031,7 +1078,7 @@ def standard(time_based: bool = True) -> list:
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
-            HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), Xxe(), Ssrf(),
+            HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), GraphqlBatching(), Xxe(), Ssrf(),
             CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), JwtWeakSecret(),
             WebCacheDeception(), McpToolExposure()]

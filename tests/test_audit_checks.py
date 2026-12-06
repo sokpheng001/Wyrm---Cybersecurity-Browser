@@ -368,6 +368,52 @@ def test_graphql_check_skips_get_and_non_graphql():
     assert c.run_request("POST", "https://api.test/users", {}, '{"name":"x"}', _gql_send(True), None, "abc") is None
 
 
+def _gql_batch_send(batching=False, aliasing=False):
+    def send(url, headers, body):
+        if body and body.lstrip().startswith("["):   # array batching probe
+            text = ('[{"data":{"__typename":"Query"}},{"data":{"__typename":"Query"}}]' if batching
+                    else '{"errors":[{"message":"batching disabled"}]}')
+            return {"status": 200, "headers": {}, "text": text, "url": url}
+        if body and "wyrmA" in body:                  # alias amplification probe
+            text = ('{"data":{"wyrmA":"Query","wyrmB":"Query"}}' if aliasing
+                    else '{"errors":[{"message":"too many aliases"}]}')
+            return {"status": 200, "headers": {}, "text": text, "url": url}
+        return {"status": 200, "headers": {}, "text": "{}", "url": url}
+    return send
+
+
+def test_graphql_batching_detected():
+    c = chk.GraphqlBatching()
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
+                      _gql_batch_send(batching=True), baseline=None, rand="abc")
+    assert f is not None and f["check"] == "graphql-batching" and "batching" in f["evidence"]
+
+
+def test_graphql_alias_amplification_detected():
+    c = chk.GraphqlBatching()
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
+                      _gql_batch_send(batching=False, aliasing=True), baseline=None, rand="abc")
+    assert f is not None and f["check"] == "graphql-batching" and "alias" in f["evidence"]
+
+
+def test_graphql_batching_clean_when_both_disabled():
+    c = chk.GraphqlBatching()
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
+                      _gql_batch_send(batching=False, aliasing=False), baseline=None, rand="abc")
+    assert f is None
+
+
+def test_graphql_batching_skips_get_and_non_graphql():
+    c = chk.GraphqlBatching()
+    assert c.run_request("GET", "https://api.test/graphql", {}, "", _gql_batch_send(True, True), None, "abc") is None
+    assert c.run_request("POST", "https://api.test/users", {}, '{"name":"x"}',
+                         _gql_batch_send(True, True), None, "abc") is None
+
+
+def test_graphql_batching_registered():
+    assert any(getattr(c, "key", "") == "graphql-batching" for c in chk.standard(True))
+
+
 def _mcp_send(exposed=True):
     def send(url, headers, body):
         if exposed and body and "tools/list" in body:

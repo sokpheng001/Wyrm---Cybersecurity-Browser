@@ -136,7 +136,8 @@ Scope-gated, concurrent and rate-limited; results stream into **Findings**.
 reflected XSS · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
 open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS misconfiguration
 &amp; **allow-list bypass** · host-header injection · **web cache poisoning** (unkeyed-header reflection into a
-cacheable response) · GraphQL introspection · **MCP unauthenticated tool
+cacheable response) · GraphQL introspection · **GraphQL batching / alias amplification** (rate-limit bypass for
+credential stuffing &amp; OTP brute force) · **MCP unauthenticated tool
 enumeration** (OWASP LLM08 excessive agency) · **web cache deception** · dangerous HTTP methods · CSRF-enforcement ·
 JWT `alg:none` · **JWT weak/known signing secret** (offline HS256/384/512 key check — reproduces the token
 signature against framework-default/common secrets, no request to the target) · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
