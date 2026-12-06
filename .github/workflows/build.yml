@@ -8,13 +8,9 @@
 # (.dmg) and Linux (.tar.gz). Only if ALL builds succeed is it released. The version shown to users comes from
 # wyrm/__init__.py (e.g. 0.0.1); each release also gets a build number (the GitHub run number, always
 # increasing), so installed copies see a newer build of the same version and show "Update".
-# The release replaces the previous one, so only the newest stays. Put "[skip release]" in a commit message to skip,
-# or run it manually from the Actions tab ("Build installers").
-#
-# Weekly release cadence: to avoid prompting users to update after every feature, push the week's work to
-# wyrm-browser with "[skip release]" in each commit (stored, but not built/released). The scheduled run below
-# then builds and releases the accumulated HEAD once every Saturday 00:00 Asia/Seoul (midnight) — so users update
-# weekly, not daily. (A schedule/manual run has no commit message, so it always builds, regardless of "[skip release]".)
+# The release replaces the previous one, so only the newest stays. Every push builds and releases (nothing is
+# skipped). A weekly scheduled run (Saturday 00:00 Asia/Seoul) also rebuilds HEAD, and it can be run manually from
+# the Actions tab ("Build installers").
 name: Build installers
 on:
   push:
@@ -29,7 +25,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   version:
-    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
