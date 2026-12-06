@@ -71,6 +71,11 @@ ADVICE = {
                          "mutations so batched or aliased attempts can't bypass it.",
                          ["https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
                           "https://portswigger.net/web-security/graphql"]),
+    "graphql-suggestions": ("Disable field suggestions / \"Did you mean\" hints in the production GraphQL server "
+                            "(most libraries have a flag to turn them off), alongside disabling introspection and "
+                            "enforcing field-level authorization, so the schema can't be reconstructed from errors.",
+                            ["https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html",
+                             "https://portswigger.net/web-security/graphql"]),
     "host-header": ("Don't build absolute URLs from the incoming Host / X-Forwarded-Host. Use a configured "
                     "canonical hostname, and validate the Host header against an allow-list of expected domains.",
                     ["https://portswigger.net/web-security/host-header"]),

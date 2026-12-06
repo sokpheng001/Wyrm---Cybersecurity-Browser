@@ -414,6 +414,42 @@ def test_graphql_batching_registered():
     assert any(getattr(c, "key", "") == "graphql-batching" for c in chk.standard(True))
 
 
+def _gql_suggest_send(suggests=False):
+    def send(url, headers, body):
+        if body and "__typenam" in body and "__typename" not in body:   # the misspelled-field probe
+            text = ('{"errors":[{"message":"Cannot query field \\"__typenam\\" on type \\"Query\\". '
+                    'Did you mean \\"__typename\\"?"}]}' if suggests
+                    else '{"errors":[{"message":"Cannot query field \\"__typenam\\" on type \\"Query\\"."}]}')
+            return {"status": 200, "headers": {}, "text": text, "url": url}
+        return {"status": 200, "headers": {}, "text": "{}", "url": url}
+    return send
+
+
+def test_graphql_suggestions_detected():
+    c = chk.GraphqlSuggestions()
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
+                      _gql_suggest_send(suggests=True), baseline=None, rand="abc")
+    assert f is not None and f["check"] == "graphql-suggestions"
+
+
+def test_graphql_suggestions_clean_when_disabled():
+    c = chk.GraphqlSuggestions()
+    f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
+                      _gql_suggest_send(suggests=False), baseline=None, rand="abc")
+    assert f is None
+
+
+def test_graphql_suggestions_skips_get_and_non_graphql():
+    c = chk.GraphqlSuggestions()
+    assert c.run_request("GET", "https://api.test/graphql", {}, "", _gql_suggest_send(True), None, "abc") is None
+    assert c.run_request("POST", "https://api.test/users", {}, '{"name":"x"}',
+                         _gql_suggest_send(True), None, "abc") is None
+
+
+def test_graphql_suggestions_registered():
+    assert any(getattr(c, "key", "") == "graphql-suggestions" for c in chk.standard(True))
+
+
 def _mcp_send(exposed=True):
     def send(url, headers, body):
         if exposed and body and "tools/list" in body:

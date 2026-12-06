@@ -556,6 +556,33 @@ class GraphqlBatching:
         return None
 
 
+class GraphqlSuggestions:
+    """GraphQL field-suggestion leakage (request-level): even with introspection disabled, many GraphQL servers
+    answer a misspelled field with a "Did you mean …?" suggestion. An attacker can walk these hints to
+    reconstruct the schema field by field ("clairvoyance"), undoing the protection of disabling introspection.
+    The probe sends one query with a deliberately misspelled meta-field — it reads no data."""
+
+    key, title, severity = "graphql-suggestions", "GraphQL field suggestions enabled (schema leak)", "low"
+    _PROBE = '{"query":"{__typenam}"}'   # near-miss of __typename (exists on every type) -> triggers a suggestion
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        b = body if isinstance(body, str) else ""
+        looks_gql = "graphql" in url.lower() or '"query"' in b or bool(re.search(r"\b(query|mutation)\s*[\({]", b))
+        if not looks_gql or (method or "").upper() != "POST":   # GraphQL calls are POSTs; avoid probing on GET
+            return None
+        r = send(url, {**headers, "Content-Type": "application/json"}, self._PROBE)
+        if not r:
+            return None
+        if "did you mean" in str(r.get("text", "")).lower():
+            return {"check": self.key, "title": self.title, "severity": self.severity, "confidence": "firm",
+                    "loc": "request", "param": "", "payload": self._PROBE,
+                    "evidence": "The GraphQL endpoint answered a misspelled field with a \"Did you mean …?\" "
+                                "suggestion — an attacker can use these hints to reconstruct the schema field by "
+                                "field even with introspection disabled (schema 'clairvoyance').",
+                    "status": r.get("status"), "url": url}
+        return None
+
+
 class HostHeaderInjection:
     """Host header injection (request-level): many apps build absolute URLs (password-reset links, redirects,
     cached asset URLs) from the incoming Host / X-Forwarded-Host. If an attacker-controlled host is reflected in
@@ -1078,7 +1105,8 @@ def standard(time_based: bool = True) -> list:
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
             NoSqlInjection(), LdapInjection(), XpathInjection(), Ssti(), PathTraversal(), OpenRedirect(),
             CrlfInjection(), CorsMisconfig(), CorsTrustedOriginBypass(),
-            HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), GraphqlBatching(), Xxe(), Ssrf(),
+            HostHeaderInjection(), WebCachePoisoning(), GraphqlIntrospection(), GraphqlBatching(),
+            GraphqlSuggestions(), Xxe(), Ssrf(),
             CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), JwtWeakSecret(),
             WebCacheDeception(), McpToolExposure()]
