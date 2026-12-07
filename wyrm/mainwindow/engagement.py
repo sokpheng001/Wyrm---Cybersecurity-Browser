@@ -16,7 +16,6 @@ from ..dialogs import EngagementDialog, FindingDialog
 from ..scheme import SCHEME
 from ..security import rewrite
 from ..browser.scripts import CAPTURE_JS, FINGERPRINT_JS, PAGEHOOK_JS, YOUTUBE_JS
-from ..ui.common import HOME
 
 
 def _geo_js(mode: str, lat: float, lon: float) -> str:
@@ -154,29 +153,18 @@ class EngagementMixin:
     def save_rules(self):
         self.settings.setValue(self._rules_key(), self.rules.dump())
 
-    def set_engagement(self, eng, reopen=True, keep_tabs=False):
-        """Make `eng` the active engagement. Switching to another engagement normally starts its isolated session
-        (tabs closed, fresh home tab). keep_tabs=True — used right after creating an engagement, i.e. when the user
-        has just defined a scope for what they're looking at — keeps every open tab exactly as it is (no reload,
-        nothing closed); only tabs opened from now on use the engagement's isolated profile."""
+    def set_engagement(self, eng, reopen=True):
+        """Make `eng` the active engagement (None = personal browsing). Open tabs are always kept exactly as they
+        are — no reload, nothing closed — when you create, switch to or leave an engagement; tabs opened from now
+        on use the active engagement's isolated profile (its own cookies, logins and storage)."""
         same = (eng.id if eng else 0) == (self.engagement.id if self.engagement else 0)
         self.engagement = eng
         self.settings.setValue("engagement", eng.id if eng else 0)
         self._load_rules()
-        if not same and reopen and keep_tabs:
+        if not same and reopen:
             self.profile = self._profile_for(eng)   # new tabs: the engagement's own cookies/storage
-            self.toast(f"Engagement '{eng.name}' is active — your open tabs are kept; "
-                       "new tabs use its isolated session." if eng else "Switched to personal browsing")
-        elif not same and reopen:
-            # each engagement has its own cookie jar / storage, so its tabs live in their own profile
-            self.profile = self._profile_for(eng)
-            self.tabbar.blockSignals(True)
-            while self.tabbar.count():
-                self._remove_tab(0)
-            self.tabbar.blockSignals(False)
-            self.security.traffic.model.clear()
-            self.new_tab(QUrl(HOME))
-            self.toast(f"Switched to {'engagement ' + eng.name if eng else 'personal browsing'} (isolated session)")
+            self.toast(f"Switched to engagement '{eng.name}' — open tabs kept; new tabs use its isolated session."
+                       if eng else "Switched to personal browsing — open tabs kept.")
         self._refresh_engagement_ui()
 
     def _refresh_engagement_ui(self):
@@ -209,7 +197,7 @@ class EngagementMixin:
         from ..security.store import Engagement
         d = EngagementDialog(self, Engagement(0, "", scope=list(scope or [])))
         if d.exec():
-            self.set_engagement(self.store.save_engagement(d.e), keep_tabs=True)   # no reload, no closed tabs
+            self.set_engagement(self.store.save_engagement(d.e))   # tabs are kept: no reload, nothing closed
             return True
         self._refresh_engagement_ui()
         return False
