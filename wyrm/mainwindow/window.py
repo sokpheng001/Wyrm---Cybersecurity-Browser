@@ -103,8 +103,7 @@ class MainWindow(
         migrate_restore_default(self.settings)   # reopening last session's tabs is now the default
         triage.migrate_model_setting(self.settings)
         self.theme_mode = self.settings.value("theme", "system")
-        if self.theme_mode not in ("dark", "light", "hacker", "dragonglass", "dragonglass-light",
-                                   "dragonglass-square", "dragonglass-square-light", "system"):
+        if self.theme_mode not in ("dark", "light", "hacker", "system"):
             self.theme_mode = "system"
         self.mode = self.settings.value("mode", "blue")  # blue (defensive) | red (offensive)
         if self.mode not in ("blue", "red"):

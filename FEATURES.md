@@ -45,10 +45,7 @@
   straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
-- **Themes** — Light, Dark, Follow-system, **Hacker** (pro dark), and the **Dragonglass** frosted-glass look
-  in four variants: **Rounded** (softly-rounded cards) and **Square** (IBM Carbon, no rounded corners), each in
-  **dark** and **light (frosted-white)**. Every glass variant adds an ambient accent glow and honours the
-  Blue/Red team mode accent.
+- **Themes** — Light, Dark, Follow-system, and **Hacker** (pro dark); each honours the Blue/Red team mode accent.
 - **Customize the start page** — rotating cybersecurity wallpapers, colour themes, your own image, or none.
 - **Update button** (top-right) — appears only when a newer release is published.
 - **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
