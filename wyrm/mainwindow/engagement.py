@@ -154,12 +154,20 @@ class EngagementMixin:
     def save_rules(self):
         self.settings.setValue(self._rules_key(), self.rules.dump())
 
-    def set_engagement(self, eng, reopen=True):
+    def set_engagement(self, eng, reopen=True, keep_tabs=False):
+        """Make `eng` the active engagement. Switching to another engagement normally starts its isolated session
+        (tabs closed, fresh home tab). keep_tabs=True — used right after creating an engagement, i.e. when the user
+        has just defined a scope for what they're looking at — keeps every open tab exactly as it is (no reload,
+        nothing closed); only tabs opened from now on use the engagement's isolated profile."""
         same = (eng.id if eng else 0) == (self.engagement.id if self.engagement else 0)
         self.engagement = eng
         self.settings.setValue("engagement", eng.id if eng else 0)
         self._load_rules()
-        if not same and reopen:
+        if not same and reopen and keep_tabs:
+            self.profile = self._profile_for(eng)   # new tabs: the engagement's own cookies/storage
+            self.toast(f"Engagement '{eng.name}' is active — your open tabs are kept; "
+                       "new tabs use its isolated session." if eng else "Switched to personal browsing")
+        elif not same and reopen:
             # each engagement has its own cookie jar / storage, so its tabs live in their own profile
             self.profile = self._profile_for(eng)
             self.tabbar.blockSignals(True)
@@ -195,12 +203,13 @@ class EngagementMixin:
         self._update_scope_badge()
         self._set_window_title(self.current_view().title() if self.current_view() else "")
 
-    def _create_engagement(self) -> bool:
-        """Open the New-engagement dialog; return True if one was created and selected. Shared by the toolbar
-        picker and the 'Create engagement…' shortcut in the add-finding message (L-5)."""
-        d = EngagementDialog(self)
+    def _create_engagement(self, scope: list[str] | None = None) -> bool:
+        """Open the New-engagement dialog (scope optionally pre-filled); return True if one was created and
+        selected. Shared by the toolbar picker, 'Add this site to scope' and the add-finding message (L-5)."""
+        from ..security.store import Engagement
+        d = EngagementDialog(self, Engagement(0, "", scope=list(scope or [])))
         if d.exec():
-            self.set_engagement(self.store.save_engagement(d.e))
+            self.set_engagement(self.store.save_engagement(d.e), keep_tabs=True)   # no reload, no closed tabs
             return True
         self._refresh_engagement_ui()
         return False
@@ -228,13 +237,14 @@ class EngagementMixin:
     def add_current_to_scope(self):
         """Add the current page's host to the active engagement's scope (pentest workflow helper)."""
         eng = self.engagement
-        if not eng:
-            self.toast("No active engagement — create or pick one first (engagement selector, top-left).", 4000)
-            return
         v = self.current_view()
         host = v.url().host() if v and v.url().scheme() in ("http", "https") else ""
         if not host:
             self.toast("Open an http(s) page to add its host to scope.", 3000)
+            return
+        if not eng:
+            # no engagement yet: open New engagement with this site already in the scope (tabs stay as they are)
+            self._create_engagement([host])
             return
         if host in eng.scope:
             self.toast(f"{host} is already in scope.", 3000)

@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Setting a scope no longer resets your tabs.** Creating an engagement keeps every open tab exactly as it is —
+  no reload, nothing closed; new tabs use the engagement's isolated session. "Add this site to engagement scope"
+  with no engagement yet now opens New engagement with the site already in the scope. (Switching between existing
+  engagements still starts that engagement's clean, isolated session.)
 - **Your tabs come back.** Wyrm now reopens the tabs you had open last time by default. Prefer a clean start?
   Settings → General → On startup → "Start fresh with the home page", and previous tabs are never kept after you
   close the browser. Tor and private windows are never saved. After restarting to install an update, your tabs

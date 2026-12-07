@@ -1,0 +1,35 @@
+"""Creating an engagement (defining a scope) keeps the open tabs; switching engagements starts a clean session."""
+from types import SimpleNamespace
+
+from wyrm.mainwindow.engagement import EngagementMixin
+
+
+class _Win(EngagementMixin):
+    def __init__(self):
+        self.engagement = None
+        self.settings = SimpleNamespace(setValue=lambda *a: None)
+        self.removed, self.opened, self.toasts = 0, [], []
+        self.tabbar = SimpleNamespace(count=lambda: 2 - self.removed, blockSignals=lambda b: None)
+        self.security = SimpleNamespace(traffic=SimpleNamespace(model=SimpleNamespace(clear=lambda: None)))
+        self.profile = "personal"
+
+    def _load_rules(self): pass
+    def _profile_for(self, eng): return f"profile-{eng.id}"
+    def _refresh_engagement_ui(self): pass
+    def toast(self, msg, *a): self.toasts.append(msg)
+    def _remove_tab(self, i): self.removed += 1
+    def new_tab(self, url): self.opened.append(url)
+
+
+def test_new_engagement_keeps_tabs_without_reload():
+    w = _Win()
+    w.set_engagement(SimpleNamespace(id=7, name="ACME"), keep_tabs=True)
+    assert w.removed == 0 and w.opened == []          # nothing closed, nothing reopened
+    assert w.profile == "profile-7"                   # new tabs use the engagement's isolated profile
+    assert "kept" in w.toasts[-1]
+
+
+def test_switching_engagement_still_isolates():
+    w = _Win()
+    w.set_engagement(SimpleNamespace(id=7, name="ACME"))
+    assert w.removed == 2 and len(w.opened) == 1
