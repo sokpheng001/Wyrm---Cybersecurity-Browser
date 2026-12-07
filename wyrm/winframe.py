@@ -27,7 +27,9 @@ GWL_STYLE = -16
 WS_CAPTION, WS_THICKFRAME, WS_SYSMENU, WS_MINIMIZEBOX, WS_MAXIMIZEBOX = 0x00C00000, 0x00040000, 0x00080000, 0x00020000, 0x00010000
 SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020  # NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
 SM_CXSIZEFRAME, SM_CXPADDEDBORDER = 32, 92
-DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWA_BORDER_COLOR = 33, 2, 34
+DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR = 33, 2, 34, 35
+GCLP_HBRBACKGROUND = -10
+_brushes: dict[int, int] = {}   # hwnd -> our background brush (deleted when replaced)
 
 
 class MARGINS(ctypes.Structure):
@@ -66,11 +68,40 @@ def force_frame_recalc(win):
 
 
 def set_border_color(win, color: str):
+    """Paint everything native that can show around/behind our title bar in the title-bar colour, so no white
+    line appears at the top (notably while resizing): the DWM border, the DWM caption colour (Windows 11 tints
+    the leftover top frame line with it — white by default) and the window's own background brush (what Windows
+    fills newly exposed areas with during a live resize, before Qt repaints)."""
     if not IS_WINDOWS:
         return
+    hwnd = int(win.winId())
     c = color.lstrip("#")
-    colorref = ctypes.c_uint(int(c[4:6] + c[2:4] + c[0:2], 16))  # 0x00BBGGRR
-    ctypes.windll.dwmapi.DwmSetWindowAttribute(int(win.winId()), DWMWA_BORDER_COLOR, ctypes.byref(colorref), 4)
+    bgr = int(c[4:6] + c[2:4] + c[0:2], 16)   # COLORREF is 0x00BBGGRR
+    colorref = ctypes.c_uint(bgr)
+    dwm = ctypes.windll.dwmapi
+    dwm.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ctypes.byref(colorref), 4)
+    dwm.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(colorref), 4)   # no-op before Win11
+    _set_background_brush(hwnd, bgr)
+
+
+def _set_background_brush(hwnd: int, bgr: int) -> None:
+    try:
+        user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+        gdi32.CreateSolidBrush.restype = ctypes.c_void_p
+        brush = gdi32.CreateSolidBrush(ctypes.c_uint(bgr))
+        if not brush:
+            return
+        set_class = getattr(user32, "SetClassLongPtrW", None) or user32.SetClassLongW
+        set_class.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+        set_class.restype = ctypes.c_void_p
+        set_class(hwnd, GCLP_HBRBACKGROUND, brush)
+        old = _brushes.pop(hwnd, None)
+        _brushes[hwnd] = brush
+        if old:
+            gdi32.DeleteObject(ctypes.c_void_p(old))
+        user32.InvalidateRect(wintypes.HWND(hwnd), None, True)
+    except Exception:  # noqa: BLE001 - cosmetic only; never break the window over a background brush
+        pass
 
 
 def native_event(win, event_type, message, is_caption) -> tuple[bool, int] | None:

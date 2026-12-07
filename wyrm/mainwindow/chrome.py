@@ -795,7 +795,7 @@ class ChromeMixin:
         super().showEvent(e)
         if winframe.IS_WINDOWS and not getattr(self, "_frame_installed", False):
             self._frame_installed = True
-            winframe.install(self, theme.PALETTES[self.theme_name]["shell"])
+            winframe.install(self, theme.resolve_palette(self.theme_name, self.mode)["shell"])
             # The window was already shown with Qt's frameless geometry when the native caption/frame styles
             # were added, so Qt still lays it out with stale frame margins (a dark band above the tab strip)
             # until the first resize/maximize. Nudge the size once so Qt re-measures the client area now.
