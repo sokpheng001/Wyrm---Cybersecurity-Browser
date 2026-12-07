@@ -162,6 +162,20 @@ _CC_PREFIX = re.compile(r"^(feat|fix|perf|chore|docs|test|tests|style|ci|build|r
                         r"(\([^)]*\))?!?:\s*", re.I)
 
 
+def _bundled_build_changes() -> str | None:
+    """Raw text of wyrm/_buildchanges.txt (this build's commits since the previous release, written at build
+    time), or None when it isn't bundled — i.e. a source/dev run."""
+    from pathlib import Path
+    for base in (getattr(sys, "_MEIPASS", None), Path(__file__).resolve().parent.parent):
+        if not base:
+            continue
+        try:
+            return (Path(base) / "wyrm" / "_buildchanges.txt").read_text(encoding="utf-8-sig")
+        except OSError:
+            continue
+    return None
+
+
 def _per_build_changes(limit: int) -> list[str]:
     """This build's own change list, bundled as wyrm/_buildchanges.txt (commit subjects written at build time).
     Returns user-facing lines (feat/fix/perf), de-conventional-ized — so each build shows its real changes,
@@ -197,8 +211,8 @@ def _per_build_changes(limit: int) -> list[str]:
 def current_changes(limit: int = 20) -> list[str]:
     """'What's new' bullet lines: this build's own changes if bundled, else the CHANGELOG section for the version."""
     per_build = _per_build_changes(limit)
-    if per_build:
-        return per_build
+    if per_build or _bundled_build_changes() is not None:
+        return per_build   # a built app shows only ITS changes — never the same static CHANGELOG list again
     from pathlib import Path
     from . import __version__
     txt = None
@@ -287,7 +301,8 @@ def _cap(s: str) -> str:
 def rich_changes(limit: int = 20) -> list[dict]:
     """This build's changes as dicts {kind, area, title, body} for the What's new dialog. kind is one of
     'new' | 'improved' | 'fixed' | 'security'. Uses the bundled per-build commit list (conventional-commit type ->
-    kind, scope -> area tag) and falls back to the CHANGELOG section for the version."""
+    kind, scope -> area tag). Only a source/dev run (no bundled list) falls back to the CHANGELOG section;
+    a built app never repeats that static list, so each update shows what actually changed in it."""
     from pathlib import Path
     out: list[dict] = []
     seen: set[str] = set()
@@ -313,9 +328,8 @@ def rich_changes(limit: int = 20) -> list[dict]:
                         "body": _cap(body)})
             if len(out) >= limit:
                 return out
-        if out:
-            return out
-    for c in _changelog_raw_bullets():
+        return out   # bundled list found: this build's own changes only (may be empty: maintenance build)
+    for c in _changelog_raw_bullets():   # source/dev run only
         title, body = _split_title(c)
         if title and title.lower() not in seen:
             seen.add(title.lower())

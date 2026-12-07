@@ -58,3 +58,12 @@ def test_glass_rounded_vs_square_corners(tmp_path):
     sq_radii = {r for r in re.findall(r"border-radius: ([^;]+)", square)}
     assert sq_radii == {"0"}, f"square glass must be all-0 corners, got {sq_radii}"
     assert "14px" in rounded and "8px" in rounded
+
+
+def test_built_app_never_repeats_the_static_changelog(tmp_path, monkeypatch):
+    """A build whose own commits are all behind-the-scenes (ci/docs/chore) shows no list — not the CHANGELOG."""
+    (tmp_path / "wyrm").mkdir()
+    (tmp_path / "wyrm" / "_buildchanges.txt").write_text("ci: tweak\ndocs: typo\n", encoding="utf-8")
+    monkeypatch.setattr(updater.sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert updater.rich_changes() == []
+    assert updater.current_changes() == []

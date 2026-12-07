@@ -50,6 +50,9 @@ jobs:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}   # empty = no code signing (see below)
     steps:
       - uses: actions/checkout@v7
+        # full history + tags: the build bundles "commits since the previous release" for the in-app What's new
+        # (a shallow clone can't see the previous release tag, so every build showed the same static list)
+        with: { fetch-depth: 0 }
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - name: Stamp version ${{ needs.version.outputs.version }} build ${{ needs.version.outputs.build }}

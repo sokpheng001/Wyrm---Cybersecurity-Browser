@@ -204,8 +204,8 @@ class MenuMixin:
                  ("security", "Security", "#b48cff"), ("fixed", "Fixed", "warning"))
 
     def _show_whats_new(self):
-        """The What's new dialog: a header with the version and a count per kind, then the changes grouped
-        (New / Improved / Security / Fixed) as cards — area tag, bold headline, readable detail underneath."""
+        """The What's new dialog: the version and a coloured-text count per kind, then this build's changes grouped
+        (New / Improved / Security / Fixed) — area, bold headline and readable detail per change, no badges."""
         from html import escape
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QPixmap
@@ -215,7 +215,12 @@ class MenuMixin:
         p = theme.resolve_palette(getattr(self, "theme_name", "dark"), getattr(self, "mode", "blue"))
         items = updater.rich_changes()
 
+        bgh = p["bg"].lstrip("#")
+        light = (0.299 * int(bgh[0:2], 16) + 0.587 * int(bgh[2:4], 16) + 0.114 * int(bgh[4:6], 16)) > 160
+
         def colour(key):
+            if light and key == "warning":
+                return "#8e6a00"   # readable amber on light backgrounds (the yellow is too faint as text)
             return key if key.startswith("#") else p.get(key, p["interactive"])
 
         def rgba(hex_color, a):
@@ -233,16 +238,15 @@ class MenuMixin:
             QLabel#WnSub {{ font-size: 12.5px; color: {p['muted']}; }}
             QLabel#WnItemTitle {{ font-size: 14px; font-weight: 600; color: {p['text']}; }}
             QLabel#WnItemBody {{ font-size: 13px; color: {p['muted']}; }}
-            QLabel#WnArea {{ font-size: 11px; font-weight: 600; color: {p['muted']};
-                             background: {p['selected']}; border-radius: 0; padding: 1px 8px; }}
-            QLabel#WnSection {{ font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
+            QLabel#WnArea {{ font-size: 12px; font-weight: 600; color: {p['muted']}; padding-top: 2px; }}
+            QLabel#WnSection {{ font-size: 15px; font-weight: 600; }}
             QLabel#WnCount {{ font-size: 11px; color: {p['muted']}; }}
         """)
         outer = QVBoxLayout(d)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        # ---- header: logo, title, exact version, and a pill per kind with its count ----
+        # ---- header: logo, title, exact version, and the counts per kind as coloured text ----
         head = QWidget(objectName="WnHead")
         head.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         hl = QHBoxLayout(head)
@@ -262,18 +266,13 @@ class MenuMixin:
         ver = f"Wyrm Browser {__version__}" + (f"  ·  build {__build__}" if __build__ else "")
         tcol.addWidget(QLabel(ver, objectName="WnSub"))
         counts = {k: sum(1 for i in items if i["kind"] == k) for k, _, _ in self._WN_KINDS}
-        pills = QHBoxLayout()
-        pills.setSpacing(6)
-        pills.setContentsMargins(0, 8, 0, 0)
-        for k, label, key in self._WN_KINDS:
-            if counts[k]:
-                c = colour(key)
-                pill = QLabel(f"{counts[k]}  {label}")
-                pill.setStyleSheet(f"background: {rgba(c, 0.16)}; color: {c}; border: 1px solid {rgba(c, 0.35)};"
-                                   "border-radius: 0; padding: 2px 10px; font-size: 11.5px; font-weight: 600;")
-                pills.addWidget(pill)
-        pills.addStretch(1)
-        tcol.addLayout(pills)
+        summary = [f"<span style='color:{colour(key)}; font-weight:600'>{counts[k]} {label.lower()}</span>"
+                   for k, label, key in self._WN_KINDS if counts[k]]
+        if summary:   # plain coloured text, e.g. "13 new · 6 improved · 1 fixed" — no badges
+            sl = QLabel(f"<span style='color:{p['muted']}'>&nbsp;·&nbsp;</span>".join(summary))
+            sl.setTextFormat(Qt.TextFormat.RichText)
+            sl.setStyleSheet("font-size: 13px; padding-top: 6px;")
+            tcol.addWidget(sl)
         hl.addLayout(tcol, 1)
         outer.addWidget(head)
 
@@ -298,11 +297,7 @@ class MenuMixin:
                 sec = QHBoxLayout()
                 sec.setContentsMargins(0, 8 if bl.count() else 0, 0, 2)
                 sec.setSpacing(8)
-                dot = QLabel()
-                dot.setFixedSize(8, 8)
-                dot.setStyleSheet(f"background: {c}; border-radius: 4px;")
-                sec.addWidget(dot, 0, Qt.AlignmentFlag.AlignVCenter)
-                st = QLabel(label.upper(), objectName="WnSection")
+                st = QLabel(label, objectName="WnSection")
                 st.setStyleSheet(f"color: {c};")
                 sec.addWidget(st)
                 sec.addWidget(QLabel(str(len(group)), objectName="WnCount"))
@@ -321,7 +316,7 @@ class MenuMixin:
                         top = QHBoxLayout()
                         top.setSpacing(8)
                         if it["area"]:
-                            area = QLabel(it["area"], objectName="WnArea")
+                            area = QLabel(it["area"] + "  ·", objectName="WnArea")   # plain text prefix, no tag box
                             area.setTextFormat(Qt.TextFormat.PlainText)   # render ' and & literally, never as entities
                             top.addWidget(area, 0, Qt.AlignmentFlag.AlignTop)
                         if title:
@@ -341,7 +336,8 @@ class MenuMixin:
                         cl.addWidget(dl)
                     bl.addWidget(card)
         else:
-            lab = QLabel("This build has no listed changes.", objectName="WnItemBody")
+            lab = QLabel("This update brings behind-the-scenes fixes and stability improvements.",
+                         objectName="WnItemBody")
             lab.setWordWrap(True)
             bl.addWidget(lab)
         bl.addStretch(1)

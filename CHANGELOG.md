@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **What's new shows what's actually new.** Each update now lists only the changes since the previous release
+  (before, every update repeated the same list), with a cleaner look: counts and categories as plain coloured
+  text instead of badges.
 - **Engagements no longer reset your tabs.** Creating an engagement, switching to another one or going back to
   Personal keeps every open tab exactly as it is — no reload, nothing closed; new tabs use the active
   engagement's isolated session. "Add this site to engagement scope" with no engagement yet now opens New
