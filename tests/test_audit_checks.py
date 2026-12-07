@@ -614,6 +614,58 @@ def test_passive_flags_unsafe_url_referrer_policy():
     assert not any("Referrer-Policy" in f["title"] for f in safe)
 
 
+def test_passive_flags_bypassable_csp_gadget_host():
+    from wyrm.security.audit import passive
+    # A nonce-based CSP that also allow-lists a JSONP/AngularJS gadget host is bypassable.
+    out = passive.check_response(
+        "https://app.test/",
+        {"headers": {"content-type": "text/html",
+                     "content-security-policy": "script-src 'nonce-abc' https://ajax.googleapis.com; object-src 'none'; base-uri 'none'"},
+         "status": 200, "text": "<h1>hi</h1>"})
+    hit = [f for f in out if "gadget host" in f["title"]]
+    assert hit and hit[0]["severity"] == "medium"
+    assert "ajax.googleapis.com" in hit[0]["evidence"]
+
+
+def test_passive_csp_wildcard_covers_gadget_host():
+    from wyrm.security.audit import passive
+    out = passive.check_response(
+        "https://app.test/",
+        {"headers": {"content-type": "text/html",
+                     "content-security-policy": "script-src 'nonce-x' https://*.googleapis.com; object-src 'none'; base-uri 'none'"},
+         "status": 200, "text": "<p>x</p>"})
+    assert any("gadget host" in f["title"] for f in out)
+
+
+def test_passive_strict_dynamic_suppresses_gadget_finding():
+    from wyrm.security.audit import passive
+    # With 'strict-dynamic', host allow-list entries are ignored by supporting browsers — not bypassable that way.
+    out = passive.check_response(
+        "https://app.test/",
+        {"headers": {"content-type": "text/html",
+                     "content-security-policy": "script-src 'nonce-x' 'strict-dynamic' https://ajax.googleapis.com; object-src 'none'; base-uri 'none'"},
+         "status": 200, "text": "<p>x</p>"})
+    assert not any("gadget host" in f["title"] for f in out)
+
+
+def test_passive_flags_missing_object_src():
+    from wyrm.security.audit import passive
+    out = passive.check_response(
+        "https://app.test/",
+        {"headers": {"content-type": "text/html",
+                     "content-security-policy": "script-src 'nonce-abc'; base-uri 'none'"},
+         "status": 200, "text": "<h1>hi</h1>"})
+    obj = [f for f in out if "object-src" in f["title"]]
+    assert obj and obj[0]["severity"] == "low"
+    # default-src 'none' covers object-src, so no finding
+    ok = passive.check_response(
+        "https://app.test/",
+        {"headers": {"content-type": "text/html",
+                     "content-security-policy": "default-src 'none'; script-src 'nonce-abc'; base-uri 'none'"},
+         "status": 200, "text": "<h1>hi</h1>"})
+    assert not any("object-src" in f["title"] for f in ok)
+
+
 def test_passive_flags_private_ip_disclosure():
     from wyrm.security.audit import passive
     out = passive.check_response("https://app.test/status",

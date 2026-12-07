@@ -13,6 +13,43 @@ import re
 
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*")
 
+# Hosts commonly allow-listed in a CSP that nonetheless let an attacker run script despite the allow-list,
+# because they serve JSONP callbacks or framework libraries (AngularJS, etc.) usable as script gadgets. This is
+# the well-known "CSP is bypassable" class (Google CSP Evaluator parity). Using a nonce + 'strict-dynamic'
+# instead of a host allow-list avoids it. Kept short and high-confidence on purpose.
+_CSP_GADGET_HOSTS = (
+    "ajax.googleapis.com", "www.google.com", "apis.google.com", "www.googleapis.com",
+    "www.googletagmanager.com", "www.google-analytics.com", "accounts.google.com", "translate.google.com",
+    "cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com", "cdn.ampproject.org",
+    "stackpath.bootstrapcdn.com", "maxcdn.bootstrapcdn.com",
+)
+
+
+def _csp_host(src: str) -> str:
+    """Normalise one CSP source expression to a bare host, or '' for keywords / schemes / nonces / hashes."""
+    s = src.strip().strip("'")
+    if not s or s.startswith(("nonce-", "sha256-", "sha384-", "sha512-")):
+        return ""
+    if s in ("self", "none", "unsafe-inline", "unsafe-eval", "strict-dynamic", "unsafe-hashes", "report-sample"):
+        return ""
+    s = re.sub(r"^[a-z]+:", "", s)   # strip a scheme (https:/http:/data:)
+    s = s.lstrip("/")                # //host
+    s = s.split("/", 1)[0]           # drop any path
+    s = s.split(":", 1)[0]           # drop any port
+    return s.lower()
+
+
+def _csp_host_is_gadget(host: str) -> bool:
+    """True if `host` (an allow-listed CSP host, possibly a '*.' wildcard) covers a known gadget host."""
+    for g in _CSP_GADGET_HOSTS:
+        if host == g:
+            return True
+        if host.startswith("*."):
+            dom = host[2:]
+            if g == dom or g.endswith("." + dom):
+                return True
+    return False
+
 # Interactive debuggers / framework debug pages that leak source, config or even allow code execution.
 _DEBUG_SIG = [
     ("Werkzeug interactive debugger exposed", "high",
@@ -224,6 +261,25 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 "The CSP restricts scripts but sets no base-uri directive. base-uri does not inherit from "
                 "default-src, so an injected <base href> can redirect relative script/resource loads and defeat a "
                 "nonce or host allow-list. Set base-uri 'none' (or 'self').")
+        # Allow-listed JSONP/framework-gadget hosts defeat the policy — unless 'strict-dynamic' is set (which makes
+        # host sources ignored in supporting browsers). The classic "CSP is bypassable" finding.
+        if _src and "'strict-dynamic'" not in _src:
+            _gadgets = sorted({h for s in _src for h in (_csp_host(s),) if h and _csp_host_is_gadget(h)})
+            if _gadgets:
+                add("CSP allow-lists a JSONP/framework-gadget host (bypassable)",
+                    _sev.default("csp-bypassable-host"),
+                    "script-src allow-lists " + ", ".join(_gadgets) + " — these hosts serve JSONP callbacks or "
+                    "framework libraries (e.g. AngularJS) an attacker can abuse to run script despite the "
+                    "allow-list. Prefer a nonce + 'strict-dynamic' over host allow-lists, and drop gadget-serving "
+                    "CDNs.")
+        # object-src: <object>/<embed> can load plugin or data: content that runs script. object-src falls back to
+        # default-src, so the policy is only safe when one of them is 'none'.
+        _obj = _d.get("object-src", _d.get("default-src", []))
+        if "'none'" not in _obj:
+            add("CSP missing object-src 'none'", _sev.default("csp-no-object-src"),
+                "The CSP sets neither object-src 'none' nor a default-src 'none' to cover it, so <object>/<embed> "
+                "can load plugin or data: content that executes script and bypasses the policy. Set "
+                "object-src 'none'.")
     if html and "x-frame-options" not in H and "frame-ancestors" not in csp.lower():
         add("Missing clickjacking protection", _sev.default("missing-clickjacking"),
             "No X-Frame-Options and no CSP frame-ancestors.")

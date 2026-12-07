@@ -149,7 +149,9 @@ page doesn't normally show) · exposed sensitive files (`.git`/`.env`/backups/AP
 Terraform state, `.aws/credentials`, `.npmrc`, `.git-credentials`, `appsettings.json`).
 
 **Passive checks** (run automatically as you browse, no extra requests):
-security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards, missing base-uri; HSTS incl. weak
+security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards, missing base-uri;
+**bypassable allow-list** — JSONP/AngularJS gadget CDNs that defeat the policy, suppressed when `strict-dynamic`
+is set; **missing `object-src 'none'`** — Google CSP-Evaluator-style analysis; HSTS incl. weak
 max-age &amp; missing includeSubDomains; Referrer-Policy; Permissions-Policy; COOP) ·
 cookie flags, `SameSite=None`-without-`Secure` &amp; `__Host-`/`__Secure-` prefix misuse · **session cookies scoped to
 a broad parent domain** (`Domain=.example.com`) · dangerous CORS response

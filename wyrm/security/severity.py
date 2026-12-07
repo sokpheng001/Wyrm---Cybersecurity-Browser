@@ -59,6 +59,8 @@ DEFAULTS = {
     "csp-report-only": "low",
     "weak-csp": "medium",
     "csp-no-base-uri": "low",
+    "csp-bypassable-host": "medium",
+    "csp-no-object-src": "low",
     "weak-hsts": "low",
     "hsts-no-subdomains": "low",
     "cookie-prefix": "low",
