@@ -246,9 +246,15 @@ class SettingsDialog(QDialog):
             self.theme.addItem(label, key)
         self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "system"))))
         self._row(lay, "Theme", self.theme, "appearance dark light colour")
-        self.restore_tabs = QCheckBox("Reopen last session's tabs on startup")
-        self.restore_tabs.setChecked(self.settings.value("general/restore_tabs", False, type=bool))
-        self._row(lay, "", self.restore_tabs, "startup session restore")
+        from .mainwindow.session import restore_tabs_on
+        self.restore_tabs = QComboBox()
+        self.restore_tabs.addItem("Reopen the tabs from last time", True)
+        self.restore_tabs.addItem("Start fresh with the home page", False)
+        self.restore_tabs.setCurrentIndex(0 if restore_tabs_on(self.settings) else 1)
+        self.restore_tabs.setToolTip("Reopen: the tabs you had open come back when you start Wyrm Browser (default).\n"
+                                     "Start fresh: previous tabs are never kept after you close the browser.\n"
+                                     "Tor and private windows are never saved either way.")
+        self._row(lay, "On startup", self.restore_tabs, "startup session restore reopen tabs last time previous")
         from . import updater as _upd
         self.freeze_updates = QCheckBox("Freeze updates")   # QA-U6: short label + a note below (was clipped)
         self.freeze_updates.setChecked(self.settings.value("updates/freeze", False, type=bool))
@@ -535,7 +541,7 @@ class SettingsDialog(QDialog):
         s.setValue("search/engine", self.engine.currentData())
         s.setValue("downloads/ask", self.dl_ask.isChecked())
         s.setValue("downloads/folder", self.dl_folder.text())
-        s.setValue("general/restore_tabs", self.restore_tabs.isChecked())
+        s.setValue("general/restore_tabs", bool(self.restore_tabs.currentData()))
         if self.freeze_updates.isEnabled():
             s.setValue("updates/freeze", self.freeze_updates.isChecked())
         s.setValue("sec/auto", self.autoanalyze.isChecked())

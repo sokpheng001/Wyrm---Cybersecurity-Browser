@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Your tabs come back.** Wyrm now reopens the tabs you had open last time by default. Prefer a clean start?
+  Settings → General → On startup → "Start fresh with the home page", and previous tabs are never kept after you
+  close the browser. Tor and private windows are never saved. After restarting to install an update, your tabs
+  always come back.
 - **Dragonglass theme.** A new glass look made for Wyrm: smoked obsidian layers, rounded floating surfaces, a
   faint dragon-scale texture in the tab strip and an accent glow that follows your team mode — frost-cyan in Blue
   team, and the whole glass warms to ember in Red team. Data views stay solid and high-contrast. Choose it in

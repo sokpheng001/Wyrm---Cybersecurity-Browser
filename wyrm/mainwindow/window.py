@@ -99,6 +99,8 @@ class MainWindow(
         from .. import secretstore
         from ..security import triage
         secretstore.migrate(self.settings)
+        from .session import migrate_restore_default
+        migrate_restore_default(self.settings)   # reopening last session's tabs is now the default
         triage.migrate_model_setting(self.settings)
         self.theme_mode = self.settings.value("theme", "system")
         if self.theme_mode not in ("dark", "light", "hacker", "dragonglass", "dragonglass-light",

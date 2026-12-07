@@ -193,7 +193,7 @@ class UpdatesMixin:
                      icon=self._app_icon_path())
         if now:
             path, self._pending_update = self._pending_update, None
-            self._save_session()  # tabs come back after the restart
+            self._save_session(force=True)  # tabs come back after the restart, even if restore is off
             self._update_restarting()
             if not install_and_quit(self, path, relaunch=True):
                 self._pending_update = path

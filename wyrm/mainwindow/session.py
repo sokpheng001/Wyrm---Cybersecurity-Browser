@@ -15,6 +15,22 @@ from PySide6.QtCore import QUrl
 from ..ui.dialogs import ask
 
 
+RESTORE_TABS_KEY = "general/restore_tabs"
+
+
+def restore_tabs_on(settings) -> bool:
+    """'Reopen the tabs from last time' — ON by default (users can switch it off in Settings → General)."""
+    return settings.value(RESTORE_TABS_KEY, True, type=bool)
+
+
+def migrate_restore_default(settings) -> None:
+    """One-time: the old default was OFF, and saving Settings stored that untouched OFF for everyone, so existing
+    installs get the new default (ON) once. Later choices are respected."""
+    if not settings.value("general/restore_tabs_default_on", False, type=bool):
+        settings.setValue(RESTORE_TABS_KEY, True)
+        settings.setValue("general/restore_tabs_default_on", True)
+
+
 class SessionMixin:
     """Session: reopen tabs at start, window title, close confirmation. (Mixed into MainWindow.)"""
 
@@ -29,17 +45,27 @@ class SessionMixin:
                             "color": getattr(view, "tab_color", None)})
         return out
 
-    def _save_session(self):
-        if self.ephemeral or getattr(self, "_new_window", False) \
-                or not self.settings.value("general/restore_tabs", False, type=bool):
-            return  # only persist when "Reopen last session" is on (and not Tor/private/second window)
+    def _save_session(self, force: bool = False):
+        """Persist the open tabs. Normally only when 'Reopen the tabs from last time' is on; force=True (restart to
+        install an update) saves them anyway and reopens them once, even when the option is off."""
+        if self.ephemeral or getattr(self, "_new_window", False):
+            return  # never for Tor/private windows or a second window
+        if force:
+            self.settings.setValue("session/restore_once", True)
+        elif not restore_tabs_on(self.settings):
+            self.settings.remove("session/tabs")   # "start fresh": don't keep the previous tabs on disk either
+            return
         self.settings.setValue("session/tabs", json.dumps(self._session_urls()))
         self.settings.setValue("session/current", self.tabbar.currentIndex())
         self.settings.sync()
 
     def _restore_session(self) -> bool:
-        if self.ephemeral or not self.settings.value("general/restore_tabs", False, type=bool):
-            return False   # respect "Reopen last session's tabs on startup"
+        if self.ephemeral:
+            return False
+        once = self.settings.value("session/restore_once", False, type=bool)
+        self.settings.remove("session/restore_once")
+        if not (restore_tabs_on(self.settings) or once):
+            return False   # "Start fresh with the home page"
         try:
             raw = json.loads(self.settings.value("session/tabs", "[]") or "[]")
         except ValueError:
@@ -84,11 +110,11 @@ class SessionMixin:
                     "Downloads are kept.")
         else:
             title = "Close Wyrm Browser?"
-            if self.settings.value("general/restore_tabs", False, type=bool):
+            if restore_tabs_on(self.settings):
                 body = f"You have {tabs} open. They'll be reopened the next time you start Wyrm Browser."
             else:
-                body = (f"You have {tabs} open. They won't be reopened — turn on "
-                        "“Reopen last session's tabs” in Settings if you want that.")
+                body = (f"You have {tabs} open. They won't be reopened — choose “Reopen the tabs from last "
+                        "time” under Settings → General → On startup if you want that.")
 
         ok, dont = ask(self, title, body, "Close", checkbox="Don't ask again", window_title="Close Wyrm Browser")
         if not ok:
