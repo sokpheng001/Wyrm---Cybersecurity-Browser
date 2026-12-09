@@ -128,6 +128,13 @@ ADVICE = {
                    "authenticated data through it and require an anti-CSRF token.",
                    ["https://owasp.org/www-community/attacks/Cross_Site_Scripting_Flaw",
                     "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"]),
+    "nextjs-middleware-bypass": ("Upgrade Next.js to a patched release (15.2.3 / 14.2.25 / 13.5.9 / 12.3.5 or later) "
+                                 "which rejects the internal x-middleware-subrequest header from clients. As defence "
+                                 "in depth, strip x-middleware-subrequest at the edge/CDN, and don't rely on "
+                                 "middleware alone for authorization — enforce access control in the route/handler "
+                                 "too.",
+                                 ["https://nvd.nist.gov/vuln/detail/CVE-2025-29927",
+                                  "https://github.com/advisories/GHSA-f82v-jwr5-mffw"]),
     "passive": ("Harden the response: set the missing security headers, mark cookies Secure/HttpOnly, and avoid "
                 "returning verbose errors or stack traces to clients.",
                 ["https://owasp.org/www-project-secure-headers/"]),

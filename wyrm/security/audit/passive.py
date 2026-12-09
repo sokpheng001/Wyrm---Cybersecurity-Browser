@@ -121,6 +121,56 @@ _TECH_HEADERS = {
     "x-powered-cms": "X-Powered-CMS",
 }
 
+# Modern front-end stack fingerprints — JS meta-frameworks + the SPA libraries they build on. Each entry is
+# (display name, header regex or None, body regex). Kept to high-signal structural markers (runtime globals,
+# build-asset paths, framework-specific DOM ids/attributes) so a page that merely mentions a framework in prose
+# doesn't match. Recon value: it tells the tester what they're testing and which framework checks apply (e.g.
+# Next.js -> the CVE-2025-29927 middleware-bypass active check).
+_FW_SIGS = [
+    ("Next.js", re.compile(r"next\.js", re.I),
+     re.compile(r'__NEXT_DATA__|/_next/static/|id=["\']?__next["\']?')),
+    ("Nuxt", re.compile(r"\bnuxt\b", re.I),
+     re.compile(r'window\.__NUXT__|/_nuxt/|id=["\']?__nuxt["\']?')),
+    ("SvelteKit", None, re.compile(r'/_app/immutable/|data-sveltekit|__sveltekit_')),
+    ("Remix", None, re.compile(r'window\.__remix(?:Context|Manifest|RouteModules)\b')),
+    ("Gatsby", None, re.compile(r'id=["\']?___gatsby["\']?|/page-data/|window\.___chunkMapping')),
+    ("Astro", None, re.compile(r'<astro-island\b|data-astro-cid')),
+    ("React", None,
+     re.compile(r'data-reactroot|__REACT_DEVTOOLS_GLOBAL_HOOK__|react-dom(?:\.\w+)*\.min\.js|/react@\d')),
+    ("Vue.js", None,
+     re.compile(r'__VUE__|__VUE_DEVTOOLS_GLOBAL_HOOK__|/vue@\d|\bdata-v-[0-9a-f]{8}\b')),
+    ("Angular", None, re.compile(r'ng-version=["\'][\d.]+["\']|<app-root\b|\b_nghost-|\b_ngcontent-')),
+    ("Svelte", None, re.compile(r'class=["\'][^"\']*\bsvelte-[0-9a-z]{6}\b')),
+]
+# meta-frameworks imply the base library they're built on, so we don't also report React/Vue for them
+_META_FRAMEWORKS = {"Next.js", "Nuxt", "SvelteKit", "Remix", "Gatsby", "Astro"}
+
+
+def _fingerprint_stack(H: dict, text: str) -> dict:
+    """Detect modern JS meta-frameworks / SPA libraries from a response, plus a couple of concrete security signals
+    (the exact Angular version, and Next.js running in development mode)."""
+    hdr = " ".join(str(v) for v in H.values())
+    body = text[:300000]
+    hits = {}
+    for name, hre, bre in _FW_SIGS:
+        if hre and hre.search(hdr):
+            hits[name] = "response headers"
+        elif bre and bre.search(body):
+            hits[name] = "page markup"
+    if _META_FRAMEWORKS & set(hits):   # a meta-framework is present -> don't double-report its base library
+        hits.pop("React", None)
+        hits.pop("Vue.js", None)
+    out = {"found": list(hits), "why": "; ".join(f"{n} ({s})" for n, s in hits.items())}
+    m = re.search(r'ng-version=["\']([\d.]+)["\']', body)
+    if m:
+        out["ng_version"] = m.group(1)
+    if "Next.js" in hits and (
+            re.search(r'/_next/static/development/|"buildId"\s*:\s*"development"', body)
+            or any("development" in str(v).lower() for k, v in H.items() if str(k).startswith("x-nextjs"))):
+        out["next_dev"] = True
+    return out
+
+
 # High-signal secret/credential patterns that should never appear in a response body. Kept specific to keep
 # false positives low; evidence is always redacted so the finding itself doesn't store the full secret.
 def _redact(s: str) -> str:
@@ -703,4 +753,24 @@ def check_response(url: str, resp: dict) -> list[dict]:
                 "application deserializes this value when the client sends it back, a crafted object can lead to "
                 "remote code execution. Don't deserialize untrusted input; use a safe, allow-listed data format "
                 "and sign/encrypt any state that must round-trip through the client.")
+
+    # Modern front-end stack fingerprint (JS meta-frameworks + SPA libraries) — recon that scopes which
+    # framework-specific checks apply, plus two concrete leaks (exact Angular version, Next.js dev mode).
+    _tech = _fingerprint_stack(H, text)
+    if _tech["found"]:
+        _nx = " Next.js is present — if it uses middleware for auth, test CVE-2025-29927 (middleware bypass)." \
+            if "Next.js" in _tech["found"] else ""
+        add("Technology stack fingerprinted", _sev.default("tech-stack"),
+            "Detected front-end technology: " + ", ".join(_tech["found"]) + ". Signals: " + _tech["why"] + "."
+            + _nx)
+    if _tech.get("ng_version"):
+        add("Angular version disclosed (ng-version)", _sev.default("powered-by"),
+            f"The page exposes its exact Angular version via ng-version=\"{_tech['ng_version']}\", letting an "
+            "attacker look up version-specific vulnerabilities. There's no need to ship the framework version to "
+            "the client.")
+    if _tech.get("next_dev"):
+        add("Next.js running in development mode", _sev.default("framework-dev-mode"),
+            "The app is served by the Next.js development server (dev-only assets / buildId=development were "
+            "observed). Dev mode ships unminified source and React error overlays that leak stack traces and file "
+            "paths, and it isn't hardened for production. Deploy a production build (next build && next start).")
     return out

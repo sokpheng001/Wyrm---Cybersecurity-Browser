@@ -1259,6 +1259,66 @@ class JsonpXssi:
         return None
 
 
+class NextjsMiddlewareBypass:
+    """Next.js middleware auth bypass — CVE-2025-29927 (request-level). Next.js uses an internal
+    `x-middleware-subrequest` header to keep middleware from recursing into itself. Before the patch any client
+    could send that header to make Next.js SKIP middleware entirely — bypassing the authentication/authorization
+    and security headers implemented there. Only runs when the app looks like Next.js AND the baseline request is
+    actually gated (redirect to login / 401 / 403), so it never fires on public pages. Affected: Next.js < 12.3.5,
+    13.x < 13.5.9, 14.x < 14.2.25, 15.x < 15.2.3."""
+
+    key, title, severity = "nextjs-middleware-bypass", "Next.js middleware auth bypass (CVE-2025-29927)", "high"
+    # Known bypass values: the middleware module path, repeated up to the internal recursion depth (5) with ':'.
+    _PAYLOADS = ("middleware", "src/middleware",
+                 "middleware:middleware:middleware:middleware:middleware",
+                 "src/middleware:src/middleware:src/middleware:src/middleware:src/middleware",
+                 "pages/_middleware")
+
+    @staticmethod
+    def _is_nextjs(resp) -> bool:
+        if not resp:
+            return False
+        h = resp.get("headers", {}) or {}
+        if any(str(k).startswith(("x-nextjs", "x-middleware")) for k in h):
+            return True
+        if "next.js" in str(h.get("x-powered-by", "")).lower():
+            return True
+        t = str(resp.get("text", ""))
+        return "__NEXT_DATA__" in t or "/_next/static/" in t
+
+    @staticmethod
+    def _gated(resp) -> bool:
+        st = resp.get("status") if resp else None
+        if st in (401, 403):
+            return True
+        if st in (301, 302, 303, 307, 308):
+            loc = str(resp.get("location", "") or (resp.get("headers", {}) or {}).get("location", "")).lower()
+            return any(w in loc for w in ("login", "signin", "sign-in", "auth", "/account", "unauthorized"))
+        return False
+
+    def run_request(self, method, url, headers, body, send, baseline, rand, oob=None):
+        if not self._is_nextjs(baseline) or not self._gated(baseline):
+            return None
+        base_st = baseline.get("status")
+        for pv in self._PAYLOADS:
+            r = send(url, {**headers, "x-middleware-subrequest": pv}, body)
+            if not r:
+                continue
+            st = r.get("status")
+            # Bypassed when the gate is gone: a previously-denied/redirected request now serves a real page (200).
+            if isinstance(st, int) and st == 200 and base_st != 200:
+                return {"check": self.key, "title": self.title, "severity": "high", "confidence": "firm",
+                        "loc": "request", "param": "x-middleware-subrequest",
+                        "payload": f"x-middleware-subrequest: {pv}",
+                        "evidence": f"A request gated by middleware (baseline HTTP {base_st}) returned HTTP 200 after "
+                                    f"adding 'x-middleware-subrequest: {pv}'. Next.js skipped middleware execution "
+                                    "(CVE-2025-29927), bypassing the authentication/authorization and security "
+                                    "headers it enforces. Upgrade Next.js to 15.2.3 / 14.2.25 / 13.5.9 / 12.3.5 or "
+                                    "later, and don't let this header reach the app from the edge/CDN.",
+                        "status": st, "url": url}
+        return None
+
+
 def standard(time_based: bool = True) -> list:
     """The full active check set. time_based=False drops the slow sleep-based probes (blind SQLi, command inj.)."""
     return [ReflectedXSS(), SqlError(), SqlBlindBoolean(), SqlBlindTime(time_based=time_based),
@@ -1269,7 +1329,7 @@ def standard(time_based: bool = True) -> list:
             CommandInjection(time_based=time_based),
             DangerousHttpMethods(), CsrfTokenEnforcement(), SensitiveFiles(), JwtNoneAlg(), JwtWeakSecret(),
             WebCacheDeception(), McpToolExposure(), CookieInjection(), InducedError(), ForwardedIpAuthBypass(),
-            GraphqlCsrf(), JsonpXssi()]
+            GraphqlCsrf(), JsonpXssi(), NextjsMiddlewareBypass()]
 
 
 ALL_CHECKS = standard(True)

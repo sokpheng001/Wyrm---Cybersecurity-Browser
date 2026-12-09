@@ -145,8 +145,11 @@ signature against framework-default/common secrets, no request to the target) ·
 executed over GET) · **cookie injection** (input reflected into `Set-Cookie`) · **IP-based access-control bypass**
 (spoofed `X-Forwarded-For`/`X-Real-IP` flips a 401/403 to 200) · **JSONP / cross-site script inclusion** (callback
 reflection → cross-origin data theft) · **induced verbose errors** (malformed input provokes a stack trace the
-page doesn't normally show) · exposed sensitive files (`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks —
-Terraform state, `.aws/credentials`, `.npmrc`, `.git-credentials`, `appsettings.json`).
+page doesn't normally show) · **Next.js middleware auth bypass (CVE-2025-29927)** — a spoofed
+`x-middleware-subrequest` header makes Next.js skip middleware, flipping a middleware-gated 401/403/redirect to
+200; only probed when the app fingerprints as Next.js and the request is actually gated · exposed sensitive files
+(`.git`/`.env`/backups/API specs, plus IaC/cloud/CI leaks — Terraform state, `.aws/credentials`, `.npmrc`,
+`.git-credentials`, `appsettings.json`).
 
 **Passive checks** (run automatically as you browse, no extra requests):
 security headers (CSP incl. report-only &amp; weak script-src — unsafe-inline/eval, wildcards, missing base-uri;
@@ -170,7 +173,10 @@ authorization-request weaknesses** (implicit flow, missing `state`, missing PKCE
 so you follow up on introspection, field-level authz, argument injection and query batching/alias abuse) ·
 **GraphQL introspection enabled** (flags a served `__schema` response — the whole schema is disclosed) ·
 **insecure-deserialization markers** (Java `rO0AB…` / PHP `O:…` / .NET BinaryFormatter blobs round-tripping through
-cookies, URL or body — an RCE-class attack surface).
+cookies, URL or body — an RCE-class attack surface) · **modern JS stack fingerprint** (Next.js, Nuxt, SvelteKit,
+Remix, Gatsby, Astro, plus React/Vue/Angular/Svelte — scopes which framework checks apply, e.g. the Next.js
+CVE-2025-29927 probe) · **Angular version disclosure** (`ng-version`) · **Next.js development mode in production**
+(dev-only assets / `buildId=development` leak source &amp; stack traces).
 
 **AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak

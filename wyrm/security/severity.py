@@ -71,6 +71,8 @@ DEFAULTS = {
     "html-comment-sensitive": "medium",
     "cookie-broad-domain": "low",
     "cors-no-vary": "low",
+    "tech-stack": "info",
+    "framework-dev-mode": "medium",
 }
 
 
