@@ -36,6 +36,21 @@ def test_markup_has_a_space():
     assert "4°C</span> <span class='desc'>Clear" in html
 
 
+def test_temperature_rounds_half_up_not_bankers():
+    # Python's round() is banker's rounding: round(20.5)==20, round(4.5)==4 — off by a degree vs a phone's
+    # weather app. _round_temp must round half up: 20.5 -> 21, 4.5 -> 5, 2.5 -> 3; -0.5 -> 0 (never "-0").
+    assert pages._round_temp(20.5) == 21
+    assert pages._round_temp(4.5) == 5
+    assert pages._round_temp(2.5) == 3
+    assert pages._round_temp(23.5) == 24
+    assert pages._round_temp(-0.5) == 0
+    assert pages._round_temp(4.2) == 4 and pages._round_temp(4.8) == 5
+    # and it shows up in the rendered markup
+    html = pages.render_home({"weather": {"temp_c": 20.5, "desc": "Clear", "emoji": "☀️", "city": "Busan",
+                                          "country": "KR"}, "weather_on": True, "location_on": True})
+    assert "21°C" in html and "20°C" not in html
+
+
 def test_rendered_gap():
     pytest.importorskip("PySide6.QtWebEngineCore")
     from webharness import run_page

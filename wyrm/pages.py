@@ -8,9 +8,17 @@
 from __future__ import annotations
 
 import base64
+import math
 import secrets
 from html import escape
 from urllib.parse import quote, urlparse
+
+
+def _round_temp(c: float) -> int:
+    """Round a temperature to a whole degree for display. Python's round() uses banker's rounding (round half to
+    even), so 20.5 -> 20 but 21.5 -> 22 — which looks wrong next to a phone's weather app. Round half up instead
+    (20.5 -> 21), matching every weather app; -0.5 -> 0 (no "-0")."""
+    return math.floor(float(c) + 0.5)
 
 # Random 4K hacker / cybersecurity / technology / quantum wallpaper, fetched live via the wyrm://bg
 # handler (same-origin, never blocked/cached). It also auto-rotates every 30 minutes on open start pages.
@@ -698,7 +706,7 @@ def render_home(ctx: dict) -> str:
     wx_html = ""
     if wx and (wx_on or loc_on):
         loc = ", ".join(p for p in (wx.get("city"), wx.get("country")) if p)
-        temp = f"{round(wx['temp_c'])}°C" if wx.get("temp_c") is not None else ""
+        temp = f"{_round_temp(wx['temp_c'])}°C" if wx.get("temp_c") is not None else ""
         cond = ""
         if wx_on:
             # W1: separate parts with real spaces too (not just CSS gap), so "4°C Clear" never runs together
