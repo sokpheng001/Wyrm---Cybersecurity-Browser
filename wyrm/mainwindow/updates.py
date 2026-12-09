@@ -26,6 +26,8 @@ class UpdatesMixin:
             cur = f"{__version__}+{__build__}"
             last = self.settings.value("whatsnew/last_build", "", type=str)
             self.settings.setValue("whatsnew/last_build", cur)   # remember, so it shows only once per build
+            self.settings.sync()   # flush NOW — otherwise an unclean/crash/update-install exit loses the marker and
+            #                        the dialog pops again on every launch until a clean window close happens
             if not last or last == cur or not __build__:
                 return   # first install, unchanged, or a dev run (build 0) → don't pop
             from .. import updater

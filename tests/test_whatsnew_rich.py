@@ -49,3 +49,21 @@ def test_built_app_never_repeats_the_static_changelog(tmp_path, monkeypatch):
     monkeypatch.setattr(updater.sys, "_MEIPASS", str(tmp_path), raising=False)
     assert updater.rich_changes() == []
     assert updater.current_changes() == []
+
+
+def test_whatsnew_marker_is_flushed_immediately(tmp_path, monkeypatch):
+    """The 'shown once per build' marker must reach disk right away, so an unclean/crash/update-install exit can't
+    lose it and make the What's-new dialog pop on every launch (regression)."""
+    from PySide6.QtCore import QSettings
+    from wyrm.mainwindow import updates as up
+    monkeypatch.setattr(up, "__version__", "0.5.0")
+    monkeypatch.setattr(up, "__build__", "123")
+    ini = str(tmp_path / "s.ini")
+
+    class Fake:
+        settings = QSettings(ini, QSettings.Format.IniFormat)
+
+    # First install (no prior marker): returns early WITHOUT popping, but must still persist the marker.
+    up.UpdatesMixin._maybe_show_whats_new(Fake())
+    # A fresh handle only sees it if it was synced to disk, not merely held in memory.
+    assert QSettings(ini, QSettings.Format.IniFormat).value("whatsnew/last_build", "", type=str) == "0.5.0+123"
