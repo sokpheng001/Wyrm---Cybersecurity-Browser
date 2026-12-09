@@ -466,16 +466,47 @@ def download(url: str, dest: Path, proxies=None, verify=True, progress=None) -> 
     return dest
 
 
+def _ps_quote(s: str) -> str:
+    """Quote a string for a PowerShell single-quoted literal ('' escapes a single quote)."""
+    return s.replace("'", "''")
+
+
+def run_installer_windows(path: Path, relaunch: bool = True) -> None:
+    """Install a downloaded update on Windows the smooth, VS Code-style way: a tiny detached PowerShell helper
+    FIRST waits for this process to fully exit — so Qt/QtWebEngine shut down cleanly on their own and no files are
+    locked — and only THEN runs the silent Inno Setup installer and (optionally) relaunches.
+
+    The previous version launched the installer immediately with /CLOSEAPPLICATIONS, so Restart Manager force-
+    closed the still-running browser while it was overwriting files mid-shutdown — which is what produced the
+    crash dialog right after clicking Update. Waiting for a clean exit first removes the race."""
+    import os
+    import subprocess
+    pid = os.getpid()
+    inst = _ps_quote(str(path))
+    # /CLOSEAPPLICATIONS stays only as a safety net for any lingering QtWebEngine child process (the main app is
+    # already gone by the time the installer runs). Relaunch is handled by the installer's own /RELAUNCH flag, so
+    # /RESTARTAPPLICATIONS is deliberately NOT passed (it would double-launch the browser).
+    arglist = "'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'" \
+        + (",'/RELAUNCH'" if relaunch else "")
+    # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
+    # it, then delete the downloaded file. Every step is guarded so a stray error never leaves a half state.
+    ps = (
+        f"try {{ Wait-Process -Id {pid} -Timeout 120 }} catch {{}}; "
+        "Start-Sleep -Milliseconds 500; "
+        f"try {{ Start-Process -FilePath '{inst}' -ArgumentList {arglist} -Wait }} catch {{}}; "
+        f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue"
+    )
+    # DETACHED_PROCESS | CREATE_NO_WINDOW: survives our exit, no console flashes.
+    subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps],
+                     creationflags=0x00000008 | 0x08000000, close_fds=True)
+
+
 def run_installer(path: Path, relaunch: bool = True) -> None:
     """Launch the downloaded installer so it updates the app in place once we quit; caller then quits.
     relaunch=True ("Restart now") starts the new version afterwards; False ("Later" → installed on close) doesn't."""
     import subprocess
     if sys.platform == "win32":
-        # Inno Setup, very silent: no wizard or progress window, no message boxes. Closes the app if still
-        # running, updates, and (with /RELAUNCH) starts it again, so the user just sees the browser come back.
-        args = [str(path), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"] \
-            + (["/RELAUNCH"] if relaunch else [])
-        subprocess.Popen(args, creationflags=0x08000000)  # CREATE_NO_WINDOW; detached so it survives our exit
+        run_installer_windows(path, relaunch)
     elif sys.platform == "darwin":
         if not install_macos(path, relaunch):
             subprocess.Popen(["open", str(path)])  # dev run / unexpected layout: let the user drag it

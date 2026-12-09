@@ -60,5 +60,15 @@ def install_and_quit(win, path: Path, relaunch: bool) -> bool:
     if relaunch:
         for w in QApplication.topLevelWidgets():  # the installer needs us gone: no "Close Wyrm?" prompt
             w._force_close = True
-        QTimer.singleShot(800, QApplication.instance().quit)
+        # Flush state, then hard-exit instead of QApplication.quit(). quit() exits the event loop and then tears
+        # Qt/QtWebEngine down in C++ destructors — an unordered teardown that could crash right after clicking
+        # Update. The installer helper is already running and waits for THIS process to exit before it installs,
+        # so a clean os._exit() hands off instantly (same fast path the normal window-close uses) and the new
+        # version comes straight back up. The short delay lets the "Restarting…" pill paint first.
+        try:
+            win.settings.sync()
+        except Exception:  # noqa: BLE001
+            pass
+        import os
+        QTimer.singleShot(250, lambda: os._exit(0))
     return True
