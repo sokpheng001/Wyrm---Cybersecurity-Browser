@@ -332,26 +332,28 @@ main.home{max-width:760px;padding-top:7vh;text-align:center}
 .infobar .clock{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .infobar .date{font-size:13px;color:var(--muted)}
 .infobar .sep{width:1px;height:26px;background:var(--line)}
-.infobar .wx{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--fg);text-align:left;
-  padding:10px 20px 10px 16px;border-radius:12px;background:var(--layer);border:1px solid var(--line)}
-.infobar .wx .wxicon{font-size:34px;line-height:1}
+.infobar .wx{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--fg);text-align:left;
+  padding:6px 14px 6px 10px;border-radius:8px;background:var(--layer);border:1px solid var(--line)}
+.infobar .wx .wxicon{font-size:24px;line-height:1}
 .infobar .wx .wxbig{display:inline-flex;align-items:center}
-.infobar .wx .temp{font-size:44px;font-weight:200;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.infobar .wx .wxside{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;line-height:1.3;
+.infobar .wx .temp{font-size:30px;font-weight:300;line-height:1;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.infobar .wx .wxside{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;line-height:1.35;
   white-space:nowrap}
-.infobar .wx .wxline{display:inline-flex;align-items:center;gap:6px}
+.infobar .wx .wxline{display:inline-flex;align-items:center;gap:5px}
+.infobar .wx .dot{color:var(--muted)}
 .infobar .wx .feels{color:var(--muted)}
-.infobar .wx .wxmeta{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;
+.infobar .wx .wxmeta{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;
   font-variant-numeric:tabular-nums}
-.infobar .wx .range{position:relative;display:inline-block;width:72px;height:4px;border-radius:2px;
+.infobar .wx .lh{display:inline-flex;align-items:center;gap:5px}
+.infobar .wx .range{position:relative;display:inline-block;width:48px;height:3px;border-radius:2px;
   background:linear-gradient(90deg,#5ac8fa,#a3d977 45%,#ffcc00 75%,#ff9500)}
-.infobar .wx .range i{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;
-  background:#fff;box-shadow:0 0 0 2px var(--layer),0 1px 2px rgba(0,0,0,.35)}
-.infobar .wx .loc{color:var(--fg);font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.infobar .wx .range i{position:absolute;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;
+  background:#fff;box-shadow:0 0 0 1.5px var(--layer),0 1px 2px rgba(0,0,0,.35)}
+.infobar .wx .loc{color:var(--fg);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .infobar .wx .loc:hover{text-decoration:underline}
 .infobar .wx .loc .here{display:inline-block;transform:rotate(-45deg);font-size:10px;margin-right:5px;opacity:.85}
 .infobar .wx .loc .approx{margin-right:4px;opacity:.75}
-.infobar .wx.wxskel{display:inline-flex;align-items:center;gap:10px;min-height:44px}
+.infobar .wx.wxskel{display:inline-flex;align-items:center;gap:10px;min-height:32px}
 .infobar .wx.wxskel .skw{display:inline-block;height:13px;border-radius:7px;
     background:linear-gradient(90deg,rgba(128,128,128,.18) 25%,rgba(128,128,128,.34) 37%,rgba(128,128,128,.18) 63%);
     background-size:400% 100%;animation:wxshimmer 1.3s ease-in-out infinite}
@@ -361,10 +363,10 @@ body.hasbg .infobar .clock{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 body.hasbg .infobar .date{color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.5)}
 body.hasbg .infobar .wx{color:#fff;background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.22);
   -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);
-  box-shadow:0 8px 28px rgba(0,0,0,.18);text-shadow:0 1px 2px rgba(0,0,0,.3)}
-body.hasbg .infobar .wx .wxmeta,body.hasbg .infobar .wx .feels{color:rgba(255,255,255,.82)}
+  box-shadow:0 4px 16px rgba(0,0,0,.16);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+body.hasbg .infobar .wx .wxmeta,body.hasbg .infobar .wx .feels,body.hasbg .infobar .wx .dot{color:rgba(255,255,255,.82)}
 body.hasbg .infobar .wx .loc{color:#fff}
-body.hasbg .infobar .wx .range i{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)}
+body.hasbg .infobar .wx .range i{box-shadow:0 0 0 1.5px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)}
 form.big{max-width:620px;margin:0 auto;position:relative;display:block}
 .big input{width:100%;height:54px;font-size:16px;padding:0 112px 0 48px;text-align:left;
   border:1px solid var(--border);border-radius:8px;background:var(--field);color:var(--fg);transition:border-color .15s}
@@ -787,19 +789,21 @@ def render_home(ctx: dict) -> str:
             if temp:
                 big = (f"<span class='wxcond wxbig'><span class='temp' title='{escape(_wx_tip(wx), quote=True)}'>"
                        f"{escape(temp)}</span></span>")
+            # compact card, two lines: "➤ City · Condition" over "Feels like 7° · L:8° ━●━ H:12°".
             # W1: real spaces between parts (not just CSS gap), so words never run together
-            inner = " ".join(p for p in (
-                (f"<span class='desc'>{escape(wx.get('desc', ''))}</span>" if wx.get("desc") else ""),
-                (f"<span class='feels'>· Feels like {deg(wx['feels_c'])}</span>"
-                 if wx.get("feels_c") is not None else "")) if p)
-            cond_line = f"<span class='wxcond wxline'>{inner}</span>" if inner else ""
+            cond_line = (f"<span class='wxcond desc'>{escape(wx.get('desc', ''))}</span>" if wx.get("desc") else "")
+            bits = []
+            if wx.get("feels_c") is not None:
+                bits.append(f"<span class='feels'>Feels like {deg(wx['feels_c'])}</span>")
             hi, lo = wx.get("high_c"), wx.get("low_c")
             if hi is not None and lo is not None:
                 # Apple-style day range: L ━━●━ H, the dot marking where "now" sits between today's low and high
                 pos = 50.0 if hi <= lo or wx.get("temp_c") is None else \
                     max(0.0, min(100.0, (wx["temp_c"] - lo) * 100.0 / (hi - lo)))
-                meta = (f"<span class='wxcond wxmeta' title=\"Today's low and high\">L:{deg(lo)} "
-                        f"<span class='range'><i style='left:{pos:.0f}%'></i></span> H:{deg(hi)}</span>")
+                bits.append(f"<span class='lh' title=\"Today's low and high\">L:{deg(lo)} "
+                            f"<span class='range'><i style='left:{pos:.0f}%'></i></span> H:{deg(hi)}</span>")
+            meta = ("<span class='wxcond wxmeta'>" + " <span class='dot'>·</span> ".join(bits) + "</span>"
+                    if bits else "")
         place = ""
         if loc_on:
             src = wx.get("loc_source")
@@ -808,7 +812,8 @@ def render_home(ctx: dict) -> str:
             place = (f"<a class='loc' href='wyrm://do?a=weather-place' "
                      f"title='{escape(_loc_tip(wx), quote=True)}'>{mark}{escape(loc)}</a>" if loc else
                      "<a class='loc' href='wyrm://do?a=weather-place' title='Detect your location'>Detect location</a>")
-        side = "".join(x for x in (place, cond_line, meta) if x)
+        top = " <span class='dot'>·</span> ".join(x for x in (place, cond_line) if x)
+        side = "".join(x for x in ((f"<span class='wxline'>{top}</span>" if top else ""), meta) if x)
         wx_html = (f"<div class='wx'>{icon}{big}<span class='wxside'>{side}</span></div>" if (big or side) else "")
     elif ctx.get("weather_loading") and (wx_on or loc_on):
         # weather/location is still being fetched — show a shimmering skeleton instead of empty space
@@ -1489,8 +1494,8 @@ for the sites you open most (from your local history).</li>
 Weather — on macOS it asks once, <i>Allow</i> it), else nearby Wi-Fi networks (looked up in the open BeaconDB
 database; only network hardware addresses are sent, never names), and only as a last resort your internet
 connection. It shows the temperature <b>measured</b> at the nearest official weather station (an
-airport within 25 km) when there is a recent reading, otherwise a forecast estimate. It sits in a weather card like Apple's widget: an icon and the big temperature,
-➤ your city (the arrow means it's your detected location), the conditions with <i>Feels like</i>, and today's
+airport within 25 km) when there is a recent reading, otherwise a forecast estimate. It sits in a compact two-line card: the icon and temperature, then ➤ your city
+(the arrow means it's your detected location) · the conditions, over <i>Feels like</i> and today's
 <i>Low</i> ━●━ <i>High</i> bar, where the dot marks how warm it is now within today's range. Hover the temperature to see
 where and when it was measured. It refreshes every 15 minutes and when your computer wakes from sleep. A city shown
 with <b>≈</b> is only a guess from your internet connection (providers often route through their hub city — e.g.

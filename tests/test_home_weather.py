@@ -24,7 +24,7 @@ CTX = {"weather": {"temp_c": 4.2, "feels_c": 2.1, "desc": "Clear", "emoji": "☀
 
 PROBE = """<script>addEventListener('load',function(){
 var t=document.querySelector('.wx .temp'),d=document.querySelector('.wx .desc');
-var r={text:document.querySelector('.wx .wxline').textContent,
+var r={text:document.querySelector('.wx .wxline').textContent+' | '+document.querySelector('.wx .wxmeta').textContent,
        gap:d.getBoundingClientRect().left-t.getBoundingClientRect().right};
 console.log('WXRESULT '+JSON.stringify(r));console.log('WYRM_TEST_DONE');});</script>"""
 
@@ -36,7 +36,8 @@ def _html():
 def test_markup_has_a_space():
     html = _html()
     assert ">4°</span>" in html and "<span class='wxicon' aria-hidden='true'>☀️</span>" in html
-    assert "<span class='desc'>Clear</span> <span class='feels'>· Feels like 2°</span>" in html
+    assert ">Busan</a> <span class='dot'>·</span> <span class='wxcond desc'>Clear</span>" in html
+    assert "<span class='feels'>Feels like 2°</span>" in html
 
 
 def test_apple_style_feels_like_high_low_and_location_arrow():
@@ -72,5 +73,5 @@ def test_rendered_gap():
         Path(d, "home.html").write_text(_html().replace("</body>", PROBE + "</body>"), encoding="utf-8")
         msgs = run_page(d, "home.html")
     res = json.loads(next(m for m in msgs if m.startswith("WXRESULT "))[9:])
-    assert "Clear · Feels like 2°" in res["text"].replace("\xa0", " ")
+    assert "Busan · Clear | Feels like 2°" in res["text"].replace("\xa0", " ")
     assert res["gap"] >= 4, res
