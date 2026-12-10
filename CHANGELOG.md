@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Redesigned start-page weather card.** The weather now sits in its own rounded card (frosted glass over a
+  wallpaper) with a large condition icon, the temperature, ➤ your city, the conditions with *Feels like*, and an
+  Apple-style *L ━●━ H* bar showing where the current temperature sits in today's range.
 - **Picture in picture shows only the video.** The page behind the floating video can no longer be scrolled,
   so the video can't slide out of view.
 - **Weather reads like Apple Weather.** A big temperature with ➤ your city, the conditions, *Feels like* and

@@ -51,7 +51,7 @@ def test_live_regions_exist():
 def test_patch_updates_in_place():
     js = (HomeMixin._LIVE_PATCH_JS % json.dumps(pages.render_home(dict(NEW)))).replace(GUARD, "(function(h){")
     res = _run(js)
-    assert res["r"] >= 2 and res["kev"] and "4°" in res["wx"] and "☀️ Clear" in res["wx"]
+    assert res["r"] >= 2 and res["kev"] and "4°" in res["wx"] and "☀️" in res["wx"] and "Clear" in res["wx"]
     assert res["marker"] and res["typed"] == "typed"      # same document: nothing reloaded, input kept
 
 
