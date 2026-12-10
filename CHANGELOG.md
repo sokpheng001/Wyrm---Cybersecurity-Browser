@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Wyrm wallpaper.** A new live wallpaper of our own in Customize: a fine hexagon grid (from the Wyrm logo) and a
+  large WYRM wordmark in your team colour — blue for Blue team, red for Red team — with a soft glow drifting across.
 - **Smoother scrolling on the start page.** The wallpaper no longer repaints the whole screen on every scroll step,
   the background layers are GPU-composited, the glass cards use a lighter blur, and animated wallpapers hold still
   for a moment while you scroll.

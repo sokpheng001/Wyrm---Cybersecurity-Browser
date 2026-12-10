@@ -71,7 +71,8 @@
   controls, 6px tabs, panels and address bar, 8px large surfaces; rounded menus, tooltips, dialogs and pop-ups on macOS and
   Windows).
 - **Customize the start page** — rotating cybersecurity wallpapers, a live-weather wallpaper (natural, softly lit
-  clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers,
+  clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers
+  (including **Wyrm**, our own: a hexagon grid and a large WYRM wordmark in the team colour),
   gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
   tiles.
 - **Start-page weather &amp; location** — a compact two-line card (icon and temperature; ➤ city · conditions,

@@ -49,6 +49,7 @@ BG_SOURCES = [
 ]
 # Live wallpapers drawn by Wyrm itself (HTML5 Canvas) — original code, MIT, no third-party video/licensing.
 ANIM_SCENES = {
+    "wyrm": "Wyrm",
     "aurora": "Aurora",
     "matrix": "Matrix rain",
     "network": "Particle network",
@@ -59,6 +60,10 @@ ANIM_SCENES = {
 SCENE_THUMBS = {
     "weather": ("radial-gradient(circle at 78% 26%,#fff7cc 7%,rgba(255,224,130,.5) 12%,transparent 20%),"
                 "linear-gradient(#2b6cb0,#a7cce8)"),
+    "wyrm": ("radial-gradient(at 70% 30%,rgba(15,98,254,.45),transparent 60%),"
+             "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='42'>"
+             "<path d='M12 0l12 7v14l-12 7-12-7V7z M12 28v14' fill='none' stroke='%2378a9ff' stroke-opacity='.35'/>"
+             "</svg>\") 0 0/12px 21px,linear-gradient(#0b0f1a,#060810)"),
     "aurora": ("radial-gradient(at 30% 40%,rgba(32,200,120,.55),transparent 55%),"
                "radial-gradient(at 72% 62%,rgba(130,80,255,.55),transparent 55%),#05070d"),
     "matrix": "repeating-linear-gradient(90deg,#00e676 0 1px,transparent 1px 9px),#05070d",
@@ -121,6 +126,36 @@ function cloud(cx,cy,sc,a,br,seed){var s=cloudSprite(sc,br||236,seed||0);x.globa
 function vignette(a){var g=x.createRadialGradient(W/2,H*0.4,H*0.2,W/2,H*0.52,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,'+(a||0.3)+')');x.fillStyle=g;x.fillRect(0,0,W,H);}
 """
     scenes = {
+        # Wyrm's own wallpaper: night-blue, a fine hexagon grid (the logo's hexagon), a large faint WYRM wordmark,
+        # and a soft glow drifting across the grid. Colours follow the team mode (the page's --btn accent).
+        # Static layers are drawn once per size into offscreen canvases; frames only composite them (~30 fps).
+        "wyrm": """var base=null,lit=null,glow=null,t=0,odd=false,acc='#0f62fe';
+try{var v=getComputedStyle(document.documentElement).getPropertyValue('--btn').trim();if(v)acc=v;}catch(e){}
+function rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');
+var n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255];}
+var A=rgb(acc);function ac(a){return 'rgba('+A[0]+','+A[1]+','+A[2]+','+a+')';}
+function hexes(g,r,style,lw){g.strokeStyle=style;g.lineWidth=lw;g.beginPath();
+var w=Math.sqrt(3)*r,h=1.5*r;for(var row=-1;row*h<H+r*2;row++){for(var col=-1;col*w<W+w;col++){
+var cx=col*w+(row%2?w/2:0),cy=row*h;for(var k=0;k<6;k++){var an=Math.PI/180*(60*k-30),px=cx+r*Math.cos(an),py=cy+r*Math.sin(an);
+if(k===0)g.moveTo(px,py);else g.lineTo(px,py);}g.closePath();}}g.stroke();}
+function mk(){var o=document.createElement('canvas');o.width=W;o.height=H;return o;}
+reinit=function(){if(!W||!H)return;var r=Math.max(26,Math.min(W,H)/26);
+base=mk();var b=base.getContext('2d');var g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0f1a');g.addColorStop(1,'#05070d');
+b.fillStyle=g;b.fillRect(0,0,W,H);var rg=b.createRadialGradient(W*0.78,H*0.12,0,W*0.78,H*0.12,Math.max(W,H)*0.7);
+rg.addColorStop(0,ac(0.22));rg.addColorStop(1,ac(0));b.fillStyle=rg;b.fillRect(0,0,W,H);
+hexes(b,r,'rgba(120,150,200,0.07)',DPR);
+var fs=Math.min(W*0.24,H*0.36);b.font='600 '+fs+'px "IBM Plex Sans","Helvetica Neue",Arial,sans-serif';
+try{b.letterSpacing=(fs*0.06)+'px';}catch(e){}b.textAlign='center';b.textBaseline='alphabetic';
+var ty=H-fs*0.1,fg=b.createLinearGradient(0,ty-fs*0.75,0,ty);fg.addColorStop(0,ac(0.30));fg.addColorStop(1,ac(0.04));
+b.fillStyle=fg;b.fillText('WYRM',W/2,ty);b.strokeStyle=ac(0.55);b.lineWidth=Math.max(1.2,1.2*DPR);b.strokeText('WYRM',W/2,ty);
+lit=mk();hexes(lit.getContext('2d'),r,ac(0.55),1.4*DPR);glow=mk();};
+reinit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){reinit();});
+function frame(){if(!run)return;odd=!odd;if(odd||!base){requestAnimationFrame(frame);return;}t+=0.008;
+x.drawImage(base,0,0);var gx=W*(0.5+0.42*Math.sin(t*0.7)),gy=H*(0.45+0.3*Math.sin(t*0.45+1.3)),R=Math.max(W,H)*0.28;
+var q=glow.getContext('2d');q.globalCompositeOperation='source-over';q.clearRect(0,0,W,H);q.drawImage(lit,0,0);
+q.globalCompositeOperation='destination-in';var m=q.createRadialGradient(gx,gy,0,gx,gy,R);
+m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=m;q.fillRect(0,0,W,H);
+x.drawImage(glow,0,0);requestAnimationFrame(frame);}frame();""",
         "aurora": """var t=0;function frame(){if(!run)return;t+=0.003;
 var g=x.createLinearGradient(0,0,W,H);
 function col(p,a){return 'rgba('+Math.round(20+40*Math.sin(t+p))+','+Math.round(60+120*Math.sin(t*1.3+p))+','+Math.round(120+120*Math.sin(t*0.7+p))+','+a+')';}
@@ -1519,7 +1554,10 @@ separately in Customize → Start page.</li>
 <li><b>Live weather</b> — the background matches the sky where you are right now: rain, snow, sun, clouds,
 fog or a thunderstorm (it follows the weather on the start page). Clouds are drawn to look like real ones —
 soft, sunlit on top and shaded underneath — and drift slowly across the sky.</li>
-<li><b>Animated wallpapers</b> — Aurora, Matrix rain, Particle network or Starfield, drawn by Wyrm and running offline.</li>
+<li><b>Animated wallpapers</b> — <b>Wyrm</b> (our own: a hexagon grid and a large WYRM wordmark in your team colour —
+blue for Blue team, red for Red team — with a soft glow drifting across), Aurora, Matrix rain, Particle network or
+Starfield, drawn by Wyrm and running offline. The animation holds still for a moment while you scroll, so the page
+scrolls smoothly.</li>
 <li><b>Upload from device</b> — your own JPG, PNG, WebP or GIF (up to 25 MB, kept only on this computer).</li>
 <li><b>Gradients</b> — vibrant multi-colour and mesh gradients.</li>
 <li><b>Colors</b> — eight color themes, or <b>No background</b> for the plain light/dark look.</li>
