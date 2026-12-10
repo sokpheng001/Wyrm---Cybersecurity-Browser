@@ -68,11 +68,18 @@ class UpdatesMixin:
             return
         if not info.get("newer"):
             self._update_info = None
+            self.settings.remove("updates/available_since")   # up to date: reset the 2-day reminder clock
+            self.settings.remove("updates/remind_after")
             self.b_update.hide()
             if manual:
                 QMessageBox.information(self, "Updates", f"You're on the latest version ({version_label()}).")
             return
+        import time as _time
+        if not self.settings.value("updates/available_since", 0, type=float):
+            self.settings.setValue("updates/available_since", _time.time())   # first time we saw an update
         if getattr(self, "_updater", None) or getattr(self, "_pending_update", None):
+            self._update_info = self._update_info or info
+            self._maybe_remind_update()
             return  # already downloading or downloaded
         self._update_info = info
         kind = self._update_kind(info)
@@ -104,6 +111,132 @@ class UpdatesMixin:
             self._auto_update = False
             if manual:
                 self.toast(f"Wyrm Browser {info.get('version')} is available — click Update at the top right.", 6000)
+        self._maybe_remind_update()
+
+    # ---- "a new version is ready" reminder: an update left uninstalled for 2 days gets one clear prompt ----
+    REMIND_AFTER_SECONDS = 2 * 24 * 60 * 60
+
+    def _maybe_remind_update(self):
+        """If an update has been waiting for 2+ days (and wasn't snoozed), ask once — like other browsers do."""
+        import time as _time
+        if getattr(self, "ephemeral", False) or getattr(self, "_update_reminding", False) or not self._update_info:
+            return
+        from PySide6.QtWidgets import QApplication
+        if QApplication.activeModalWidget() is not None:
+            return   # never stack on top of another dialog; the next check (every 6 h) tries again
+        now = _time.time()
+        since = self.settings.value("updates/available_since", 0, type=float)
+        remind_after = self.settings.value("updates/remind_after", 0, type=float)
+        if not since or now - since < self.REMIND_AFTER_SECONDS or now < remind_after:
+            return
+        self._update_reminding = True
+        try:
+            self._show_update_reminder()
+        finally:
+            self._update_reminding = False
+
+    def _show_update_reminder(self):
+        import time as _time
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QPixmap
+        from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+        from .. import updater
+        info = self._update_info or {}
+        ver = info.get("version", "")
+        build = info.get("build")
+        label = f"Wyrm Browser {ver}" + (f" (build {build})" if build else "")
+        ready = bool(getattr(self, "_pending_update", None))
+        d = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        d.setObjectName("ConfirmDialog")
+        d.setWindowTitle("Update Wyrm Browser")
+        d.setMinimumWidth(640)
+        outer = QHBoxLayout(d)
+        outer.setContentsMargins(28, 26, 28, 22)
+        outer.setSpacing(22)
+        pm = QPixmap(self._app_icon_path() or "")
+        if not pm.isNull():
+            logo = QLabel()
+            logo.setPixmap(pm.scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation))
+            logo.setFixedSize(64, 64)
+            outer.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
+        col = QVBoxLayout()
+        col.setSpacing(10)
+        title = QLabel("A new version of Wyrm Browser is ready to install!" if ready
+                       else "A new version of Wyrm Browser is available!")
+        title.setObjectName("DialogTitle")
+        title.setWordWrap(True)
+        col.addWidget(title)
+        body = QLabel(f"{label} has been downloaded and is ready to use! Would you like to install it and "
+                      "relaunch Wyrm Browser now? Your open tabs will reopen." if ready else
+                      f"{label} is available. Would you like to download it and relaunch Wyrm Browser now? "
+                      "Your open tabs will reopen.")
+        body.setObjectName("DialogBody")
+        body.setWordWrap(True)
+        col.addWidget(body)
+        auto = QCheckBox("Automatically download and install updates in the future")
+        auto.setChecked(not updater.updates_frozen(self.settings))
+        auto.setEnabled(not updater.updates_frozen(None))   # WYRM_NO_UPDATE env var: not switchable here
+        col.addWidget(auto)
+        col.addSpacing(6)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        dont, on_quit, now = QPushButton("Don't Install"), QPushButton("Install on Quit"), \
+            QPushButton("Install and Relaunch")
+        now.setObjectName("Primary")
+        now.setDefault(True)
+        for b in (dont, on_quit, now):
+            b.setMinimumWidth(max(130, b.fontMetrics().horizontalAdvance(b.text()) + 48))   # never clip the label
+        row.addWidget(dont)
+        row.addStretch(1)
+        row.addWidget(on_quit)
+        row.addWidget(now)
+        col.addLayout(row)
+        outer.addLayout(col, 1)
+        choice = {"v": "dont"}
+        dont.clicked.connect(lambda: (choice.update(v="dont"), d.reject()))
+        on_quit.clicked.connect(lambda: (choice.update(v="quit"), d.accept()))
+        now.clicked.connect(lambda: (choice.update(v="now"), d.accept()))
+        d.exec()
+        if auto.isEnabled():
+            self.settings.setValue("updates/freeze", not auto.isChecked())
+        # whatever was chosen, don't ask again for another 2 days (unless it gets installed first)
+        self.settings.setValue("updates/remind_after", _time.time() + self.REMIND_AFTER_SECONDS)
+        if choice["v"] == "now":
+            self._install_and_relaunch_now()
+        elif choice["v"] == "quit":
+            self._install_on_quit()
+
+    def _install_and_relaunch_now(self):
+        """Install the update and relaunch: right away if it's downloaded, else as soon as the download finishes."""
+        path = getattr(self, "_pending_update", None)
+        if path:
+            from ..ui.update_runner import install_and_quit
+            self._pending_update = None
+            self._save_session(force=True)   # tabs come back after the restart
+            self._update_restarting()
+            if not install_and_quit(self, path, relaunch=True):
+                self._pending_update = path
+            return
+        self._relaunch_when_ready = True
+        if not getattr(self, "_updater", None):
+            self._open_update()              # starts the download (progress on the Update pill)
+        else:
+            self._update_requested = True
+            self.toast("Downloading the update… Wyrm will relaunch when it's ready.", 5000)
+
+    def _install_on_quit(self):
+        """Make sure the update is downloaded; it then installs when Wyrm Browser is closed."""
+        if not getattr(self, "_pending_update", None) and not getattr(self, "_updater", None) and self._update_info:
+            self._auto_update = True         # quiet download: no restart prompt when it finishes
+            self._updater = Updater(self, self._update_info)
+            if self._updater.start():
+                self.b_update.setText("  Updating 0%")
+                self._updater.progress.connect(self._on_update_progress)
+            else:
+                self._updater = None
+                self._auto_update = False
+        self.toast("OK — the update will install when you quit Wyrm Browser.", 5000)
 
     def _on_update_progress(self, pct):
         self.b_update.setText(f"  Updating {pct}%")
@@ -134,6 +267,7 @@ class UpdatesMixin:
 
     def _update_failed(self, msg: str):
         self._updater = None
+        self._relaunch_when_ready = False
         self._update_requested = False
         if getattr(self, "_auto_update", False):  # routine update download failed: keep the button so they can retry
             self._auto_update = False
@@ -152,6 +286,11 @@ class UpdatesMixin:
         update the user clicked on while it was downloading — ask to restart now."""
         self._updater = None
         self._pending_update = path
+        if getattr(self, "_relaunch_when_ready", False):   # "Install and Relaunch" was chosen before it finished
+            self._relaunch_when_ready = False
+            self._update_requested = False
+            self._install_and_relaunch_now()
+            return
         requested = getattr(self, "_update_requested", False)
         self._update_requested = False
         if getattr(self, "_auto_update", False) and not requested:

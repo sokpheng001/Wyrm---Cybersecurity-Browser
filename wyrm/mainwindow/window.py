@@ -184,6 +184,15 @@ class MainWindow(
             self._weather: dict | None = None
             self._geo_place: dict | None = None
             QTimer.singleShot(2800, self._start_weather)
+            # keep the temperature current: it was fetched once at startup and then never again, so a browser left
+            # open (normal on macOS, incl. across sleep) showed e.g. last night's 3° at midday. Refresh every 15 min,
+            # and right away when the app comes back to the front after 15+ min (e.g. the Mac woke from sleep).
+            self._wx_timer = QTimer(self)
+            self._wx_timer.timeout.connect(self._refresh_weather_if_stale)
+            self._wx_timer.start(5 * 60 * 1000)
+            from PySide6.QtWidgets import QApplication as _QApp
+            _QApp.instance().applicationStateChanged.connect(
+                lambda st: st == Qt.ApplicationState.ApplicationActive and self._refresh_weather_if_stale())
             self._news_timer = QTimer(self)
             self._news_timer.timeout.connect(self._fetch_news)
             self._news_timer.start(30 * 60 * 1000)  # refresh headlines every 30 minutes

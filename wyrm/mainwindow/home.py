@@ -881,6 +881,19 @@ class HomeMixin:
         src.requestUpdate(7000)
         return True
 
+    WEATHER_MAX_AGE = 15 * 60   # seconds
+
+    def _refresh_weather_if_stale(self):
+        """Re-fetch the weather when the shown reading is older than 15 minutes (wall clock, so time asleep counts).
+        Also retries when there's no reading yet (the startup fetch failed). Reuses the known location (manual
+        city / OS fix / IP)."""
+        import time as _time
+        if self.ephemeral or getattr(self, "tor", None) or not self._wx_enabled():
+            return
+        at = getattr(self, "_weather_at", 0.0)
+        if (not at or _time.time() - at >= self.WEATHER_MAX_AGE) and not getattr(self, "_wx_fetching", False):
+            self._fetch_weather()
+
     def _fetch_weather(self):
         # location + weather for the start page; off in private/Tor and when the user disables it. We try even if
         # reachability reports "offline" (it misreports on some systems) — a real offline machine just fails quietly.
@@ -888,6 +901,7 @@ class HomeMixin:
             return
         from .. import homeinfo
         place = self._weather_place() or getattr(self, "_geo_place", None)  # manual city, else OS fix, else IP
+        self._wx_fetching = True
         self.runner.run(lambda: homeinfo.fetch(self.proxies(), self.verify_tls(), place), self._weather_ready)
 
     def _set_weather_place(self):
@@ -942,6 +956,10 @@ class HomeMixin:
         self._start_weather()  # re-detect: OS location if allowed, else IP
 
     def _weather_ready(self, ok, result):
+        import time as _time
+        self._wx_fetching = False
+        if ok and result and result.get("temp_c") is not None:
+            self._weather_at = _time.time()   # the reading is fresh as of now (drives the 15-min refresh)
         if ok and result:
             if not self._is_online:   # we clearly reached the internet: correct a false "offline" state
                 self._is_online = True

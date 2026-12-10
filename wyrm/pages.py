@@ -14,6 +14,13 @@ from html import escape
 from urllib.parse import quote, urlparse
 
 
+def _wx_tip(wx: dict) -> str:
+    """Tooltip for the start-page temperature: what it is and how fresh it is."""
+    obs = (wx.get("observed") or "")[-5:]   # "HH:MM" of the reading, local to the place
+    return ("Current air temperature (not 'feels like')" + (f" · updated {obs}" if obs else "")
+            + " · refreshes every 15 minutes")
+
+
 def _round_temp(c: float) -> int:
     """Round a temperature to a whole degree for display. Python's round() uses banker's rounding (round half to
     even), so 20.5 -> 20 but 21.5 -> 22 — which looks wrong next to a phone's weather app. Round half up instead
@@ -719,7 +726,8 @@ def render_home(ctx: dict) -> str:
             # W1: separate parts with real spaces too (not just CSS gap), so "4°C Clear" never runs together
             inner = " ".join(p for p in (
                 (f"<span class='emoji'>{escape(wx.get('emoji', ''))}</span>" if wx.get("emoji") else ""),
-                (f"<span class='temp'>{escape(temp)}</span>" if temp else ""),
+                (f"<span class='temp' title='{escape(_wx_tip(wx), quote=True)}'>{escape(temp)}</span>"
+                 if temp else ""),
                 (f"<span class='desc'>{escape(wx.get('desc', ''))}</span>" if wx.get("desc") else "")) if p)
             cond = f"<span class='wxcond'>{inner}</span>" if inner else ""
         place = ""

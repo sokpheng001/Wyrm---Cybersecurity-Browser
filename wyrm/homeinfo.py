@@ -171,12 +171,13 @@ def fetch(proxies=None, verify=True, place: dict | None = None) -> dict | None:
     try:
         w = requests.get("https://api.open-meteo.com/v1/forecast", headers=UA, timeout=12,
                          proxies=proxies, verify=verify,
-                         params={"latitude": lat, "longitude": lon,
+                         params={"latitude": lat, "longitude": lon, "timezone": "auto",
                                  "current": "temperature_2m,weather_code,is_day"})
         w.raise_for_status()
         cur = (w.json() or {}).get("current") or {}
         code = int(cur.get("weather_code", -1))
-        info["temp_c"] = cur.get("temperature_2m")
+        info["temp_c"] = cur.get("temperature_2m")     # actual air temperature at 2 m (not "feels like")
+        info["observed"] = cur.get("time") or ""          # local time of this reading, e.g. "2026-12-10T13:45"
         info["code"] = code
         info["is_day"] = bool(cur.get("is_day", 1))
         info["emoji"], info["desc"] = _WMO.get(code, ("🌡️", ""))

@@ -6,6 +6,12 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Update reminder.** If an update has been waiting for 2 days, Wyrm asks once: Install and Relaunch, Install
+  on Quit, or Don't Install (asks again in 2 days) — with a switch for automatic updates. Your tabs reopen.
+- **Weather stays current.** The start-page temperature was fetched only when Wyrm opened, so a browser left
+  running (common on macOS, also across sleep) kept showing an old reading. It now refreshes every 15 minutes
+  and as soon as the Mac wakes; hover the temperature to see when it was updated. It's the actual air
+  temperature, not "feels like".
 - **What's new shows what's actually new.** Each update now lists only the changes since the previous release
   (before, every update repeated the same list), with a cleaner look: counts and categories as plain coloured
   text instead of badges.
