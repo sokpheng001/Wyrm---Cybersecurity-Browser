@@ -961,39 +961,67 @@ class HomeMixin:
     def _set_weather_place(self):
         """Clicking the city: Wyrm detects your location automatically (OS location service, then nearby Wi-Fi);
         choosing a city by name is only an override for when that isn't possible (e.g. browsing through a VPN)."""
-        from PySide6.QtWidgets import QMessageBox
-        box = QMessageBox(self)
-        box.setWindowTitle("Your location")
+        from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
         denied = False
         if sys.platform == "darwin":
             from .. import maclocation
             denied = maclocation.available() and not maclocation.usable()
         w = getattr(self, "_weather", None) or {}
         if denied:
-            box.setText("Location access is off for Wyrm Browser")
-            box.setInformativeText("Turn on Wyrm Browser in System Settings → Privacy & Security → Location "
-                                   "Services, then click Detect my location. Until then the city is only a guess "
-                                   "from your internet connection.")
+            title = "Location access is off for Wyrm Browser"
+            body = ("Turn on Wyrm Browser in System Settings → Privacy & Security → Location Services, then click "
+                    "Detect my location. Until then the city is only a guess from your internet connection.")
         else:
-            box.setText("Wyrm finds your location automatically")
-            box.setInformativeText("It uses your computer's location service, or nearby Wi-Fi networks — no typing "
-                                   "needed." + (" Right now it's only a guess from your internet connection."
-                                                if w.get("loc_source") == "ip" else ""))
-        detect = box.addButton("Detect my location", QMessageBox.ButtonRole.AcceptRole)
-        settings_btn = box.addButton("Open Location Settings", QMessageBox.ButtonRole.ActionRole) if denied else None
-        choose = box.addButton("Choose a city instead…", QMessageBox.ButtonRole.ActionRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(detect)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is detect:
+            title = "Wyrm finds your location automatically"
+            body = ("It uses your computer's location service, or nearby Wi-Fi networks — no typing needed."
+                    + (" Right now it's only a guess from your internet connection."
+                       if w.get("loc_source") == "ip" else ""))
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Your location")
+        dlg.setMinimumWidth(520)
+        v = QVBoxLayout(dlg)
+        v.setContentsMargins(22, 20, 22, 18)
+        v.setSpacing(8)
+        t = QLabel(title)
+        t.setStyleSheet("font-size:15px;font-weight:600")
+        v.addWidget(t)
+        msg = QLabel(body)
+        msg.setWordWrap(True)
+        v.addWidget(msg)
+        v.addSpacing(10)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        # buttons: the override on the left (quiet), Cancel + the main action together on the right — Cancel is
+        # never stranded in the middle of the row
+        choose = QPushButton("Choose a city instead…")
+        choose.setFlat(True)
+        choose.setCursor(Qt.CursorShape.PointingHandCursor)
+        row.addWidget(choose)
+        row.addStretch(1)
+        settings_btn = None
+        if denied:
+            settings_btn = QPushButton("Open Location Settings")
+            row.addWidget(settings_btn)
+        cancel = QPushButton("Cancel")
+        row.addWidget(cancel)
+        detect = QPushButton("Detect my location", objectName="Primary")
+        detect.setDefault(True)
+        row.addWidget(detect)
+        v.addLayout(row)
+        result = {"do": None}
+        for btn, what in ((choose, "choose"), (detect, "detect"), (settings_btn, "settings")):
+            if btn is not None:
+                btn.clicked.connect(lambda _c=False, wh=what: (result.__setitem__("do", wh), dlg.accept()))
+        cancel.clicked.connect(dlg.reject)
+        dlg.exec()
+        if result["do"] == "detect":
             self._clear_weather_place()
-        elif settings_btn is not None and clicked is settings_btn:
+        elif result["do"] == "settings":
             from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
             QDesktopServices.openUrl(QUrl(
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices"))
-        elif clicked is choose:
+        elif result["do"] == "choose":
             self._type_weather_place()
 
     def _type_weather_place(self):

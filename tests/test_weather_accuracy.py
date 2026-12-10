@@ -102,7 +102,7 @@ def test_location_tooltip_explains_the_source(src, needle):
 
 def test_ip_location_is_marked_approximate():
     html = pages.render_home({"weather": {"city": "Seoul", "country": "South Korea", "temp_c": 5, "loc_source": "ip"}})
-    assert "≈ Seoul" in html and "internet connection" in html
+    assert "class='approx'>≈</span>Seoul" in html and "internet connection" in html
     html = pages.render_home({"weather": {"city": "Busan", "country": "South Korea", "temp_c": 9,
                                           "loc_source": "device"}})
     assert "≈" not in html and "Busan" in html
@@ -192,3 +192,20 @@ def test_core_location_bridge_reads_status_without_prompting():
     assert maclocation.available()
     assert isinstance(maclocation.services_enabled(), bool)
     assert maclocation.status() in (0, 1, 2, 3, 4)
+
+
+def test_feels_like_follows_measurement_and_high_low_bracket_it(monkeypatch):
+    import requests
+
+    def get(url, **k):
+        if "open-meteo" in url:
+            return _Resp({"current": {"temperature_2m": 9.6, "apparent_temperature": 7.7, "weather_code": 51,
+                                      "is_day": 1}, "daily": {"temperature_2m_max": [10.4], "temperature_2m_min": [7.4]},
+                          "utc_offset_seconds": 32400})
+        return _Resp([_metar("RKPK", "Busan/Gimhae Intl, 26, KR", 35.18, 128.94, 11, 20)])
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(time, "time", lambda: NOW)
+    info = homeinfo.fetch(place={"city": "Busan", "lat": BUSAN[0], "lon": BUSAN[1], "source": "device"})
+    assert info["temp_c"] == 11
+    assert abs(info["feels_c"] - (7.7 + 11 - 9.6)) < 1e-9      # shifted with the measured temperature
+    assert info["high_c"] == 11 and info["low_c"] == 7.4         # the high never below "now"

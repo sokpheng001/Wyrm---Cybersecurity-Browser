@@ -4,7 +4,8 @@
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
 # Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
 #------------------------------------------------------------------------------
-"""W1: the start-page weather must read "4°C Clear", not "4°CClear" — in the markup and on screen."""
+"""W1: the start-page weather never runs words together ("☀️ Clear", not "☀️Clear"), and it reads like Apple
+Weather: a big temperature beside the city, the condition, and "Feels like · H · L"."""
 import json
 import sys
 import tempfile
@@ -22,7 +23,7 @@ CTX = {"weather": {"temp_c": 4.2, "desc": "Clear", "emoji": "☀️", "city": "B
 
 PROBE = """<script>addEventListener('load',function(){
 var t=document.querySelector('.wx .temp'),d=document.querySelector('.wx .desc');
-var r={text:document.querySelector('.wx .wxcond').textContent,
+var r={text:document.querySelector('.wx .wxline').textContent,
        gap:d.getBoundingClientRect().left-t.getBoundingClientRect().right};
 console.log('WXRESULT '+JSON.stringify(r));console.log('WYRM_TEST_DONE');});</script>"""
 
@@ -33,7 +34,17 @@ def _html():
 
 def test_markup_has_a_space():
     html = _html()
-    assert "4°C</span> <span class='desc'>Clear" in html
+    assert ">4°</span>" in html and "<span class='emoji'>☀️</span> <span class='desc'>Clear" in html
+
+
+def test_apple_style_feels_like_high_low_and_location_arrow():
+    html = pages.render_home({"weather": {"temp_c": 11.2, "feels_c": 5.4, "high_c": 12.1, "low_c": 8.6, "desc": "Rain",
+                                          "emoji": "🌧️", "city": "Busan", "country": "South Korea",
+                                          "loc_source": "device"}, "weather_on": True, "location_on": True})
+    assert ">11°</span>" in html and "Feels like 5°" in html and "H:12°&nbsp; L:9°" in html
+    assert "class='here'" in html and ">Busan</a>" in html          # ➤ current-location arrow, city only
+    ip = pages.render_home({"weather": {"temp_c": 3, "city": "Seoul", "loc_source": "ip"}, "location_on": True})
+    assert "class='approx'>≈</span>Seoul" in ip and "class='here'" not in ip
 
 
 def test_temperature_rounds_half_up_not_bankers():
@@ -48,7 +59,7 @@ def test_temperature_rounds_half_up_not_bankers():
     # and it shows up in the rendered markup
     html = pages.render_home({"weather": {"temp_c": 20.5, "desc": "Clear", "emoji": "☀️", "city": "Busan",
                                           "country": "KR"}, "weather_on": True, "location_on": True})
-    assert "21°C" in html and "20°C" not in html
+    assert ">21°</span>" in html and ">20°</span>" not in html
 
 
 def test_rendered_gap():
@@ -58,5 +69,5 @@ def test_rendered_gap():
         Path(d, "home.html").write_text(_html().replace("</body>", PROBE + "</body>"), encoding="utf-8")
         msgs = run_page(d, "home.html")
     res = json.loads(next(m for m in msgs if m.startswith("WXRESULT "))[9:])
-    assert "4°C Clear" in res["text"].replace(" ", " ")
+    assert "☀️ Clear" in res["text"].replace(" ", " ")
     assert res["gap"] >= 4, res

@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Weather reads like Apple Weather.** A big temperature with ➤ your city, the conditions, *Feels like* and
+  today's *High / Low*. The "Your location" dialog no longer strands Cancel in the middle: *Choose a city
+  instead…* sits on the left, Cancel next to *Detect my location* on the right.
 - **Location is detected automatically — no typing.** When the computer's location service isn't available,
   Wyrm now finds you from nearby Wi-Fi networks (street-level, like other browsers) before falling back to an IP
   lookup, which it now cross-checks across several providers. Clicking the city offers *Detect my location*

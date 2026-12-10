@@ -249,25 +249,40 @@ def fetch(proxies=None, verify=True, place: dict | None = None) -> dict | None:
     try:
         w = requests.get("https://api.open-meteo.com/v1/forecast", headers=UA, timeout=12,
                          proxies=proxies, verify=verify,
-                         params={"latitude": lat, "longitude": lon, "timezone": "auto",
-                                 "current": "temperature_2m,weather_code,is_day"})
+                         params={"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 1,
+                                 "current": "temperature_2m,apparent_temperature,weather_code,is_day",
+                                 "daily": "temperature_2m_max,temperature_2m_min"})
         w.raise_for_status()
-        cur = (w.json() or {}).get("current") or {}
+        wj = w.json() or {}
+        cur = wj.get("current") or {}
+        daily = wj.get("daily") or {}
         code = int(cur.get("weather_code", -1))
         info["temp_c"] = cur.get("temperature_2m")     # actual air temperature at 2 m (not "feels like")
         info["observed"] = cur.get("time") or ""          # local time of this reading, e.g. "2026-12-10T13:45"
         info["code"] = code
         info["is_day"] = bool(cur.get("is_day", 1))
         info["emoji"], info["desc"] = _WMO.get(code, ("🌡️", ""))
-        info["utc_offset"] = int((w.json() or {}).get("utc_offset_seconds") or 0)
+        info["utc_offset"] = int(wj.get("utc_offset_seconds") or 0)
+        info["feels_c"] = cur.get("apparent_temperature")      # "feels like" (wind chill / humidity)
+        info["high_c"] = (daily.get("temperature_2m_max") or [None])[0]   # today's high / low
+        info["low_c"] = (daily.get("temperature_2m_min") or [None])[0]
     except (requests.RequestException, ValueError, TypeError):
         pass
     obs = nearest_observation(lat, lon, proxies, verify)
     if obs is not None:   # a real measurement beats the model's estimate (what Apple Weather blends in too)
         import time
-        info["model_temp_c"] = info["temp_c"]
+        model = info["temp_c"]
+        info["model_temp_c"] = model
         info["temp_c"] = obs["temp_c"]
+        if model is not None and info.get("feels_c") is not None:   # keep "feels like" relative to what's shown
+            info["feels_c"] = info["feels_c"] + (obs["temp_c"] - model)
         info["station"], info["station_km"] = obs["station"], round(obs["km"])
         info["observed"] = time.strftime("%Y-%m-%dT%H:%M",
                                          time.gmtime(obs["obs_time"] + info.get("utc_offset", 0)))
+    t = info.get("temp_c")
+    if t is not None:   # like Apple Weather: today's high / low always bracket the current temperature
+        if info.get("high_c") is not None:
+            info["high_c"] = max(info["high_c"], t)
+        if info.get("low_c") is not None:
+            info["low_c"] = min(info["low_c"], t)
     return info

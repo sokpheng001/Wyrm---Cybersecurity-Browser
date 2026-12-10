@@ -69,7 +69,8 @@
   clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers,
   gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
   tiles.
-- **Start-page weather &amp; location** — located automatically, no typing: your device's location service (like
+- **Start-page weather &amp; location** — laid out like Apple Weather (big temperature, ➤ city, conditions,
+  *Feels like* and today's *H/L*), located automatically, no typing: your device's location service (like
   Apple Weather; macOS asks once), else nearby Wi-Fi networks (BeaconDB; hardware addresses only, `_nomap` and
   randomised networks skipped), else a cross-checked IP lookup, with the temperature **measured** at the nearest official weather
   station (airport METAR within 25 km) when a recent reading exists, else a forecast estimate — the actual air

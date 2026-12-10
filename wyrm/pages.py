@@ -332,12 +332,18 @@ main.home{max-width:760px;padding-top:7vh;text-align:center}
 .infobar .clock{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .infobar .date{font-size:13px;color:var(--muted)}
 .infobar .sep{width:1px;height:26px;background:var(--line)}
-.infobar .wx{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg)}
-.infobar .wx .emoji{font-size:22px;line-height:1}
-.infobar .wx .wxcond{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.infobar .wx .temp{font-weight:600}
-.infobar .wx .loc{color:var(--muted);font-size:13px;text-decoration:none;cursor:pointer}
+.infobar .wx{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--fg)}
+.infobar .wx .wxbig{display:inline-flex;align-items:center}
+.infobar .wx .temp{font-size:40px;font-weight:200;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.infobar .wx .wxside{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;gap:2px;line-height:1.3;
+  white-space:nowrap}
+.infobar .wx .wxline{display:inline-flex;align-items:center;gap:6px}
+.infobar .wx .emoji{font-size:15px;line-height:1}
+.infobar .wx .wxmeta{display:inline;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.infobar .wx .loc{color:var(--fg);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
 .infobar .wx .loc:hover{text-decoration:underline}
+.infobar .wx .loc .here{display:inline-block;transform:rotate(-45deg);font-size:10px;margin-right:5px;opacity:.85}
+.infobar .wx .loc .approx{margin-right:4px;opacity:.75}
 .infobar .wx.wxskel{display:inline-flex;align-items:center;gap:10px}
 .infobar .wx.wxskel .skw{display:inline-block;height:13px;border-radius:7px;
     background:linear-gradient(90deg,rgba(128,128,128,.18) 25%,rgba(128,128,128,.34) 37%,rgba(128,128,128,.18) 63%);
@@ -345,7 +351,8 @@ main.home{max-width:760px;padding-top:7vh;text-align:center}
 body.hasbg .infobar .wx.wxskel .skw{background:linear-gradient(90deg,rgba(255,255,255,.25) 25%,rgba(255,255,255,.5) 37%,rgba(255,255,255,.25) 63%);background-size:400% 100%}
 @keyframes wxshimmer{0%{background-position:100% 0}100%{background-position:0 0}}
 body.hasbg .infobar .clock,body.hasbg .infobar .wx{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-body.hasbg .infobar .date,body.hasbg .infobar .wx .loc{color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+body.hasbg .infobar .date,body.hasbg .infobar .wx .wxmeta{color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+body.hasbg .infobar .wx .loc{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 form.big{max-width:620px;margin:0 auto;position:relative;display:block}
 .big input{width:100%;height:54px;font-size:16px;padding:0 112px 0 48px;text-align:left;
   border:1px solid var(--border);border-radius:0;background:var(--field);color:var(--fg);transition:border-color .15s}
@@ -757,24 +764,36 @@ def render_home(ctx: dict) -> str:
     loc_on = ctx.get("location_on", True)    # show the city
     wx_html = ""
     if wx and (wx_on or loc_on):
-        loc = ", ".join(p for p in (wx.get("city"), wx.get("country")) if p)
-        temp = f"{_round_temp(wx['temp_c'])}°C" if wx.get("temp_c") is not None else ""
-        cond = ""
+        # Apple-Weather-style block: a big light temperature, and beside it ➤ city / condition / feels like · H · L
+        loc = wx.get("city") or wx.get("country") or ""
+        deg = lambda c: f"{_round_temp(c)}°"   # noqa: E731
+        temp = deg(wx["temp_c"]) if wx.get("temp_c") is not None else ""
+        big = cond_line = meta = ""
         if wx_on:
-            # W1: separate parts with real spaces too (not just CSS gap), so "4°C Clear" never runs together
+            if temp:
+                big = (f"<span class='wxcond wxbig'><span class='temp' title='{escape(_wx_tip(wx), quote=True)}'>"
+                       f"{escape(temp)}</span></span>")
+            # W1: real spaces between parts (not just CSS gap), so "11° Light drizzle" never runs together
             inner = " ".join(p for p in (
                 (f"<span class='emoji'>{escape(wx.get('emoji', ''))}</span>" if wx.get("emoji") else ""),
-                (f"<span class='temp' title='{escape(_wx_tip(wx), quote=True)}'>{escape(temp)}</span>"
-                 if temp else ""),
                 (f"<span class='desc'>{escape(wx.get('desc', ''))}</span>" if wx.get("desc") else "")) if p)
-            cond = f"<span class='wxcond'>{inner}</span>" if inner else ""
+            cond_line = f"<span class='wxcond wxline'>{inner}</span>" if inner else ""
+            bits = []
+            if wx.get("feels_c") is not None:
+                bits.append(f"Feels like {deg(wx['feels_c'])}")
+            if wx.get("high_c") is not None and wx.get("low_c") is not None:
+                bits.append(f"H:{deg(wx['high_c'])}&nbsp; L:{deg(wx['low_c'])}")
+            meta = f"<span class='wxcond wxmeta'>{' · '.join(bits)}</span>" if bits else ""
         place = ""
         if loc_on:
-            approx = "≈ " if wx.get("loc_source") == "ip" else ""   # IP guess: show it's approximate
+            src = wx.get("loc_source")
+            mark = ("<span class='here' aria-label='Your current location'>&#x27A4;</span>" if src in ("device", "wifi")
+                    else "<span class='approx'>≈</span>" if src == "ip" else "")
             place = (f"<a class='loc' href='wyrm://do?a=weather-place' "
-                     f"title='{escape(_loc_tip(wx), quote=True)}'>· {approx}{escape(loc)} ✎</a>" if loc else
-                     "<a class='loc' href='wyrm://do?a=weather-place' title='Set your city'>· Set location</a>")
-        wx_html = f"<div class='wx'>{cond}{place}</div>" if (cond or place) else ""
+                     f"title='{escape(_loc_tip(wx), quote=True)}'>{mark}{escape(loc)}</a>" if loc else
+                     "<a class='loc' href='wyrm://do?a=weather-place' title='Detect your location'>Detect location</a>")
+        side = "".join(x for x in (place, cond_line, meta) if x)
+        wx_html = (f"<div class='wx'>{big}<span class='wxside'>{side}</span></div>" if (big or side) else "")
     elif ctx.get("weather_loading") and (wx_on or loc_on):
         # weather/location is still being fetched — show a shimmering skeleton instead of empty space
         bars = ((f"<span class='skw' style='width:20px'></span>" if wx_on else "")
@@ -1450,7 +1469,9 @@ for the sites you open most (from your local history).</li>
 Weather — on macOS it asks once, <i>Allow</i> it), else nearby Wi-Fi networks (looked up in the open BeaconDB
 database; only network hardware addresses are sent, never names), and only as a last resort your internet
 connection. It shows the temperature <b>measured</b> at the nearest official weather station (an
-airport within 25 km) when there is a recent reading, otherwise a forecast estimate. Hover the temperature to see
+airport within 25 km) when there is a recent reading, otherwise a forecast estimate. Laid out like Apple Weather: the big temperature, ➤ your city
+(the arrow means it's your detected location), the conditions, and <i>Feels like</i> with today's <i>High</i> and
+<i>Low</i>. Hover the temperature to see
 where and when it was measured. It refreshes every 15 minutes and when your computer wakes from sleep. A city shown
 with <b>≈</b> is only a guess from your internet connection (providers often route through their hub city — e.g.
 Seoul); click the city and choose <i>Detect my location</i>, and allow location access when asked. Show or hide the weather and the location
