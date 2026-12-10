@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Slightly rounded design.** The whole browser keeps its IBM Carbon colours, type and focus rings, but
+  corners are now a little rounded on one consistent scale — tabs, buttons and fields, the address bar and toolbar
+  buttons, lists, menus, the find bar, the start-page search box and cards — instead of a mix of square and
+  rounded pieces.
 - **Redesigned start-page weather card.** The weather now sits in its own rounded card (frosted glass over a
   wallpaper) with a large condition icon, the temperature, ➤ your city, the conditions with *Feels like*, and an
   Apple-style *L ━●━ H* bar showing where the current temperature sits in today's range.

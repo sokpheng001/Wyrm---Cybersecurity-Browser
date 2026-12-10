@@ -12,11 +12,12 @@ bottom-border fields, 2px focus outlines, line tabs, and a dark UI-shell header 
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 from string import Template
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QAbstractButton, QComboBox, QMenu, QMessageBox, QProxyStyle, QTabBar
+from PySide6.QtWidgets import QAbstractButton, QComboBox, QMenu, QMessageBox, QProxyStyle, QTabBar, QWidget
 
 FONT_DIR = Path(__file__).parent / "assets" / "fonts"
 SANS = "IBM Plex Sans"
@@ -76,6 +77,15 @@ def resolve_palette(theme: str, mode: str = "blue") -> dict:
 SEVERITY = {"critical": "#da1e28", "high": "#ff832b", "medium": "#b28600", "low": "#4589ff", "info": "#8d8d8d"}
 GRADE = {"A": "#24a148", "B": "#42be65", "C": "#f1c21b", "D": "#ff832b", "E": "#fa4d56", "F": "#da1e28"}
 
+# Corner radii: IBM Carbon colours, type, spacing and focus rings, with softly rounded corners on one scale.
+# Just a little round. xs: checkboxes · sm: controls (buttons, fields, menu items) · md: containers and tabs
+# (address bar, browser tabs, lists, find bar, toolbar tiles) · lg: large surfaces (command palette, popups). Menus and tooltips are separate OS windows: they
+# get rounded corners only where the window can be transparent (macOS, Windows); on Linux they stay square, since
+# without a compositor the corners would paint black.
+ROUNDED_POPUPS = sys.platform in ("darwin", "win32")
+RADII = dict(r_xs="2px", r_sm="3px", r_md="6px", r_lg="8px",
+             r_pop="6px" if ROUNDED_POPUPS else "0", r_tip="3px" if ROUNDED_POPUPS else "0")
+
 QSS = Template("""
 * { font-family: "$sans"; }
 QWidget { color: $text; font-size: 13px; }
@@ -93,8 +103,8 @@ QTabBar#MainTabs::close-button { image: url("$close"); subcontrol-position: righ
 QTabBar#MainTabs::close-button:hover { background: $shell_active; }
 #TabStrip { background: $shell; border-bottom: 1px solid $shell_border; }
 #Brand { padding: 0; }
-#TorTag { background: #8a3ffc; color: #ffffff; font-size: 12px; padding: 1px 8px; }
-#PrivateTag { background: #525252; color: #ffffff; font-size: 12px; font-weight: 600; padding: 1px 8px; }
+#TorTag { background: #8a3ffc; color: #ffffff; font-size: 12px; padding: 1px 8px; border-radius: $r_sm; }
+#PrivateTag { background: #525252; color: #ffffff; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: $r_sm; }
 #BrandDivider { background: $shell_border; }
 #TabStrip QToolButton { border: none; border-radius: 0; padding: 0; background: transparent; min-width: 40px; min-height: 40px; }
 #TabStrip QToolButton:hover { background: $shell_hover; }
@@ -110,7 +120,8 @@ QToolBar#BookmarksToolBar { background: $layer; border: none; padding: 0; margin
 QTabBar#MainTabs { background: transparent; }
 QTabBar#MainTabs::tab {
     background: transparent; color: $shell_muted; padding: 0 8px 0 16px; height: 38px; margin: 3px 2px 0 2px;
-    border: none; border-radius: 0;
+    border: none; border-top-left-radius: $r_md; border-top-right-radius: $r_md;
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
     min-width: 72px; max-width: 220px; font-size: 13px;   /* QA-U2: shrink (and elide) before scrolling */
 }
 QTabBar#MainTabs::tab:hover:!selected { background: $shell_hover; color: $shell_text; }
@@ -122,16 +133,16 @@ QTabBar#MainTabs QToolButton:hover { background: $shell_hover; }
 /* vertical tabs (left panel, Edge/Arc-style) */
 #VTabs { background: $shell; border-right: 1px solid $shell_border; }
 #VTabList { background: transparent; border: none; outline: none; }
-#VTabList::item { color: $shell_muted; padding: 7px 8px; border-radius: 6px; margin: 1px 0; }
+#VTabList::item { color: $shell_muted; padding: 7px 8px; border-radius: $r_md; margin: 1px 0; }
 #VTabList::item:hover { color: $shell_text; background: $shell_hover; }
 #VTabList::item:selected { color: $text; background: $layer; }
-#VTabNew { background: transparent; color: $shell_muted; border: none; text-align: left; padding: 8px; border-radius: 6px; font-size: 13px; }
+#VTabNew { background: transparent; color: $shell_muted; border: none; text-align: left; padding: 8px; border-radius: $r_md; font-size: 13px; }
 #VTabNew:hover { background: $shell_hover; color: $shell_text; }
 
 /* ---------- navigation bar (soft, rounded, pill address bar) ---------- */
 #NavBar { background: $layer; border-bottom: 1px solid $border; }
-/* fixed 40x40 squares, no margin: the hover/checked background is always a square with the icon dead-centre */
-#NavBar QToolButton { border: none; border-radius: 0; padding: 0; background: transparent; min-width: 40px; min-height: 40px; max-width: 40px; max-height: 40px; margin: 0; }
+/* fixed 36x36 rounded tiles with a 2px margin (40px pitch): the hover/checked background is always centred on the icon */
+#NavBar QToolButton { border: none; border-radius: $r_md; padding: 0; background: transparent; min-width: 36px; min-height: 36px; max-width: 36px; max-height: 36px; margin: 2px; }
 #NavBar QToolButton:hover { background: $hover; }
 /* "Update" pill, shown only when a newer release exists (like Brave's) */
 #NavBar QPushButton#UpdateButton { background: $button; color: #ffffff; font-weight: 600; font-size: 13px;
@@ -142,14 +153,14 @@ QTabBar#MainTabs QToolButton:hover { background: $shell_hover; }
 #NavBar QToolButton:checked { background: $selected; }
 #NavBar QToolButton:focus { border: 2px solid $focus; }
 QLineEdit#UrlBar {
-    background: $field; border: 1px solid transparent; border-radius: 0; padding: 0 18px;
-    min-height: 38px; font-size: 14px; color: $text; selection-background-color: $interactive;
+    background: $field; border: 1px solid transparent; border-radius: $r_md; padding: 0 18px;
+    min-height: 34px; font-size: 14px; color: $text; selection-background-color: $interactive;
 }
 QLineEdit#UrlBar:hover { background: $hover; }
 QLineEdit#UrlBar:focus { background: $bg; border: 2px solid $interactive; padding: 0 17px; }
 QComboBox#Engine, QComboBox#Engagement {
-    background: $field; border: 1px solid transparent; border-radius: 0; padding: 0 14px;
-    min-height: 36px; color: $text; font-size: 13px;
+    background: $field; border: 1px solid transparent; border-radius: $r_md; padding: 0 14px;
+    min-height: 34px; color: $text; font-size: 13px;
 }
 QComboBox#Engagement { font-weight: 600; }
 QComboBox#Engine:hover, QComboBox#Engagement:hover { background: $hover; }
@@ -162,14 +173,14 @@ QLabel#UrlIcon { background: transparent; }
 LoadingBar { background: $layer; }
 #OfflineBanner { background: $banner; border-left: 3px solid $banner_border; }
 #OfflineBanner QLabel { color: $banner_text; }
-#CmdPalette { background: $bg; border: 1px solid $border; border-radius: 10px; }
+#CmdPalette { background: $bg; border: 1px solid $border; border-radius: $r_lg; }
 #CmdPalette QLineEdit#CmdInput { padding: 9px 11px; font-size: 15px; border: 1px solid $border;
     border-radius: 8px; background: $field; color: $text; }
 #CmdPalette QListWidget#CmdList { background: transparent; border: none; outline: none; font-size: 13.5px; }
 #CmdPalette QListWidget#CmdList::item { padding: 8px 10px; border-radius: 6px; color: $text; }
 #CmdPalette QListWidget#CmdList::item:selected,
 #CmdPalette QListWidget#CmdList::item:hover { background: $hover; color: $text; }
-#TabSearchPopup { background: $bg; border: 1px solid $border; border-radius: 10px; }
+#TabSearchPopup { background: $bg; border: 1px solid $border; border-radius: $r_lg; }
 #TabSearchPopup QLineEdit#TabSearchInput { padding: 8px 10px; font-size: 14px; border: 1px solid $border;
     border-radius: 8px; background: $field; color: $text; }
 #TabSearchPopup QListWidget#TabSearchList { background: transparent; border: none; outline: none; font-size: 13.5px; }
@@ -234,7 +245,7 @@ QTabWidget > QTabBar QToolButton:disabled { color: $placeholder; }
 
 /* ---------- form controls (rounded, soft) ---------- */
 QLineEdit, QPlainTextEdit, QTextBrowser, QSpinBox, QComboBox {
-    background: $field; border: 1px solid $border; border-radius: 0; padding: 7px 12px;
+    background: $field; border: 1px solid $border; border-radius: $r_sm; padding: 7px 12px;
     color: $text; selection-background-color: $interactive; selection-color: #ffffff;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus { border: 1px solid $focus; }
@@ -253,14 +264,14 @@ QComboBox::drop-down { border: none; width: 24px; }
 QComboBox::down-arrow { image: url("$chevron"); width: 12px; height: 12px; }
 QComboBox QAbstractItemView { background: $layer; border: 1px solid $border; border-radius: 0;
     selection-background-color: $hover; selection-color: $text; outline: none; padding: 4px; }
-QComboBox QAbstractItemView::item { padding: 6px 10px; min-height: 20px; }
+QComboBox QAbstractItemView::item { padding: 6px 10px; min-height: 20px; border-radius: $r_sm; }
 QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected { background: $hover; color: $text; }
 /* dropdown list scrollbar: always drawn with a visible track so users can see there is more to scroll */
 QComboBox QAbstractItemView QScrollBar:vertical { background: $field; width: 12px; margin: 0; border-left: 1px solid $border; }
 QComboBox QAbstractItemView QScrollBar::handle:vertical { background: $strong; min-height: 28px; margin: 2px; }
 QComboBox QAbstractItemView QScrollBar::handle:vertical:hover { background: $text; }
 QPushButton {
-    background: $secondary; color: #ffffff; border: none; border-radius: 0; padding: 9px 18px; min-height: 15px;
+    background: $secondary; color: #ffffff; border: none; border-radius: $r_sm; padding: 9px 18px; min-height: 15px;
     text-align: center; font-weight: 500;
 }
 QPushButton:hover { background: $secondary_hover; }
@@ -269,23 +280,23 @@ QPushButton:disabled { background: $layer2; color: $placeholder; }
 QPushButton#Primary { background: $button; color: #ffffff; font-weight: 600; }
 QPushButton#Primary:hover { background: $button_hover; }
 QPushButton#Primary:disabled { background: $layer2; color: $placeholder; }
-#FindBar { background: $layer; border: 1px solid $border; }
+#FindBar { background: $layer; border: 1px solid $border; border-radius: $r_md; }
 #FindBar QLineEdit { background: transparent; color: $text; }
-#FindBar QToolButton { background: transparent; border: none; color: $text; min-width: 24px; min-height: 24px; }
+#FindBar QToolButton { background: transparent; border: none; border-radius: $r_sm; color: $text; min-width: 24px; min-height: 24px; }
 #FindBar QToolButton:hover { background: $hover; }
 QPushButton#Danger { background: #da1e28; color: #ffffff; font-weight: 600; }
 QPushButton#Danger:hover { background: #b81922; }
 QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid $strong; border-radius: 0; background: transparent; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid $strong; border-radius: $r_xs; background: transparent; }
 QCheckBox::indicator:checked { background: $interactive; border-color: $interactive; image: url("$check"); }
 QCheckBox::indicator:focus { border: 2px solid $focus; }
 
 /* ---------- data tables / lists (soft rounded surfaces) ---------- */
 QTreeWidget, QTableView, QListWidget {
-    background: $layer; alternate-background-color: $layer; border: 1px solid $border; border-radius: 0;
+    background: $layer; alternate-background-color: $layer; border: 1px solid $border; border-radius: $r_md;
     selection-background-color: $selected; selection-color: $text; outline: none; padding: 4px;
 }
-QTreeWidget::item, QListWidget::item { padding: 6px 6px; border-radius: 0; }
+QTreeWidget::item, QListWidget::item { padding: 6px 6px; border-radius: $r_sm; }
 QTableView::item { padding: 3px 4px; }
 QTreeWidget::item:hover, QListWidget::item:hover, QTableView::item:hover { background: $hover; }
 QTreeWidget::item:selected, QListWidget::item:selected, QTableView::item:selected { background: $selected; color: $text; }
@@ -293,21 +304,21 @@ QHeaderView { background: transparent; }
 QHeaderView::section { background: transparent; color: $muted; border: none; padding: 8px; font-weight: 600; font-size: 12px; }
 
 /* ---------- misc ---------- */
-QLabel#LinkBubble { background: $layer; color: $text; border: 1px solid $border; border-radius: 0; padding: 5px 10px; font-size: 12px; }
+QLabel#LinkBubble { background: $layer; color: $text; border: 1px solid $border; border-radius: $r_sm; padding: 5px 10px; font-size: 12px; }
 QLabel#Muted { color: $muted; font-size: 12px; }
 QLabel#PaneLabel { color: $muted; font-size: 11px; font-weight: 600; }
-QPushButton#Segment { background: $layer2; color: $muted; border: none; border-radius: 0; padding: 3px 10px; font-size: 12px; }
+QPushButton#Segment { background: $layer2; color: $muted; border: none; border-radius: $r_sm; padding: 3px 10px; font-size: 12px; }
 QPushButton#Segment:hover { background: $hover; color: $text; }
 QPushButton#Segment:checked { background: $interactive; color: #ffffff; }
-QMenu { background: $layer; border: 1px solid $border; border-radius: 0; padding: 6px; }
-QMenu::item { padding: 8px 18px; border-radius: 0; }
+QMenu { background: $layer; border: 1px solid $border; border-radius: $r_pop; padding: 6px; }
+QMenu::item { padding: 8px 18px; border-radius: $r_sm; }
 QMenu::item:selected { background: $hover; }
 QMenu::separator { height: 1px; background: $border; margin: 6px 8px; }
-QToolTip { background: $text; color: $bg; border: none; padding: 5px 9px; border-radius: 0; }
+QToolTip { background: $text; color: $bg; border: none; padding: 5px 9px; border-radius: $r_tip; }
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
-QScrollBar::handle:vertical { background: $strong; min-height: 32px; border-radius: 0; }
+QScrollBar::handle:vertical { background: $strong; min-height: 32px; border-radius: 3px; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
-QScrollBar::handle:horizontal { background: $strong; min-width: 32px; border-radius: 0; }
+QScrollBar::handle:horizontal { background: $strong; min-width: 32px; border-radius: 3px; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 QSplitter::handle { background: $border; height: 1px; }
@@ -355,7 +366,8 @@ def stylesheet(theme: str, cache_dir: Path, mode: str = "blue") -> str:
     dfloat = _write_svg(cache_dir, f"dfloat-{theme}.svg",
                         f"<rect x='4' y='5' width='8' height='7' fill='none' stroke='{p['text']}' stroke-width='1.3'/>"
                         f"<path d='M6 5V3h7v7h-2' fill='none' stroke='{p['text']}' stroke-width='1.3'/>")
-    qss = QSS.substitute(p, sans=SANS, check=check, chevron=chevron, close=close, dclose=dclose, dfloat=dfloat)
+    qss = QSS.substitute(p, sans=SANS, check=check, chevron=chevron, close=close, dclose=dclose, dfloat=dfloat,
+                         **RADII)
     if theme == "hacker":
         qss += HACKER_QSS.substitute(p, mono=MONO)
     return qss
@@ -444,6 +456,11 @@ class AppStyle(QProxyStyle):
             # message boxes have their own Cancel / Close buttons: no OS title bar with a second close button
             w.setProperty("wyrm_frameless", True)
             w.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        # (polish is also called with a QPalette or the QApplication: only touch widgets)
+        if ROUNDED_POPUPS and isinstance(w, QWidget) and (
+                isinstance(w, QMenu) or w.metaObject().className() == "QTipLabel"):
+            if not w.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground):
+                w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)   # see-through rounded corners
         if isinstance(w, QMenu):
             import shiboken6
             # one shared instance, kept alive on the class; recreated if Qt already destroyed it (app shutdown)

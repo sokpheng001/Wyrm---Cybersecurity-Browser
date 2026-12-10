@@ -66,6 +66,8 @@
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
 - **Themes** — Light, Dark, Follow-system, and **Hacker** (pro dark); each honours the Blue/Red team mode accent.
+  IBM Carbon colours, IBM Plex type and focus rings, with slightly rounded corners on one consistent scale (3px
+  controls, 6px tabs, panels and address bar, 8px large surfaces; rounded menus and tooltips on macOS and Windows).
 - **Customize the start page** — rotating cybersecurity wallpapers, a live-weather wallpaper (natural, softly lit
   clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers,
   gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**

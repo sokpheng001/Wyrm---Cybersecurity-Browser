@@ -95,7 +95,7 @@ class OverviewTab(QWidget):
         color = theme.GRADE.get(g, "#8d8d8d")
         fg = "#161616" if g == "C" else "#ffffff"
         self.grade.setText(g)
-        self.grade.setStyleSheet(f"background:{color};color:{fg};border-radius:0;font-size:28px;font-weight:300")
+        self.grade.setStyleSheet(f"background:{color};color:{fg};border-radius:6px;font-size:28px;font-weight:300")
 
     def page_loaded(self, view):
         url = view.url().toString()

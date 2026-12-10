@@ -281,11 +281,11 @@ a{color:var(--link);text-decoration:none} a:hover{text-decoration:underline}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 code,kbd,.mono{font-family:'IBM Plex Mono',Menlo,Consolas,monospace;font-size:12px;letter-spacing:.32px}
 form{display:flex;gap:0}
-input[type=text]{flex:1;font:inherit;height:48px;padding:0 16px;border:0;border-bottom:1px solid var(--strong);border-radius:0;
+input[type=text]{flex:1;font:inherit;height:48px;padding:0 16px;border:0;border-bottom:1px solid var(--strong);border-radius:3px 3px 0 0;
                  background:var(--field);color:var(--fg);outline:none}
 input[type=text]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 input::placeholder{color:var(--helper)}
-button{font:inherit;height:48px;padding:0 64px 0 16px;border:0;border-radius:0;background:var(--btn);color:#fff;cursor:pointer;text-align:left}
+button{font:inherit;height:48px;padding:0 64px 0 16px;border:0;border-radius:3px;background:var(--btn);color:#fff;cursor:pointer;text-align:left}
 button:hover{background:var(--btn-hover)}
 /* search boxes on the Papers / Security pages: Search label centered (typed text stays left-aligned) */
 .qform button{padding:0 32px;text-align:center}
@@ -333,7 +333,7 @@ main.home{max-width:760px;padding-top:7vh;text-align:center}
 .infobar .date{font-size:13px;color:var(--muted)}
 .infobar .sep{width:1px;height:26px;background:var(--line)}
 .infobar .wx{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--fg);text-align:left;
-  padding:10px 20px 10px 16px;border-radius:20px;background:var(--layer);border:1px solid var(--line)}
+  padding:10px 20px 10px 16px;border-radius:12px;background:var(--layer);border:1px solid var(--line)}
 .infobar .wx .wxicon{font-size:34px;line-height:1}
 .infobar .wx .wxbig{display:inline-flex;align-items:center}
 .infobar .wx .temp{font-size:44px;font-weight:200;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
@@ -367,11 +367,11 @@ body.hasbg .infobar .wx .loc{color:#fff}
 body.hasbg .infobar .wx .range i{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)}
 form.big{max-width:620px;margin:0 auto;position:relative;display:block}
 .big input{width:100%;height:54px;font-size:16px;padding:0 112px 0 48px;text-align:left;
-  border:1px solid var(--border);border-radius:0;background:var(--field);color:var(--fg);transition:border-color .15s}
+  border:1px solid var(--border);border-radius:8px;background:var(--field);color:var(--fg);transition:border-color .15s}
 .big input:focus{outline:none;border:2px solid var(--focus)}
 .big input::placeholder{color:var(--helper)}
 .big .mag{position:absolute;left:18px;top:0;height:54px;display:flex;align-items:center;color:var(--muted);z-index:1}
-.big button{position:absolute;right:0;top:0;height:54px;width:100px;padding:0;text-align:center;border-radius:0}
+.big button{position:absolute;right:0;top:0;height:54px;width:100px;padding:0;text-align:center;border-radius:0 8px 8px 0}
 .ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 0}
 .ex a{font-family:'IBM Plex Mono',monospace;font-size:12px;padding:5px 12px;border-radius:16px;background:var(--layer);color:var(--fg)}
 .ex a:hover{background:var(--hover);text-decoration:none}
@@ -383,7 +383,7 @@ form.big{max-width:620px;margin:0 auto;position:relative;display:block}
 .pill.eng{background:transparent;border:1px solid var(--btn);color:var(--fg)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:40px 0 0;text-align:left}
 .tile{display:block;padding:20px 18px;background:var(--layer);color:var(--fg);border:1px solid var(--line);
-  border-radius:0;border-top:2px solid transparent;transition:border-color .14s,background .14s}
+  border-radius:6px;border-top:2px solid transparent;transition:border-color .14s,background .14s}
 .tile:hover{text-decoration:none;background:var(--hover);border-top-color:var(--btn)}
 .tile .ico{color:var(--link);height:28px}
 .tile .ico svg{width:28px;height:28px}
@@ -430,7 +430,7 @@ body.hasbg .scgrid .sclink:hover,body.hasbg .scgrid .scadd:hover{background:rgba
 .feed h2 .live{width:7px;height:7px;border-radius:50%;background:#da1e28;box-shadow:0 0 0 0 rgba(218,30,40,.5);animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(218,30,40,.5)}70%{box-shadow:0 0 0 6px rgba(218,30,40,0)}100%{box-shadow:0 0 0 0 rgba(218,30,40,0)}}
 .feed a.cve{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--layer);border:1px solid var(--line);
-  border-radius:0;margin-bottom:8px;color:var(--fg)}
+  border-radius:6px;margin-bottom:8px;color:var(--fg)}
 .feed a.cve:hover{text-decoration:none;border-color:var(--btn);background:var(--hover)}
 .feed .skrow{pointer-events:none}
 .feed .skrow .skb{display:inline-block;height:13px;border-radius:7px;
@@ -565,7 +565,7 @@ body.hasbg .ex a{background:rgba(255,255,255,.82);color:#161616}
 :root[data-theme=dark] body.hasbg .feed .nm{color:#f4f4f4}
 :root[data-theme=dark] body.hasbg .ex a{background:rgba(255,255,255,.12);color:#f4f4f4}
 body.hasbg .credit b,body.hasbg .modeline b{color:#ffffff}
-/* frosted glass over the background image/video — IBM Carbon keeps square corners (no border-radius) */
+/* frosted glass over the background image/video (Carbon colours and type, softly rounded corners) */
 body.hasbg .tile,body.hasbg .feed a.cve,body.hasbg .news a.it{
   backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);
   box-shadow:0 8px 30px rgba(0,0,0,.18)}
@@ -1571,7 +1571,9 @@ CSV or SARIF. Switch back to <b>Personal</b> for normal browsing.</p>
 no unthrottled fuzzing, brute-forcing, credential stuffing or automated exploitation.</div>"""),
         ("modes", "Red team / Blue team, themes", """
 <p>The chip at the top-left switches between <b>Blue team</b> (defensive) and <b>Red team</b> (offensive)
-emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark, <b>Hacker</b> (pro dark) or Follow system.</p>"""),
+emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark, <b>Hacker</b> (pro dark) or Follow system. Every theme keeps the IBM Carbon
+colours, IBM Plex type and focus rings, with slightly rounded corners on one scale: small controls 3px,
+tabs, panels and the address bar 6px, large surfaces 8px.</p>"""),
         ("keys", "Keyboard shortcuts", f"""
 <table>
 <tr><td>{k(mod, "T")} / {k(mod, "W")}</td><td>New tab / close tab</td></tr>
