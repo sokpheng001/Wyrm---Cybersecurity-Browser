@@ -1546,6 +1546,10 @@ the command palette or ⋮ → About.</li>
 <li><b>Freeze updates</b> (Settings → General) stops automatic downloads and installs — for demos and engagements.</li>
 <li><b>Start-page temperature looks wrong</b>: hover it to see when it was updated; if the city is wrong (common on
 a VPN), click the city name and pick yours.</li>
+<li><b>macOS asks for your Keychain password</b>: your AI keys and AI-agent token are kept in the macOS Keychain
+(never in a plain file). Opening Settings no longer reads them; macOS may ask once after an update, only when a
+feature actually uses a key (an AI request, <i>Test connection</i>, copying the MCP config). Choose
+<b>Always Allow</b>. A saved key shows as <i>•••••••• saved</i>; type to replace it.</li>
 <li><b>A site doesn't work</b>: turn off <i>Shields up for this site</i> in Security panel → Shields, then reload.</li>
 <li><b>No news on the start page</b>: you are offline, or the news sites could not be reached — it appears automatically when you reconnect.</li>
 <li><b>macOS says “damaged” or “can't be verified”</b> after installing: open Terminal and run the command below,

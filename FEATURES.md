@@ -222,7 +222,8 @@ Every finding carries severity, evidence, remediation guidance and references.
 - **AI Triage** — a scope-gated, human-in-the-loop, non-destructive assistant that analyzes a request/response or
   code and proposes findings, safe verification steps, and remediation. Use any model — Anthropic, OpenAI, Gemini,
   OpenRouter, Groq, Mistral, DeepSeek, xAI, local Ollama/LM Studio, or any OpenAI-compatible endpoint
-  (Settings → AI model; keys kept in the OS keyring).
+  (Settings → AI model; keys kept in the OS keyring, read only when an AI feature uses them — opening Settings
+  never touches the keychain, so macOS doesn't ask for your password just to open Settings).
 - **Explain a finding with AI** — in the **Findings** panel, select any finding and click **Explain with AI** for a
   per-finding *What it is (with CWE) → Why it fired → Safe verification → Remediation* write-up from your configured
   model. Scope-gated locally: a finding whose host isn't in the engagement scope is refused and never sent to the AI

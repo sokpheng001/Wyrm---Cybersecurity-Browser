@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **No more Keychain password prompt when opening Settings (macOS).** Settings used to read every saved AI key
+  and the AI-agent token from the Keychain just to show them hidden, and macOS asks for your password after each
+  update. Keys stay safely in the Keychain but are now read only when a feature uses them, at most once per run;
+  a saved key shows as "saved — type to replace", and only keys you change are written.
 - **More natural weather wallpaper.** The Live weather background now draws soft, realistic clouds —
   sunlit on top, shaded underneath, with flat bases — that drift slowly in layers, instead of cartoon
   bubbles. The sun is a soft glow without rays.

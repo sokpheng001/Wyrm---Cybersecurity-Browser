@@ -294,11 +294,13 @@ class SettingsDialog(QDialog):
                                                      "deepseek xai lm studio local model any")
         self.ai_base = QLineEdit(self.settings.value("ai/base_url", "", type=str))
         self._row(lay, "Base URL", self.ai_base, "ai endpoint base url api server")
-        # one key per provider: switching provider shows that provider's key (unsaved edits are kept until Save)
-        self._ai_keys = {k: secretstore.get(self.settings, _aip.key_setting(k)) for k in _aip.PROVIDERS}
+        # one key per provider. Opening Settings never reads the keychain (on macOS every read after an update asks
+        # for the login password): a saved key shows as a placeholder, and only keys you type are written on Save.
+        self._ai_keys = {}            # provider -> what was typed this time (unsaved until Save)
         self._ai_key_for = self.ai_provider.currentData()
-        self.ai_key = QLineEdit(self._ai_keys.get(self._ai_key_for, ""))
+        self.ai_key = QLineEdit()
         self.ai_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.ai_key.textEdited.connect(lambda t: self._ai_keys.__setitem__(self._ai_key_for, t))
         kr_ok, kr_text = secretstore.keyring_status()   # F4: OS keyring, never plain text on disk
         self._ai_key_hint = ("API key (stored in your system keyring)" if kr_ok
                              else "API key (kept for this session only)")
@@ -312,8 +314,12 @@ class SettingsDialog(QDialog):
             lay.addWidget(warn)
         self.ai_model = QLineEdit(self.settings.value("ai/model", "", type=str))
         self._row(lay, "Model", self.ai_model, "ai triage llm model")
-        self.ai_headers = QPlainTextEdit(secretstore.get(self.settings, "ai/headers"))   # keyring: may hold a key
-        self.ai_headers.setPlaceholderText('Optional extra HTTP headers as JSON, e.g. {"HTTP-Referer": "https://…"}')
+        self.ai_headers = QPlainTextEdit()   # keyring (may hold a key): not read just to open Settings
+        self.ai_headers.setPlaceholderText(
+            "Saved in your keychain (hidden) — type to replace" if secretstore.is_saved(self.settings, "ai/headers")
+            else 'Optional extra HTTP headers as JSON, e.g. {"HTTP-Referer": "https://…"}')
+        self._ai_headers_edited = False
+        self.ai_headers.textChanged.connect(lambda: setattr(self, "_ai_headers_edited", True))
         self.ai_headers.setFixedHeight(54)
         self._row(lay, "Extra headers", self.ai_headers, "ai headers json custom")
         self.ai_params = QPlainTextEdit(self.settings.value("ai/params", "", type=str))
@@ -454,7 +460,8 @@ class SettingsDialog(QDialog):
         self.mcp_port.setRange(1024, 65535)
         self.mcp_port.setValue(self.settings.value("mcp/port", DEFAULT_PORT, type=int) or DEFAULT_PORT)
         self._row(lay, "Port", self.mcp_port, "mcp port")
-        self.mcp_token = QLineEdit(qthost.token(self.settings))
+        self.mcp_token = QLineEdit()   # read from the keychain only when you copy a config (not on open)
+        self.mcp_token.setPlaceholderText("Hidden — use a Copy button below")
         self.mcp_token.setReadOnly(True)
         self.mcp_token.setEchoMode(QLineEdit.EchoMode.Password)
         self._row(lay, "Access token", self.mcp_token, "mcp token bearer")
@@ -484,6 +491,8 @@ class SettingsDialog(QDialog):
         from PySide6.QtGui import QGuiApplication
         from .mcp import qthost
         url = f"http://127.0.0.1:{self.mcp_port.value()}/mcp"
+        if not self.mcp_token.text():
+            self.mcp_token.setText(qthost.token(self.settings))
         QGuiApplication.clipboard().setText(qthost.client_config(url, self.mcp_token.text())[kind])
         self.mcp_status.setText("Copied. Paste it into your AI client" +
                                 ("" if self.mcp_on.isChecked() else " — and tick “Let AI agents connect” above, then Save"))
@@ -496,21 +505,31 @@ class SettingsDialog(QDialog):
 
     def _ai_provider_changed(self):
         from .security import aiproviders as _aip
-        self._ai_keys[self._ai_key_for] = self.ai_key.text()   # keep what was typed for the previous provider
+        from . import secretstore
         key = self.ai_provider.currentData()
         self._ai_key_for = key
         label, style, base, needs_key, model_hint = _aip.PROVIDERS[key]
-        self.ai_key.setText(self._ai_keys.get(key, ""))
-        self.ai_key.setPlaceholderText(self._ai_key_hint + ("" if needs_key else " — optional for this provider"))
+        self.ai_key.setText(self._ai_keys.get(key, ""))   # typed-but-unsaved text for that provider, if any
+        if secretstore.is_saved(self.settings, _aip.key_setting(key)):
+            self.ai_key.setPlaceholderText("•••••••• saved — type to replace")
+        else:
+            self.ai_key.setPlaceholderText(self._ai_key_hint + ("" if needs_key else " — optional for this provider"))
         self.ai_base.setPlaceholderText(base or "https://your-server/v1 (OpenAI-compatible)")
         self.ai_model.setPlaceholderText(f"blank = {_aip.ANTHROPIC_DEFAULT_MODEL}" if key == "anthropic" else model_hint)
 
     def _ai_config(self):
         """An AIConfig from the (unsaved) fields, for Test connection and Save."""
+        from . import secretstore
         from .security import aiproviders as _aip
-        return _aip.AIConfig(self.ai_provider.currentData(), self.ai_key.text().strip(), self.ai_model.text().strip(),
+        prov = self.ai_provider.currentData()
+        # the saved key/headers are read only here — when you click Test connection — never just to open Settings
+        key = (self._ai_keys[prov] if prov in self._ai_keys
+               else secretstore.get(self.settings, _aip.key_setting(prov)))
+        headers = (self.ai_headers.toPlainText() if self._ai_headers_edited
+                   else secretstore.get(self.settings, "ai/headers"))
+        return _aip.AIConfig(prov, key.strip(), self.ai_model.text().strip(),
                              self.ai_base.text().strip(),
-                             _aip.parse_json_object(self.ai_headers.toPlainText(), "Extra headers"),
+                             _aip.parse_json_object(headers, "Extra headers"),
                              _aip.parse_json_object(self.ai_params.toPlainText(), "Extra parameters"))
 
     def _test_ai(self):
@@ -543,14 +562,14 @@ class SettingsDialog(QDialog):
         s.setValue("sec/auto", self.autoanalyze.isChecked())
         from . import secretstore
         from .security import aiproviders as _aip
-        self._ai_keys[self._ai_key_for] = self.ai_key.text()
-        for prov, key in self._ai_keys.items():   # OS keyring (F4); never plain text in QSettings
-            if key != secretstore.get(s, _aip.key_setting(prov)):
-                secretstore.set(s, _aip.key_setting(prov), key)
+        for prov, key in self._ai_keys.items():   # only keys typed this time; OS keyring (F4), never QSettings
+            secretstore.set(s, _aip.key_setting(prov), key)
         s.setValue("ai/provider", self.ai_provider.currentData())
         s.setValue("ai/base_url", self.ai_base.text().strip())
         s.setValue("ai/model", self.ai_model.text().strip())
         for name, box in (("headers", self.ai_headers), ("params", self.ai_params)):
+            if name == "headers" and not self._ai_headers_edited:
+                continue   # untouched: leave the saved value alone (and don't read the keychain to compare)
             txt = box.toPlainText().strip()
             try:
                 _aip.parse_json_object(txt, name)
@@ -558,8 +577,7 @@ class SettingsDialog(QDialog):
                 self.win.toast(f"AI model: {e.reason} — that field was not saved", 8000)
                 continue
             if name == "headers":   # may carry a gateway key → OS keyring, never plain settings
-                if txt != secretstore.get(s, "ai/headers"):
-                    secretstore.set(s, "ai/headers", txt)
+                secretstore.set(s, "ai/headers", txt)
             else:
                 s.setValue(f"ai/{name}", txt)
         mcp_before = (s.value("mcp/enabled", False, type=bool), s.value("mcp/port", 0, type=int))

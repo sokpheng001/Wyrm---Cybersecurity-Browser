@@ -52,6 +52,7 @@ def kr(monkeypatch):
     k = FakeKeyring()
     monkeypatch.setattr(secretstore, "_backend_override", k)
     monkeypatch.setattr(secretstore, "_session", {})
+    monkeypatch.setattr(secretstore, "_cache", {})
     return k
 
 
@@ -59,6 +60,7 @@ def kr(monkeypatch):
 def no_kr(monkeypatch):
     monkeypatch.setattr(secretstore, "_keyring", lambda: None)
     monkeypatch.setattr(secretstore, "_session", {})
+    monkeypatch.setattr(secretstore, "_cache", {})
 
 
 def test_saved_key_goes_to_keyring_not_settings(kr):
@@ -77,6 +79,47 @@ def test_plaintext_setting_is_migrated_and_deleted(kr):
     assert "ai/api_key" not in s.d and s.d["other"] == 1
     assert kr.store[("Wyrm", "ai_api_key")] == "sk-ant-legacy"
     assert secretstore.migrate(s) == []              # idempotent
+
+
+class CountingKeyring(FakeKeyring):
+    def __init__(self):
+        super().__init__()
+        self.reads = 0
+
+    def get_password(self, svc, user):
+        self.reads += 1
+        return super().get_password(svc, user)
+
+
+def test_keychain_read_at_most_once_per_run_and_marked(monkeypatch):
+    """macOS asks for the login password on each Keychain read after an update: read each secret once per run."""
+    k = CountingKeyring()
+    k.store[("Wyrm", "ai_api_key")] = "sk-saved"
+    monkeypatch.setattr(secretstore, "_backend_override", k)
+    monkeypatch.setattr(secretstore, "_session", {})
+    monkeypatch.setattr(secretstore, "_cache", {})
+    s = FakeSettings()
+    assert secretstore.is_saved(s, "ai/api_key") is False     # unknown yet, and finding out costs no read
+    assert k.reads == 0
+    assert secretstore.get(s, "ai/api_key") == "sk-saved"
+    assert secretstore.get(s, "ai/api_key") == "sk-saved"
+    assert k.reads == 1
+    assert secretstore.is_saved(s, "ai/api_key") is True
+    assert s.d[secretstore.SAVED_PREFIX + "ai/api_key"] is True   # a marker, never the value
+    assert "sk-saved" not in json.dumps(s.d)
+    secretstore.set(s, "ai/api_key", "")
+    assert secretstore.is_saved(s, "ai/api_key") is False and secretstore.SAVED_PREFIX + "ai/api_key" not in s.d
+
+
+def test_marker_survives_restart_without_reading(monkeypatch):
+    k = CountingKeyring()
+    monkeypatch.setattr(secretstore, "_backend_override", k)
+    monkeypatch.setattr(secretstore, "_session", {})
+    monkeypatch.setattr(secretstore, "_cache", {})
+    s = FakeSettings()
+    secretstore.set(s, "ai/api_key_openai", "sk-x")
+    monkeypatch.setattr(secretstore, "_cache", {})             # a new run
+    assert secretstore.is_saved(s, "ai/api_key_openai") is True and k.reads == 0
 
 
 def test_no_keyring_never_writes_plaintext(no_kr):

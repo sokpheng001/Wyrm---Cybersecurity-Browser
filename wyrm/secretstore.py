@@ -120,6 +120,11 @@ KEYRING_ACCOUNTS.update({f"ai/api_key_{p}": f"ai_api_key_{p}" for p in (
 KEYRING_ACCOUNTS["mcp/token"] = "mcp_token"     # AI-agents (MCP) access token
 KEYRING_ACCOUNTS["ai/headers"] = "ai_headers"   # extra AI headers often carry a gateway key: keyring, not settings
 _session: dict[str, str] = {}   # fallback when no keyring backend exists: memory only, never disk
+# Values already read from (or written to) the keyring in this run. macOS asks for the login password whenever an
+# app whose code signature changed (every Wyrm update) reads a Keychain item, so each secret is read at most once
+# per run, and only when a feature actually needs it — never just to open Settings.
+_cache: dict[str, str] = {}
+SAVED_PREFIX = "secrets/saved/"   # non-secret marker: "this secret exists in the keyring" (no value, no read)
 _backend_override = None        # tests inject a backend here
 
 
@@ -153,6 +158,29 @@ def keyring_status() -> tuple[bool, str]:
                   "kwallet": "Stored in KWallet"}.get(name, "Stored in the system keyring")
 
 
+def is_saved(settings, key: str) -> bool:
+    """Whether a keyring-managed secret is known to be stored — WITHOUT reading the keyring (no OS prompt).
+    Secrets saved before this marker existed report False until they are read or saved once."""
+    if key in _cache:
+        return bool(_cache[key])
+    if key in _session:
+        return bool(_session[key])
+    try:
+        return bool(settings.value(SAVED_PREFIX + key, False, type=bool))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _mark(settings, key: str, saved: bool) -> None:
+    try:
+        if saved:
+            settings.setValue(SAVED_PREFIX + key, True)
+        else:
+            settings.remove(SAVED_PREFIX + key)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _remove_setting(settings, key: str) -> None:
     try:
         settings.remove(key)
@@ -180,6 +208,8 @@ def migrate(settings) -> list[str]:
         try:
             if plain:
                 kr.set_password(SERVICE, account, plain)
+                _cache[key] = plain
+                _mark(settings, key, True)
             _remove_setting(settings, key)
             moved.append(key)
         except Exception:  # noqa: BLE001 — leave it where it is rather than lose the user's key
@@ -195,13 +225,18 @@ def get(settings, key: str) -> str:
         return decrypt(settings.value(key, "", type=str))
     if settings.value(key, "", type=str):
         migrate(settings)
+    if key in _cache:
+        return _cache[key]
     kr = _keyring()
     if kr is None:
         return _session.get(key, "")
     try:
-        return kr.get_password(SERVICE, account) or ""
+        val = kr.get_password(SERVICE, account) or ""
     except Exception:  # noqa: BLE001
         return _session.get(key, "")
+    _cache[key] = val
+    _mark(settings, key, bool(val))
+    return val
 
 
 def set(settings, key: str, plaintext: str) -> None:
@@ -229,3 +264,5 @@ def set(settings, key: str, plaintext: str) -> None:
         except Exception:  # noqa: BLE001 — nothing stored
             pass
         _session.pop(key, None)
+    _cache[key] = plaintext
+    _mark(settings, key, bool(plaintext))
