@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **More natural weather wallpaper.** The Live weather background now draws soft, realistic clouds —
+  sunlit on top, shaded underneath, with flat bases — that drift slowly in layers, instead of cartoon
+  bubbles. The sun is a soft glow without rays.
 - **Update reminder.** If an update has been waiting for 2 days, Wyrm asks once: Install and Relaunch, Install
   on Quit, or Don't Install (asks again in 2 days) — with a switch for automatic updates. Your tabs reopen.
 - **Weather stays current.** The start-page temperature was fetched only when Wyrm opened, so a browser left
