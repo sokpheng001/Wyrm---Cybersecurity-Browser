@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Keep browsing while a video plays in picture in picture.** Like Brave, the video now plays in its own small
+  player and the tab stays a normal page — scroll it, pick the next video or read comments. *Back to tab*
+  continues the tab's video from the same moment.
 - **Cleaner selected tab.** The coloured line on the selected tab now follows its rounded top instead of bending
   into thick corners.
 - **What's new fits its content.** A short list of changes no longer leaves a large empty gap at the bottom of

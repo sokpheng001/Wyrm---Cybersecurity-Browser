@@ -4,7 +4,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer, QUrl
 from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QStackedWidget, QTabBar
@@ -80,8 +80,10 @@ VIDEO_PAGE = ("<html><body><div id=wrap style='transform:scale(1)'>"
 
 
 def test_enter_and_exit_pip_moves_the_live_view_and_back(tmp_path):
+    # a video that can't be reopened on its own (no plain address): fall back to moving the tab's view
     win, view = _setup(tmp_path, VIDEO_PAGE)
     win.enter_pip(view)
+    _wait(300)
     host = view._media_host
     assert isinstance(host, media.MediaWindow) and host.mode == "pip"
     assert view.window() is host                            # the tab's own view now lives in the floating window
@@ -104,10 +106,12 @@ def test_enter_and_exit_pip_moves_the_live_view_and_back(tmp_path):
 def test_toggle_and_release(tmp_path):
     win, view = _setup(tmp_path, VIDEO_PAGE)
     win.toggle_pip(view)
+    _wait(300)
     assert view._media_host is not None
     win.toggle_pip(view)                                    # second toggle puts it back
     assert getattr(view, "_media_host", None) is None
     win.toggle_pip(view)
+    _wait(300)
     win._release_media(view)                                # closing the tab brings it home first
     assert getattr(view, "_media_host", None) is None and win.stack.indexOf(view) >= 0
 
@@ -202,6 +206,7 @@ def test_toolbar_button_appears_when_media_plays(tmp_path):
     win._on_audible(view, False)                      # paused: stays, so you can still pop it out
     assert not win.b_pip.isHidden()
     win.enter_pip(view)
+    _wait(300)
     assert win.b_pip.toolTip().startswith("Exit picture in picture")
     win.exit_pip(view)
     assert win.b_pip.toolTip().startswith("Picture in picture")
@@ -219,6 +224,7 @@ def test_page_behind_the_floating_video_cannot_scroll(tmp_path):
     from PySide6.QtGui import QWheelEvent
     win, view = _setup(tmp_path, TALL_PAGE)
     win.enter_pip(view)
+    _wait(300)
     host = view._media_host
     _wait(300)
     assert host._locked                                         # video found: the page is locked
@@ -240,3 +246,68 @@ def test_page_behind_the_floating_video_cannot_scroll(tmp_path):
     _js(view, "scrollTo(0,800)")
     _wait(100)
     assert _js(view, "scrollY") == 800
+
+
+# ---- Brave-style: the video plays in its own player; the tab stays a normal page you can scroll and browse
+
+SRC_PAGE = ("<html><head><title>Clip</title></head><body style='margin:0'>"
+            "<video id=v src='data:video/mp4;base64,AAAA' width=320 height=180></video>"
+            "<div style='height:5000px'>more videos below</div></body></html>")
+
+
+def test_video_with_an_address_plays_in_its_own_player_and_the_tab_stays_browsable(tmp_path):
+    win, view = _setup(tmp_path, SRC_PAGE)
+    win.enter_pip(view)
+    _wait(600)
+    host = view._pip_detached
+    assert isinstance(host, media.MediaWindow) and host.view is not view     # a separate small player
+    assert getattr(view, "_media_host", None) is None
+    assert win.stack.currentWidget() is view and view.window() is not host   # the tab keeps its page
+    assert win._pip_view() is view and win._pip_host(view) is host
+    _js(view, "scrollTo(0,800)")                                             # and can be scrolled
+    _wait(100)
+    assert _js(view, "scrollY") == 800
+    assert _js(host.view, "document.querySelector('video').getAttribute('src')") == "data:video/mp4;base64,AAAA"
+    assert host.view.page().profile() is view.page().profile()               # same sign-in / shields
+    win.toggle_pip(view)                                                     # Back to tab closes the player
+    assert getattr(view, "_pip_detached", None) is None and not host.isVisible()
+    assert host.view.page().isAudioMuted()                                   # silent at once
+    assert win.stack.currentWidget() is view
+
+
+def test_player_buttons_act_on_the_tab(tmp_path):
+    win, view = _setup(tmp_path, SRC_PAGE)
+    win.enter_pip(view)
+    _wait(600)
+    host = view._pip_detached
+    win.exit_pip(host.view, pause=True)            # the ✕ on the player passes its own view
+    assert getattr(view, "_pip_detached", None) is None
+    win.enter_pip(view)
+    _wait(600)
+    win._release_media(view)                       # closing the tab closes its player too
+    assert getattr(view, "_pip_detached", None) is None
+
+
+@pytest.mark.parametrize("url,vid", [
+    ("https://www.youtube.com/watch?v=YQHsXMglC9A&list=x", "YQHsXMglC9A"),
+    ("https://m.youtube.com/watch?v=abc", "abc"),
+    ("https://www.youtube.com/shorts/Short1", "Short1"),
+    ("https://youtu.be/Be1?t=3", "Be1"),
+    ("https://www.youtube-nocookie.com/embed/Emb", "Emb"),
+    ("https://www.youtube.com/", ""),
+    ("https://notyoutube.com/watch?v=x", ""),
+])
+def test_youtube_id(url, vid):
+    assert media.youtube_id(url) == vid
+
+
+def test_pip_source_choice():
+    kind, url = media.pip_source(QUrl("https://www.youtube.com/watch?v=YQHsXMglC9A"),
+                                 {"t": 83.7, "src": "blob:https://www.youtube.com/1", "paused": False})
+    assert kind == "youtube" and url.toString() == "https://www.youtube.com/watch?v=YQHsXMglC9A&t=83s"
+    assert media.pip_source(QUrl("https://x.test/p"), {"t": 1, "src": "https://cdn.x.test/a.mp4"}) == \
+        ("video", "https://cdn.x.test/a.mp4")
+    assert media.pip_source(QUrl("https://x.test/p"), {"t": 1, "src": "blob:https://x.test/1"}) == ("", "")
+    assert media.pip_source(QUrl("https://x.test/p"), None) == ("", "")
+    html = media.player_html("https://cdn.x.test/a'b.mp4", 12.5, "T<1>")
+    assert "src='https://cdn.x.test/a&#x27;b.mp4'" in html and "T=12.500" in html and "T&lt;1&gt;" in html

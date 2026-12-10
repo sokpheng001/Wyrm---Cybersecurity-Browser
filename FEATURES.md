@@ -41,9 +41,10 @@
 - **Reader mode** (`Ctrl+Alt+R`) — a clean, distraction-free article view with adjustable text size.
 - **Picture in picture** (`Ctrl+Alt+P`, ⋮ → Tools, or right-click a video or tab) — pop a video into a small
   floating, always-on-top window you can drag and resize while you browse or use other apps; play/pause, or send it
-  back to its tab. The tab's own player moves, so nothing reloads, and the window shows only the video — the
-  page behind it is locked so scrolling can't move it. A toolbar button appears while a tab
-  plays sound.
+  back to its tab, where it continues from the same moment. Like Brave, the video plays in its own small player
+  (same second, same sign-in) and the tab stays a normal page you can scroll and browse — YouTube and any video with
+  a normal web address; other streaming players move into the window with the page locked behind the video. A
+  toolbar button appears while a tab plays sound.
 - **YouTube background play** — keeps playing when you switch tabs, minimise or switch apps (Settings → *Keep
   YouTube playing in the background*, on by default).
 - **Video full screen** — video full-screen buttons fill the screen; `Esc` exits; Wyrm names the site that went

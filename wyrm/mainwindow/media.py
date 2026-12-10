@@ -6,9 +6,12 @@
 #------------------------------------------------------------------------------
 """Video features: picture-in-picture, page (video) full screen, and YouTube background play.
 
-QtWebEngine has no built-in picture-in-picture, so Wyrm moves the tab's own live view into a small floating,
-always-on-top window and makes the playing <video> fill it. The page keeps running in place, so the video doesn't
-reload or restart. The same "host the view in its own window" approach powers video full screen
+QtWebEngine has no built-in picture-in-picture. Like Brave, Wyrm opens the video in its own small floating,
+always-on-top player that continues from the same second, and pauses the tab's copy, so the tab stays a normal
+page you can scroll and browse (look for the next video, read comments). "Back to tab" resumes the tab's video from
+where the small player got to. YouTube videos reopen in the player; any other video with a normal web address is
+played directly. Videos that can't be reopened (streamed blob:/MSE players) fall back to moving the tab's own live
+view into the floating window, with the page locked behind the video. The same "host the view in its own window" approach powers video full screen
 (fullScreenRequested), which QtWebEngine otherwise rejects."""
 from __future__ import annotations
 
@@ -71,6 +74,76 @@ PLAY_PAUSE_JS = r"""(function(){var v=document.querySelector('video[data-wyrm-pi
 if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}else v.pause();return v.paused;})()"""
 
 PAUSED_JS = r"""(function(){var v=document.querySelector('video[data-wyrm-pip]');return v?v.paused:null;})()"""
+
+
+# What's playing: the main video's position, address and state, as a JSON string (PySide returns JS objects as '').
+INFO_JS = r"""(function(){var vs=[].slice.call(document.querySelectorAll('video')),best=null,bs=-1;
+vs.forEach(function(v){var r=v.getBoundingClientRect(),a=Math.max(0,r.width)*Math.max(0,r.height);
+var s=a+(v.paused?0:1e9)+(v.readyState>0?1e8:0);if(s>bs){bs=s;best=v;}});
+if(!best)return JSON.stringify(null);
+return JSON.stringify({t:best.currentTime||0,src:best.currentSrc||best.src||'',paused:!!best.paused});})()"""
+
+PAUSE_ALL_JS = "document.querySelectorAll('video').forEach(function(v){try{v.pause();}catch(e){}});true"
+
+# Back to tab: continue the tab's main video from the floating player's position (src '' = any video, for YouTube).
+RESUME_JS = r"""(function(t,src,play){var vs=[].slice.call(document.querySelectorAll('video')),best=null,bs=-1;
+vs.forEach(function(v){var r=v.getBoundingClientRect(),a=Math.max(0,r.width)*Math.max(0,r.height);
+var s=a+(v.readyState>0?1e8:0);if(s>bs){bs=s;best=v;}});
+if(!best||(src&&best.currentSrc!==src&&best.src!==src))return false;
+try{best.currentTime=t;}catch(e){}if(play){var p=best.play();if(p&&p.catch)p.catch(function(){});}return true;})"""
+
+# Back to tab on YouTube: its player keeps the real position, so use its own API (page world: it's the page's object).
+YT_RESUME_JS = r"""(function(t,play){var p=document.getElementById('movie_player');
+if(!p||!p.seekTo)return false;try{p.seekTo(t,true);if(play)p.playVideo();else p.pauseVideo();}catch(e){return false;}
+return true;})"""
+
+TIME_JS = r"""(function(){var v=document.querySelector('video[data-wyrm-pip]')||document.querySelector('video');
+return v?JSON.stringify({t:v.currentTime||0,paused:!!v.paused}):JSON.stringify(null);})()"""
+
+
+def youtube_id(url) -> str:
+    """The video id of a YouTube watch / shorts / youtu.be / embed address, else ''."""
+    from PySide6.QtCore import QUrl, QUrlQuery
+    u = url if isinstance(url, QUrl) else QUrl(str(url))
+    host, path = u.host().lower(), u.path()
+    if host == "youtu.be":
+        return path.strip("/").split("/")[0]
+    if not (host == "youtube.com" or host.endswith(".youtube.com") or host.endswith("youtube-nocookie.com")):
+        return ""
+    if path == "/watch":
+        return QUrlQuery(u).queryItemValue("v")
+    for pre in ("/shorts/", "/embed/", "/live/"):
+        if path.startswith(pre):
+            return path[len(pre):].split("/")[0]
+    return ""
+
+
+def pip_source(page_url, info) -> tuple:
+    """How to reopen the tab's video in its own player: ("youtube", url) / ("video", src) / ("", "") when it can't
+    be reopened (no video, or a streamed blob:/MediaSource video on a non-YouTube site)."""
+    from PySide6.QtCore import QUrl
+    if not info:
+        return "", ""
+    vid = youtube_id(page_url)
+    if vid:
+        t = int(max(0.0, float(info.get("t") or 0)))
+        return "youtube", QUrl(f"https://www.youtube.com/watch?v={vid}&t={t}s")
+    src = info.get("src") or ""
+    if src and not src.startswith(("blob:", "mediastream:")):
+        return "video", src
+    return "", ""
+
+
+def player_html(src: str, t: float, title: str) -> str:
+    """A bare page that plays one video from `t` seconds (for videos with a plain web address)."""
+    from html import escape
+    return ("<!doctype html><html><head><meta charset='utf-8'><title>" + escape(title or "Video") + "</title>"
+            "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}"
+            "video{width:100vw;height:100vh;object-fit:contain;background:#000}</style></head><body>"
+            f"<video id=v src='{escape(src, quote=True)}' autoplay playsinline></video><script>"
+            f"var v=document.getElementById('v'),T={float(t):.3f};"
+            "v.addEventListener('loadedmetadata',function(){try{v.currentTime=T;}catch(e){}},{once:true});"
+            "</script></body></html>")
 
 
 def background_play_on(settings: QSettings) -> bool:
@@ -287,12 +360,21 @@ class MediaMixin:
         self._update_pip_button()
 
     # ------------------------------------------------------------ picture-in-picture
+    def _pip_host(self, view):
+        """The floating player for this tab, whichever way it was made (own player, or the tab's moved view)."""
+        if view is None:
+            return None
+        h = getattr(view, "_pip_detached", None)
+        if h is not None:
+            return h
+        h = getattr(view, "_media_host", None)
+        return h if h is not None and h.mode == "pip" and getattr(view, "_pip_source", None) is None else None
+
     def toggle_pip(self, view=None):
         view = view or self.current_view()
         if view is None:
             return
-        host = getattr(view, "_media_host", None)
-        if host is not None and host.mode == "pip":
+        if self._pip_host(view) is not None:
             self.exit_pip(view, back_to_tab=True)
             return
         self.enter_pip(view)
@@ -300,10 +382,18 @@ class MediaMixin:
     def _pip_view(self):
         for i in range(self.tabbar.count()):
             v = self.tabbar.tabData(i)
-            h = getattr(v, "_media_host", None)
-            if h is not None and h.mode == "pip":
+            if self._pip_host(v) is not None:
                 return v
         return None
+
+    def _place_pip(self, host):
+        geo = self.settings.value(PIP_GEOMETRY_KEY)
+        if not (geo and host.restoreGeometry(geo)):
+            scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+            w, h = 480, 300
+            host.setGeometry(scr.right() - w - 24, scr.bottom() - h - 24, w, h)
+        host.show()
+        host.raise_()
 
     def enter_pip(self, view):
         other = self._pip_view()
@@ -314,14 +404,71 @@ class MediaMixin:
         if getattr(view, "_media_host", None) is not None:   # leaving page full screen first
             view.page().triggerAction(QWebEnginePage.WebAction.ExitFullScreen)
             self._unhost_view(view)
+        view._pip_pending = True
+
+        def got(raw):
+            import json
+            if not getattr(view, "_pip_pending", False):
+                return
+            view._pip_pending = False
+            try:
+                info = json.loads(raw) if isinstance(raw, str) and raw else None
+            except ValueError:
+                info = None
+            kind, where = pip_source(view.url(), info)
+            if kind:
+                self._enter_pip_player(view, kind, where, info)
+            else:
+                self._enter_pip_moved(view)
+        view.page().runJavaScript(INFO_JS, _WORLD, got)
+
+    def _enter_pip_player(self, view, kind, where, info):
+        """Brave-style: the video plays in its own small player and the tab stays a normal, scrollable page."""
+        from PySide6.QtWebEngineCore import QWebEngineSettings
+        from PySide6.QtWebEngineWidgets import QWebEngineView
+        pv = QWebEngineView()
+        page = QWebEnginePage(view.page().profile(), pv)   # same profile: your sign-in, shields, background play
+        page.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
+        pv.setPage(page)
+        pv._pip_source = view
+        host = MediaWindow(self, pv, "pip")
+        host.setWindowTitle(view.title() or "Picture in picture")
+        host.title.setText(view.title() or "")
+        pv._media_host = host
+        view._pip_detached = host
+        host._pip_kind, host._pip_src = kind, (where if kind == "video" else "")
+        host._pip_vid = youtube_id(view.url())
+        view.page().runJavaScript(PAUSE_ALL_JS, _WORLD)    # the tab's copy pauses; the page stays browsable
+        self._place_pip(host)
+        self._update_pip_button()
+        if kind == "youtube":
+            pv.load(where)
+        else:
+            pv.setHtml(player_html(where, float(info.get("t") or 0), view.title()), view.url())
+        tries = {"n": 0}
+
+        def fit():
+            if view._pip_detached is not host:
+                return
+            tries["n"] += 1
+
+            def placed(res):
+                if view._pip_detached is not host:
+                    return
+                if res in ("playing", "paused"):
+                    host.set_paused(res == "paused")
+                    host.lock_scroll(True)
+                    QTimer.singleShot(1500, lambda: view._pip_detached is host and
+                                      pv.page().runJavaScript(PAUSED_JS, _WORLD, host.set_paused))
+                elif tries["n"] < 40:
+                    QTimer.singleShot(500, fit)
+            pv.page().runJavaScript(PIP_ON_JS, _WORLD, placed)
+        pv.loadFinished.connect(lambda _ok: QTimer.singleShot(300, fit))
+
+    def _enter_pip_moved(self, view):
+        """Fallback for videos that can't be reopened: move the tab's own live view into the floating window."""
         host = self._host_view(view, "pip")
-        geo = self.settings.value(PIP_GEOMETRY_KEY)
-        if not (geo and host.restoreGeometry(geo)):
-            scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-            w, h = 480, 300
-            host.setGeometry(scr.right() - w - 24, scr.bottom() - h - 24, w, h)
-        host.show()
-        host.raise_()
+        self._place_pip(host)
         self._update_pip_button()
 
         def placed(res):
@@ -336,12 +483,20 @@ class MediaMixin:
         view.page().runJavaScript(PIP_ON_JS, _WORLD, placed)
 
     def exit_pip(self, view, pause: bool = False, back_to_tab: bool = False):
-        host = getattr(view, "_media_host", None)
-        if host is None or host.mode != "pip":
-            return
-        view.page().triggerAction(QWebEnginePage.WebAction.ExitFullScreen)   # in case the page went full screen
-        view.page().runJavaScript(PIP_OFF_JS % ("true" if pause else "false"), _WORLD)
-        self._unhost_view(view)
+        src = getattr(view, "_pip_source", None)     # called from the floating player itself
+        if src is not None:
+            view = src
+        view._pip_pending = False
+        det = getattr(view, "_pip_detached", None)
+        if det is not None:
+            self._close_pip_player(view, det, resume=back_to_tab and not pause)
+        else:
+            host = getattr(view, "_media_host", None)
+            if host is None or host.mode != "pip":
+                return
+            view.page().triggerAction(QWebEnginePage.WebAction.ExitFullScreen)   # in case the page went full screen
+            view.page().runJavaScript(PIP_OFF_JS % ("true" if pause else "false"), _WORLD)
+            self._unhost_view(view)
         if back_to_tab:
             i = self._index_of(view)
             if i >= 0:
@@ -351,11 +506,50 @@ class MediaMixin:
             self.raise_()
             self.activateWindow()
 
+    def _close_pip_player(self, view, host, resume: bool):
+        import json
+        view._pip_detached = None
+        pv = host.view
+        pv._media_host = None
+        self.settings.setValue(PIP_GEOMETRY_KEY, host.saveGeometry())
+        if getattr(host, "_locked", False):
+            host.lock_scroll(False)
+        host.hide()
+        pv.page().setAudioMuted(True)        # silent at once, even before the page answers
+        self._update_pip_button()
+        same = host._pip_kind == "video" or (host._pip_vid and youtube_id(view.url()) == host._pip_vid)
+
+        fin = {"done": False}
+
+        def done(raw):
+            if fin["done"]:
+                return
+            fin["done"] = True
+            try:
+                st = json.loads(raw) if isinstance(raw, str) and raw else None
+            except ValueError:
+                st = None
+            if resume and same and st:
+                t, play = float(st.get("t") or 0), "false" if st.get("paused") else "true"
+                js = RESUME_JS + "(%f,%s,%s)" % (t, json.dumps(host._pip_src), play)
+                if host._pip_kind == "youtube":
+                    yt = YT_RESUME_JS + "(%f,%s)" % (t, play)
+                    view.page().runJavaScript(yt, QWebEngineScript.ScriptWorldId.MainWorld,
+                                              lambda ok: ok or view.page().runJavaScript(js, _WORLD))
+                else:
+                    view.page().runJavaScript(js, _WORLD)
+            pv.page().triggerAction(QWebEnginePage.WebAction.Stop)
+            host.deleteLater()
+        pv.page().runJavaScript(TIME_JS, _WORLD, done)
+        QTimer.singleShot(2000, lambda: done(None))   # never leave a hidden player behind if the page doesn't answer
+
     def _close_media_windows(self):
         """Put every popped-out view back (closing a tab or the window must never orphan a player)."""
         for i in range(self.tabbar.count()):
             v = self.tabbar.tabData(i)
-            if getattr(v, "_media_host", None) is not None:
+            if getattr(v, "_pip_detached", None) is not None:
+                self.exit_pip(v, pause=True)
+            elif getattr(v, "_media_host", None) is not None:
                 if v._media_host.mode == "pip":
                     self.exit_pip(v, pause=True)
                 else:
@@ -380,6 +574,10 @@ class MediaMixin:
 
     def _release_media(self, view):
         """Before a tab is closed or moved: bring its view home from any floating / full-screen window."""
+        view._pip_pending = False
+        if getattr(view, "_pip_detached", None) is not None:
+            self.exit_pip(view, pause=True)
+            return
         host = getattr(view, "_media_host", None)
         if host is None:
             return
@@ -403,8 +601,7 @@ class MediaMixin:
         if b is None:
             return
         v = self.current_view()
-        host = getattr(v, "_media_host", None) if v is not None else None
-        in_pip = host is not None and host.mode == "pip"
+        in_pip = self._pip_host(v) is not None
         media = v is not None and (v.page().recentlyAudible()
                                    or getattr(v, "_media_seen", None) == v.url().host())
         b.setVisible(bool(in_pip or media))

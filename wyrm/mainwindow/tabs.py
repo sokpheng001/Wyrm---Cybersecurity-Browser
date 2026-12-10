@@ -310,7 +310,7 @@ class TabsMixin:
             cmenu.addAction("None", lambda _c=False, v=view: self._set_tab_color(v, None))
             muted = view.page().isAudioMuted() if view is not None else False
             m.addAction("Unmute tab" if muted else "Mute tab", lambda _c=False, v=view: self._toggle_mute(v))
-            in_pip = getattr(getattr(view, "_media_host", None), "mode", "") == "pip"
+            in_pip = self._pip_host(view) is not None
             m.addAction("Exit picture in picture" if in_pip else "Picture in picture",
                         lambda _c=False, v=view: self.toggle_pip(v))
             m.addSeparator()
