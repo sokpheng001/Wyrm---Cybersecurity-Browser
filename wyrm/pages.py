@@ -75,7 +75,8 @@ SCENE_THUMBS = {
 def _anim_js(scene: str) -> str:
     """Self-contained Canvas animation for the start-page background. Pauses when the tab is hidden."""
     common = """(function(){var c=document.getElementById('bgcanvas');if(!c)return;var x=c.getContext('2d');
-var W,H,DPR=Math.min(window.devicePixelRatio||1,2),reinit=null;
+var W,H,DPR=Math.min(window.devicePixelRatio||1,1.5),reinit=null;  // cap DPR: an ambient wallpaper doesn't need
+// full 2x pixel density, and 1.5x fills ~44% fewer pixels per frame on a HiDPI laptop (big GPU/battery saving)
 function vw(){return window.innerWidth||document.documentElement.clientWidth||document.body&&document.body.clientWidth||0;}
 function vh(){return window.innerHeight||document.documentElement.clientHeight||document.body&&document.body.clientHeight||0;}
 function size(){var w=vw()*DPR,h=vh()*DPR;if(w===W&&h===H)return;W=c.width=w;H=c.height=h;if(reinit)reinit();}
@@ -87,11 +88,19 @@ else{var _n=0,_p=setInterval(function(){size();if(++_n>40||(W&&H))clearInterval(
 var run=true;
 // Smooth scrolling: while the page is being scrolled, hold the animation on its current frame (redrawing the
 // canvas under the blurred glass cards every frame is what made scrolling stutter); it resumes right after.
-var _scr=0,_raf=window.requestAnimationFrame.bind(window);
+var _scr=0,_raf=window.requestAnimationFrame.bind(window),_last=0,_min=1000/30;
 addEventListener('scroll',function(){_scr=Date.now();},{passive:true,capture:true});
 addEventListener('wheel',function(){_scr=Date.now();},{passive:true});
-var requestAnimationFrame=function(cb){if(Date.now()-_scr<180)return setTimeout(function(){_raf(cb);},180);return _raf(cb);};
+// Cap the wallpaper to ~30fps and hold it still while scrolling. A 60-144fps canvas loop is a real CPU/GPU +
+// battery drain that can thermally throttle a laptop and make the whole browser feel laggy; an ambient
+// background doesn't need full frame rate to look smooth.
+var requestAnimationFrame=function(cb){if(Date.now()-_scr<180)return setTimeout(function(){_raf(cb);},180);
+return _raf(function(ts){var now=ts||Date.now();if(now-_last>=_min){_last=now;cb(ts);}else{requestAnimationFrame(cb);}});};
 document.addEventListener('visibilitychange',function(){run=!document.hidden;if(run)requestAnimationFrame(frame);});
+// Also stop when the window loses focus (user alt-tabbed to another app): visibilitychange doesn't fire for that,
+// so the loop would otherwise keep burning CPU while nobody is looking at the start page.
+addEventListener('blur',function(){run=false;});
+addEventListener('focus',function(){if(!run&&!document.hidden){run=true;requestAnimationFrame(frame);}});
 // ---- shared helpers for realistic weather scenes ----
 function skyGrad(a,b){var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H);}
 // Natural, Apple-Weather-style clouds: each cloud is painted once into an offscreen sprite from dozens of
