@@ -80,11 +80,15 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-; in-app updates: "Restart now" passes /RELAUNCH (start the new version); "Later" installs on close without it
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WantRelaunch
 
 [Code]
-function WantRelaunch: Boolean;
+procedure CurStepChanged(CurStep: TSetupStep);
+var rc: Integer;
 begin
-  Result := WizardSilent and (Pos('/RELAUNCH', Uppercase(GetCmdTail)) > 0);
+  // In-app update "Restart now" runs Setup silently with /RELAUNCH, to start the new version. Doing the relaunch
+  // here with ShellExec is more reliable than a [Run] nowait entry, which did not start the app on some machines
+  // (the browser updated but never reopened). ewNoWait so Setup doesn't wait on the browser. ("Later" installs on
+  // close WITHOUT /RELAUNCH, so nothing starts here.)
+  if (CurStep = ssPostInstall) and WizardSilent and (Pos('/RELAUNCH', Uppercase(GetCmdTail)) > 0) then
+    ShellExec('open', ExpandConstant('{app}\{#AppExe}'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, rc);
 end;
