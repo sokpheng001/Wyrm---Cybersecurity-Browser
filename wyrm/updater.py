@@ -22,6 +22,25 @@ import requests
 REPO = "sokpheng001/Wyrm---Cybersecurity-Browser"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
+# CI attaches latest.json (the same fields as the API answer) to every release. Release files are served by GitHub's
+# download CDN, which has no 60-requests-per-hour limit like the REST API, so many installs behind one IP (an office,
+# a campus) never hit "rate limit exceeded". The API stays as the fallback for releases made before latest.json.
+LATEST_JSON = f"https://github.com/{REPO}/releases/latest/download/latest.json"
+
+
+class UpdateCheckError(Exception):
+    """A check that failed, with a short plain-language reason that is safe to show (no URLs or raw errors)."""
+
+
+def friendly_error(err) -> str:
+    """What to tell the user when a check fails: never a raw exception, URL or server message."""
+    if isinstance(err, UpdateCheckError):
+        return str(err)
+    if isinstance(err, requests.exceptions.SSLError):
+        return "Wyrm couldn't make a secure connection to the update server. Check your network or proxy settings."
+    if isinstance(err, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+        return "Wyrm couldn't reach the update server. Check your internet connection and try again."
+    return "Wyrm couldn't check for updates right now. Please try again in a few minutes."
 UA = "Wyrm-Updater"
 _ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
                   "codeload.github.com")
@@ -80,13 +99,40 @@ def _asset_for_platform(assets: list[dict]) -> dict | None:
     return None
 
 
+def _latest_release(proxies=None, verify=True) -> dict:
+    """The newest published release: latest.json from the download CDN first, else the REST API. Raises
+    UpdateCheckError with a plain reason when neither answers."""
+    hdr = {"User-Agent": UA}
+    try:
+        r = requests.get(LATEST_JSON, headers=hdr, timeout=20, proxies=proxies, verify=verify)
+        if r.status_code == 200:
+            from urllib.parse import urlparse
+            if urlparse(r.url).hostname in _ALLOWED_HOSTS:   # followed redirects must stay on GitHub
+                d = r.json()
+                if isinstance(d, dict) and d.get("tag_name"):
+                    return d
+    except (requests.RequestException, ValueError):
+        pass   # fall back to the API below
+    try:
+        r = requests.get(API, headers={**hdr, "Accept": "application/vnd.github+json"},
+                         timeout=20, proxies=proxies, verify=verify)
+    except requests.RequestException as e:
+        raise UpdateCheckError(friendly_error(e)) from None
+    if r.status_code in (403, 429) and (r.headers.get("x-ratelimit-remaining") == "0" or "rate limit" in r.text.lower()):
+        raise UpdateCheckError("The update server is busy right now (too many checks from your network). Wyrm "
+                               "will try again automatically — or try again in a few minutes.")
+    if r.status_code != 200:
+        raise UpdateCheckError("Wyrm couldn't check for updates right now. Please try again in a few minutes.")
+    try:
+        return r.json()
+    except ValueError:
+        raise UpdateCheckError("Wyrm couldn't read the update information. Please try again later.") from None
+
+
 def check(current: str, proxies=None, verify=True, build: int = 0) -> dict:
     """Latest release info and whether it is newer than the running copy: a higher version, or the same version
     with a higher build number (CI publishes every good build as the same version with a new build)."""
-    r = requests.get(API, headers={"User-Agent": UA, "Accept": "application/vnd.github+json"},
-                     timeout=20, proxies=proxies, verify=verify)
-    r.raise_for_status()
-    d = r.json()
+    d = _latest_release(proxies, verify)
     tag = d.get("tag_name") or d.get("name") or ""
     m = re.search(r"wyrm-build:\s*(\d+)", d.get("body") or "")  # hidden marker CI writes into the notes
     rel_build = int(m.group(1)) if m else 0

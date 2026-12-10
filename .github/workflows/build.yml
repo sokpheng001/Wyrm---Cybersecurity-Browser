@@ -218,6 +218,22 @@ jobs:
             fi
           fi
           cat notes.md
+      # latest.json: the release's info in the API's shape, attached as a release file. Installed copies read it from
+      # GitHub's download CDN (no 60-requests-per-hour API limit), and fall back to the API only if it is missing.
+      - name: latest.json (update check without the API rate limit)
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          v, b, repo = os.environ["VERSION"], os.environ["BUILD"], os.environ["GH_REPO"]
+          assets = [{"name": f.name, "size": f.stat().st_size, "state": "uploaded",
+                     "browser_download_url": f"https://github.com/{repo}/releases/download/v{v}/{f.name}"}
+                    for f in sorted(pathlib.Path("dist").iterdir()) if f.is_file()]
+          info = {"tag_name": f"v{v}", "name": f"Wyrm Browser v{v} (build {b})", "draft": False, "prerelease": False,
+                  "body": pathlib.Path("notes.md").read_text(), "assets": assets,
+                  "html_url": f"https://github.com/{repo}/releases/tag/v{v}"}
+          pathlib.Path("dist/latest.json").write_text(json.dumps(info))
+          PY
+          head -c 400 dist/latest.json; echo
       # Upload everything to a hidden draft first, and publish only once every installer is there: installed
       # copies never see a half-uploaded release (no Update button until its installer can be downloaded).
       # A draft creates no git tag, so it uses a temporary name until it is published as v$VERSION.

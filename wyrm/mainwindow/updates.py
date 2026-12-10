@@ -64,7 +64,8 @@ class UpdatesMixin:
     def _updates_checked(self, ok, info, manual):
         if not ok:
             if manual:
-                QMessageBox.warning(self, "Updates", f"Could not check for updates:\n{info}")
+                from .. import updater
+                QMessageBox.warning(self, "Updates", "Couldn't check for updates.\n\n" + updater.friendly_error(info))
             return
         if not info.get("newer"):
             self._update_info = None

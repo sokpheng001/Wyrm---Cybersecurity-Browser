@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Update checks no longer fail with "rate limit exceeded".** Wyrm now reads each release's update info from
+  GitHub's download servers, which don't limit how often you can check; if a check still fails, you get a short,
+  plain explanation instead of a raw error and web address.
 - **Rounded pop-ups too.** Message boxes, confirmation dialogs, What's new, Clear browsing data, Downloads,
   the command palette and tab search now have the same slightly rounded corners as the rest of the browser
   (macOS and Windows).

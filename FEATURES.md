@@ -86,7 +86,8 @@
 - **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
   **Update** button (top-right) appears when a newer release is published. If an update waits **2 days**, Wyrm asks
   once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's new** shows once after each update
-  with only that update's changes. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and
+  with only that update's changes. Checks read a small release file from GitHub's download servers, so they
+  aren't blocked by API rate limits on shared networks; a failed check gives a plain reason. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and
   engagements.
 - **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
 - **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,

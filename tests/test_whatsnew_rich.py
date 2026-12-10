@@ -105,3 +105,59 @@ def test_dialog_hugs_a_short_list_without_empty_space(monkeypatch):
     monkeypatch.setattr(updater, "rich_changes", lambda: many)
     Win()._show_whats_new()
     assert seen["sa"] == 470 and seen["need"] > 470           # long lists stop at 470px and scroll
+
+
+class _Resp:
+    def __init__(self, status, data=None, url="", headers=None, text=""):
+        self.status_code, self._data, self.url, self.headers, self.text = status, data, url, headers or {}, text
+
+    def json(self):
+        if self._data is None:
+            raise ValueError("no json")
+        return self._data
+
+
+REL = {"tag_name": "v0.5.0", "body": "x\n<!-- wyrm-build: 400 -->", "assets": []}
+
+
+def test_update_check_prefers_latest_json_from_the_download_cdn(monkeypatch):
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        return _Resp(200, REL, url="https://release-assets.githubusercontent.com/x/latest.json")
+    monkeypatch.setattr(updater.requests, "get", get)
+    assert updater._latest_release()["tag_name"] == "v0.5.0"
+    assert calls == [updater.LATEST_JSON]                      # the rate-limited API is never touched
+
+
+def test_update_check_falls_back_to_the_api_and_explains_rate_limits_plainly(monkeypatch):
+    def get(url, **kw):
+        if url == updater.LATEST_JSON:
+            return _Resp(404)
+        return _Resp(403, url=url, headers={"x-ratelimit-remaining": "0"},
+                     text="API rate limit exceeded for 1.2.3.4")
+    monkeypatch.setattr(updater.requests, "get", get)
+    import pytest
+    with pytest.raises(updater.UpdateCheckError) as e:
+        updater._latest_release()
+    msg = updater.friendly_error(e.value)
+    assert "busy" in msg and "github" not in msg.lower() and "http" not in msg and "403" not in msg
+
+
+def test_update_errors_never_show_urls_or_raw_errors():
+    raw = updater.requests.exceptions.HTTPError(
+        "403 Client Error: rate limit exceeded for url: https://api.github.com/repos/x/y/releases/latest")
+    for err in (raw, updater.requests.exceptions.ConnectionError("Max retries https://api.github.com"),
+                RuntimeError("boom https://github.com/x")):
+        msg = updater.friendly_error(err)
+        assert "http" not in msg and "github" not in msg.lower() and "403" not in msg
+
+
+def test_latest_json_redirect_must_stay_on_github(monkeypatch):
+    def get(url, **kw):
+        if url == updater.LATEST_JSON:
+            return _Resp(200, {"tag_name": "v9.9.9", "assets": []}, url="https://evil.example/latest.json")
+        return _Resp(200, REL, url=url)
+    monkeypatch.setattr(updater.requests, "get", get)
+    assert updater._latest_release()["tag_name"] == "v0.5.0"   # ignored the off-GitHub answer, used the API
