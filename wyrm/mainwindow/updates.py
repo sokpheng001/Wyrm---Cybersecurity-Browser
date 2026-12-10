@@ -277,7 +277,10 @@ class UpdatesMixin:
             return
         self.b_update.setEnabled(True)
         self.b_update.setText("  Update failed — retry")
-        self.toast(msg, 6000)
+        # If the in-app update can't complete, tell the user the reliable fallback: reinstall the latest version.
+        reinstall = "If updating keeps failing, download and reinstall the latest version from the Wyrm website."
+        self.b_update.setToolTip("Update failed. Click to retry — or " + reinstall[0].lower() + reinstall[1:])
+        self.toast(msg + "  " + reinstall, 9000)
 
     def _update_restarting(self):
         self.b_update.setText("  Restarting…")
