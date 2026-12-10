@@ -206,7 +206,7 @@ class MenuMixin:
         from html import escape
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QPixmap
-        from PySide6.QtWidgets import (QAbstractScrollArea, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
+        from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
                                        QScrollArea, QVBoxLayout, QWidget)
         from .. import __build__, __version__, theme, updater
         p = theme.resolve_palette(getattr(self, "theme_name", "dark"), getattr(self, "mode", "blue"))
@@ -226,8 +226,7 @@ class MenuMixin:
 
         d = QDialog(self, Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         d.setObjectName("ConfirmDialog")
-        d.setMinimumWidth(580)
-        d.setMaximumWidth(680)
+        d.setFixedWidth(620)   # a fixed width lets the list be measured exactly (wrapped text), see below
         # Carbon (IBM) styling: flat layer surfaces, square corners, a left accent bar per item, structured type.
         d.setStyleSheet(f"""
             QFrame#WnCard {{ background: {p['layer']}; border: none; border-radius: 0; }}
@@ -277,9 +276,7 @@ class MenuMixin:
         sa = QScrollArea()
         sa.setWidgetResizable(True)
         sa.setFrameShape(QFrame.Shape.NoFrame)
-        sa.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
         sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        sa.setMaximumHeight(470)
         body = QWidget()
         body.setObjectName("WnBody")
         bl = QVBoxLayout(body)
@@ -337,7 +334,6 @@ class MenuMixin:
                          objectName="WnItemBody")
             lab.setWordWrap(True)
             bl.addWidget(lab)
-        bl.addStretch(1)
         sa.setWidget(body)
         outer.addWidget(sa)
 
@@ -355,6 +351,14 @@ class MenuMixin:
         ok.clicked.connect(d.accept)
         foot.addWidget(ok)
         outer.addLayout(foot)
+        # Hug the list: measure it at the width it will really have, so wrapped lines are counted correctly (a
+        # plain size hint guesses at a narrower width and leaves a big empty gap under short lists). Long lists
+        # stop at 470px and scroll.
+        need = body.heightForWidth(620)
+        if need <= 0:
+            need = body.sizeHint().height()
+        sa.setFixedHeight(min(470, need))
+        d.adjustSize()
         d.exec()
 
     def _copy_all_tab_urls(self):

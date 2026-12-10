@@ -67,3 +67,41 @@ def test_whatsnew_marker_is_flushed_immediately(tmp_path, monkeypatch):
     up.UpdatesMixin._maybe_show_whats_new(Fake())
     # A fresh handle only sees it if it was synced to disk, not merely held in memory.
     assert QSettings(ini, QSettings.Format.IniFormat).value("whatsnew/last_build", "", type=str) == "0.5.0+123"
+
+
+def test_dialog_hugs_a_short_list_without_empty_space(monkeypatch):
+    # Build 340 showed 3 changes with a big blank gap under them: the list was sized from a guess made before
+    # the text wrapped. It must now be measured at its real width — no gap for short lists, scrolling for long.
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QDialog, QScrollArea, QWidget
+    from wyrm.mainwindow.menu import MenuMixin
+    QApplication.instance() or QApplication([])
+    seen = {}
+
+    def fake_exec(d):
+        sa = d.findChild(QScrollArea)
+        body = sa.widget()
+        seen.update(sa=sa.height(), need=body.heightForWidth(sa.viewport().width()), vmax=sa.verticalScrollBar().maximum())
+        return 0
+
+    monkeypatch.setattr(QDialog, "exec", fake_exec)
+
+    class Win(QWidget, MenuMixin):
+        theme_name, mode = "light", "red"
+
+    short = [dict(kind="new", area="Interface", title="Slightly rounded corners across the browser and tabs",
+                  body="Keeping the IBM Carbon style"),
+             dict(kind="new", area="Weather", title="Redesigned start-page weather card with icon",
+                  body="Feels like and today's low-high bar"),
+             dict(kind="fixed", area="Media", title="",
+                  body="Picture in picture shows only the video - the page behind it can no longer be scrolled")]
+    monkeypatch.setattr(updater, "rich_changes", lambda: short)
+    Win()._show_whats_new()
+    assert abs(seen["sa"] - seen["need"]) <= 2, seen          # exactly its content: no blank gap
+    assert seen["vmax"] == 0                        # and nothing hidden
+
+    many = short * 12
+    monkeypatch.setattr(updater, "rich_changes", lambda: many)
+    Win()._show_whats_new()
+    assert seen["sa"] == 470 and seen["need"] > 470           # long lists stop at 470px and scroll
