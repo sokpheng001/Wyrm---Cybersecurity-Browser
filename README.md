@@ -120,7 +120,8 @@ recon, an active/passive vulnerability scanner, and a toolbox (Decoder, JWT, Has
 Highlights:
 
 - **Browsing** — Shields (ads, trackers, malware, phishing), HTTPS-Only, encrypted DNS, private and Tor windows,
-  your tabs reopen on the next start (or start fresh), command palette (`Ctrl+K`), reader mode, colour and
+  your tabs reopen on the next start (or start fresh), command palette (`Ctrl+K`), reader mode, picture in
+  picture and YouTube background play, colour and
   vertical tabs, a certificate viewer, and a start page with security news, the CISA KEV feed, live weather and
   most-visited sites.
 - **Security testing** — engagements with scope and isolated sessions (switching keeps your tabs), an

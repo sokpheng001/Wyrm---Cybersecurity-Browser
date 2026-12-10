@@ -263,6 +263,11 @@ class SettingsDialog(QDialog):
         self.autoanalyze = QCheckBox("Auto-analyze in-scope pages (security grade)")
         self.autoanalyze.setChecked(self.settings.value("sec/auto", True, type=bool))
         self._row(lay, "", self.autoanalyze, "analysis grade")
+        from .mainwindow.media import background_play_on
+        self.bg_play = QCheckBox("Keep YouTube playing in the background")
+        self.bg_play.setChecked(background_play_on(self.settings))
+        self.bg_play.setToolTip("Audio and video keep going when you switch tabs, minimise the window or switch apps.")
+        self._row(lay, "", self.bg_play, "youtube background play music audio listen minimise media")
         self._section(lay, "Downloads")
         from PySide6.QtCore import QStandardPaths
         self.dl_ask = QCheckBox("Ask where to save each file")
@@ -560,6 +565,11 @@ class SettingsDialog(QDialog):
         if self.freeze_updates.isEnabled():
             s.setValue("updates/freeze", self.freeze_updates.isChecked())
         s.setValue("sec/auto", self.autoanalyze.isChecked())
+        from .mainwindow.media import BG_PLAY_KEY
+        if s.value(BG_PLAY_KEY, True, type=bool) != self.bg_play.isChecked():
+            s.setValue(BG_PLAY_KEY, self.bg_play.isChecked())
+            if hasattr(self.win, "_apply_background_play"):
+                self.win._apply_background_play()   # applies from the next page load
         from . import secretstore
         from .security import aiproviders as _aip
         for prov, key in self._ai_keys.items():   # only keys typed this time; OS keyring (F4), never QSettings

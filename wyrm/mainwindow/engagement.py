@@ -101,6 +101,8 @@ class EngagementMixin:
             prof.scripts().insert(sc)
         if self.shields.enabled("youtube"):
             inject("wyrm-youtube", YOUTUBE_JS)
+        from .media import background_play_on, install_background_play
+        install_background_play(prof, background_play_on(self.settings))   # YouTube keeps playing in the background
         if self.shields.enabled("antifp"):  # anti-fingerprinting (PriVaricator-style), runs in all frames
             inject("wyrm-antifp", FINGERPRINT_JS, subframes=True)
         if self.settings.value("capture/enabled", False, type=bool):

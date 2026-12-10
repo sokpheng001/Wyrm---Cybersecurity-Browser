@@ -134,6 +134,7 @@ class SessionMixin:
         if not self._confirm_close():
             e.ignore()
             return
+        self._close_media_windows()   # floating video / full-screen windows go back into their tabs first
         # Flush everything that must persist, up front, so we can exit without a slow graceful teardown.
         self._save_session()
         self.settings.setValue("geometry", self.saveGeometry())

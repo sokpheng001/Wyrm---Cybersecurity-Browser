@@ -1403,6 +1403,15 @@ page from your history — e.g. <i>Copy all tab URLs</i>, <i>Copy page as Markdo
 <i>Add this site to engagement scope</i>.</li>
 <li><b>Reader mode</b> ({k(mod, alt, "R")}): a clean article view with adjustable text size.
 <b>Dark mode on websites</b>: ⋮ → Theme.</li>
+<li><b>Picture in picture</b> ({k(mod, alt, "P")}, ⋮ → Tools, right-click a video or a tab): the video pops out into
+a small floating window that stays on top while you browse or use other apps — drag it by its bar, resize it from
+the corner, ▶/⏸ to play or pause (or Space), <i>Back to tab</i> to put it back (it keeps playing), ✕ to close and
+pause. It's the same player, so nothing reloads. On a page whose video is embedded from another site, the whole
+page floats instead.</li>
+<li><b>Background play</b>: YouTube keeps playing when you switch tabs, minimise the window or switch apps — handy
+for music and talks. Turn it off in Settings → <i>Keep YouTube playing in the background</i>.</li>
+<li><b>Video full screen</b>: a video's full-screen button (e.g. on YouTube) fills the screen; press Esc to exit.
+Wyrm always shows which site went full screen, so a page can't pretend to be your browser.</li>
 <li><b>Zoom</b>: the percentage next to the address bar shows the page zoom — click it to reset to 100%.</li>
 <li><b>Site certificate</b>: click the lock in the address bar to see who issued it, its validity dates and
 fingerprints.</li>
@@ -1515,6 +1524,7 @@ emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark, <b>Hacker</
 <tr><td>{k(mod, "P")}</td><td>Print</td></tr>
 <tr><td>{k(mod, "S")}</td><td>Save page</td></tr>
 <tr><td>{k(mod, alt, "R")}</td><td>Reader mode</td></tr>
+<tr><td>{k(mod, alt, "P")}</td><td>Picture in picture (video)</td></tr>
 <tr><td>{k(mod, "K")}</td><td>Command palette</td></tr>
 <tr><td>{k(mod, "D")}</td><td>Bookmark this page</td></tr>
 <tr><td>{k(mod, "N")}</td><td>New window</td></tr>

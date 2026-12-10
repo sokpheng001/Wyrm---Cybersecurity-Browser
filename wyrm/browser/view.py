@@ -58,6 +58,10 @@ class BrowserView(QWebEngineView):
         # track TLS state so the URL bar shows "not secure" on a bad certificate, not a padlock (H-1)
         self.cert_error = False
         page.certificateError.connect(self._on_cert_error)
+        # video full screen (e.g. YouTube's button): the window handles it; reject if it can't (never a silent hang)
+        page.fullScreenRequested.connect(
+            lambda req, v=self: getattr(v.win, "_on_fullscreen_request", None) and v.win._on_fullscreen_request(v, req)
+            or (not hasattr(v.win, "_on_fullscreen_request") and req.reject()))
         self.loadStarted.connect(self._clear_cert_error)
         # W2: Wyrm's own (dark) pages paint the theme background before their first frame instead of
         # Chromium's default white, so opening/reloading them doesn't flash. Websites keep the default.
@@ -143,6 +147,14 @@ class BrowserView(QWebEngineView):
                 media_url = req.mediaUrl().toString()
         except Exception:  # noqa: BLE001 - older Qt without the media request API: fall back to no image entry
             media_url = ""
+        is_video = False
+        try:
+            is_video = req is not None and req.mediaType() == _CMR.MediaType.MediaTypeVideo
+        except Exception:  # noqa: BLE001 - older Qt without the media request API
+            is_video = False
+        if (is_video or "youtube.com" in self.url().host()) and hasattr(self.win, "toggle_pip"):
+            menu.addSeparator()
+            menu.addAction("Picture in picture", lambda: self.win.toggle_pip(self))
         if media_url:
             menu.addSeparator()
             menu.addAction("Copy image address",

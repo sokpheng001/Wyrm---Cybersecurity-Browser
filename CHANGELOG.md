@@ -10,6 +10,13 @@ most important points first. Each build of a version adds an "Also in this build
   and the AI-agent token from the Keychain just to show them hidden, and macOS asks for your password after each
   update. Keys stay safely in the Keychain but are now read only when a feature uses them, at most once per run;
   a saved key shows as "saved — type to replace", and only keys you change are written.
+- **Picture in picture.** Pop a video out into a small floating window that stays on top while you browse or
+  use other apps (Ctrl/Cmd+Alt+P, ⋮ → Tools, or right-click a video or tab). Drag, resize, play/pause, or send it
+  back to its tab — it's the same player, so nothing reloads.
+- **YouTube background play.** Keep listening when you switch tabs, minimise the window or switch apps (on by
+  default; Settings → Keep YouTube playing in the background).
+- **Video full screen works.** Full-screen buttons on videos (YouTube and others) now fill the screen; Esc exits,
+  and Wyrm always shows which site went full screen.
 - **More natural weather wallpaper.** The Live weather background now draws soft, realistic clouds —
   sunlit on top, shaded underneath, with flat bases — that drift slowly in layers, instead of cartoon
   bubbles. The sun is a soft glow without rays.

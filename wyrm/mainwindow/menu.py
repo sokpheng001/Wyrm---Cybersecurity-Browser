@@ -111,6 +111,7 @@ class MenuMixin:
         tools.addAction("Full screen   F11", self._toggle_fullscreen)
         tools.addAction("Security panel full screen   Shift+F11", self._toggle_security_fullscreen)
         tools.addAction("Reader mode   Ctrl+Alt+R", self._toggle_reader)
+        tools.addAction("Picture in picture   Ctrl+Alt+P", lambda: self.toggle_pip())
         tools.addAction("Keyboard shortcuts   Ctrl+/", self._show_shortcuts)
         tools.addSeparator()
         tools.addAction("Print…   Ctrl+P", self._print_page)
@@ -381,7 +382,7 @@ class MenuMixin:
             ("Ctrl+Shift+R", "Hard reload"), ("Alt+Home", "Home"), ("Esc", "Stop")]),
         ("Page", [
             ("Ctrl+F", "Find in page"), ("Ctrl+G", "Find next"), ("Ctrl + / Ctrl -", "Zoom in / out"),
-            ("Ctrl+0", "Reset zoom"), ("Ctrl+Alt+R", "Reader mode"), ("Ctrl+S", "Save page"),
+            ("Ctrl+0", "Reset zoom"), ("Ctrl+Alt+R", "Reader mode"), ("Ctrl+Alt+P", "Picture in picture (video)"), ("Ctrl+S", "Save page"),
             ("Ctrl+P", "Print"), ("Ctrl+U", "View source"), ("F12", "Developer tools")]),
         ("Tools", [
             ("Ctrl+K", "Command palette"), ("Ctrl+Shift+S", "Security panel"),
@@ -436,6 +437,7 @@ class MenuMixin:
             ("Toggle bookmarks bar", "bookmarks", self._toggle_bookmarks_bar),
             ("Toggle dark mode on websites", "theme night", self._toggle_web_dark),
             ("Reader mode", "article read distraction-free clean", self._toggle_reader),
+            ("Picture in picture", "pip video youtube float mini player popout", lambda: self.toggle_pip()),
             ("Print page", "pdf", self._print_page),
             ("Save page as…", "download html", self._save_page),
             ("View page source", "html source", lambda: self.current_view() and self.open_url(

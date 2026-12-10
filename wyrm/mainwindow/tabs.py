@@ -249,6 +249,7 @@ class TabsMixin:
 
     def _remove_tab(self, i):
         view = self.tabbar.tabData(i)
+        self._release_media(view)
         self._failed.pop(view, None)
         self._loading_views.discard(view)
         self._theme_dirty_views.discard(view)
@@ -309,6 +310,9 @@ class TabsMixin:
             cmenu.addAction("None", lambda _c=False, v=view: self._set_tab_color(v, None))
             muted = view.page().isAudioMuted() if view is not None else False
             m.addAction("Unmute tab" if muted else "Mute tab", lambda _c=False, v=view: self._toggle_mute(v))
+            in_pip = getattr(getattr(view, "_media_host", None), "mode", "") == "pip"
+            m.addAction("Exit picture in picture" if in_pip else "Picture in picture",
+                        lambda _c=False, v=view: self.toggle_pip(v))
             m.addSeparator()
             # move the tab to another window (tear-off / merge), keeping its page and history
             m.addAction("Move tab to new window", lambda _c=False, j=i: self.move_tab_to_new_window(j))
@@ -364,6 +368,7 @@ class TabsMixin:
         view = self.tabbar.tabData(i) if 0 <= i < self.tabbar.count() else None
         if view is None:
             return None
+        self._release_media(view)
         self._unwire_view(view)
         self._failed.pop(view, None)
         self._loading_views.discard(view)
@@ -525,7 +530,7 @@ class TabsMixin:
             if v.url().scheme() == "wyrm":
                 from PySide6.QtWebEngineCore import QWebEnginePage
                 v.page().triggerAction(QWebEnginePage.WebAction.ReloadAndBypassCache)
-        self.stack.setCurrentWidget(v)
+        self.stack.setCurrentWidget(self._stack_widget(v))   # a placeholder while the video floats (PiP)
         self._vtab_update_current()   # highlight the active row in the left tab list
         self._sync_chrome()
         self._set_window_title(v.title())

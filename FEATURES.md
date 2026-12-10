@@ -39,6 +39,13 @@
 - **Chromium engine**, tabs in a custom title bar, downloads, DevTools (`F12` / `Ctrl+Shift+I`), view-source (`Ctrl+U`).
 - **Command palette** (`Ctrl+K`) — run any action or open any tool, including recent tabs and history, by typing.
 - **Reader mode** (`Ctrl+Alt+R`) — a clean, distraction-free article view with adjustable text size.
+- **Picture in picture** (`Ctrl+Alt+P`, ⋮ → Tools, or right-click a video or tab) — pop a video into a small
+  floating, always-on-top window you can drag and resize while you browse or use other apps; play/pause, or send it
+  back to its tab. The tab's own player moves, so nothing reloads.
+- **YouTube background play** — keeps playing when you switch tabs, minimise or switch apps (Settings → *Keep
+  YouTube playing in the background*, on by default).
+- **Video full screen** — video full-screen buttons fill the screen; `Esc` exits; Wyrm names the site that went
+  full screen (anti-spoofing).
 - **Your tabs come back** — Wyrm reopens the tabs you had open last time (pinned tabs and colours too), and they
   survive a crash. Prefer a clean start? Settings → General → **On startup** → *Start fresh with the home page*
   (previous tabs are then never kept). Tor and private windows are never saved.
@@ -277,6 +284,7 @@ Press `Ctrl+/` in the app for this list at any time. On macOS, use `⌘` where `
 | `Ctrl +` / `Ctrl -` | Zoom in / out |
 | `Ctrl+0` | Reset zoom |
 | `Ctrl+Alt+R` | Reader mode |
+| `Ctrl+Alt+P` | Picture in picture (video) |
 | `Ctrl+S` | Save page |
 | `Ctrl+P` | Print |
 | `Ctrl+U` | View source |

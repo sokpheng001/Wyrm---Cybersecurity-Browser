@@ -34,6 +34,7 @@ from .tor import TorMixin
 from .updates import UpdatesMixin
 from .extensions import ExtensionsMixin
 from .intercept import InterceptMixin
+from .media import MediaMixin
 from .capture import CaptureMixin
 from .proxy import ProxyMixin
 from .. import shields as shields_mod, winframe
@@ -69,6 +70,7 @@ class MainWindow(
     InterceptMixin,
     CaptureMixin,
     ProxyMixin,
+    MediaMixin,
     QMainWindow,
 ):
     def __init__(self, tor=None, private: bool = False, new_window: bool = False):
