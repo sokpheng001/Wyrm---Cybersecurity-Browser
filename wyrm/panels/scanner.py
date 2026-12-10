@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from .common import SEV_COLOR, sev_badge
 from ..security import jsrecon, pdtools, portscan, severity as _sev, techdetect, webchecks
-from ..widgets import SkeletonOverlay
+from ..widgets import BusyOverlay
 
 
 _TAKES = {"domain": "a domain (example.com)", "url": "a URL", "host": "a host name or IP",
@@ -201,7 +201,7 @@ class ScannerTab(QWidget):
         self.tree.currentItemChanged.connect(self._show)
         self.tree.itemDoubleClicked.connect(lambda it, _c: QGuiApplication.clipboard().setText(it.text(0)))
         split.addWidget(self.tree)
-        self.busy = SkeletonOverlay(self.tree)
+        self.busy = BusyOverlay(self.tree)
         self.detail = QTextBrowser()
         self.detail.setOpenLinks(False)
         self.detail.anchorClicked.connect(lambda u: self.win.open_url(u.toString(), new_tab=True))

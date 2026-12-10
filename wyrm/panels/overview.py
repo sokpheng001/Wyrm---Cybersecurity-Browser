@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QHeaderView, QLabel, QPush
 from .common import PAGEINFO_JS, SEV_COLOR, sev_badge, sev_title
 from .. import theme
 from ..security import analyzer, intel
-from ..widgets import SkeletonOverlay
+from ..widgets import BusyOverlay
 
 
 # =================================================================== Overview
@@ -72,7 +72,7 @@ class OverviewTab(QWidget):
         self.tree.currentItemChanged.connect(self._show_detail)
         self.tree.itemDoubleClicked.connect(self._open_item)
         split.addWidget(self.tree)
-        self.busy = SkeletonOverlay(self.tree)
+        self.busy = BusyOverlay(self.tree)
         self.detail = QTextBrowser()
         self.detail.setOpenLinks(False)
         self.detail.anchorClicked.connect(lambda u: win.open_url(u.toString(), new_tab=True))
@@ -139,7 +139,7 @@ class OverviewTab(QWidget):
         self.summary.setText("Collecting page data…")
         self.btn.setEnabled(False)
         self._paint_grade("…")
-        self.busy.start("Analyzing page…")
+        self.busy.start("Scanning page")
         view.page().runJavaScript(PAGEINFO_JS, 0, lambda res, u=url: self._got_page(u, res))
 
     def _got_page(self, url, res):

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtCore import (
+    QEasingCurve, QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal,
+)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication, QBoxLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy, QWidget,
@@ -176,7 +178,19 @@ class BusyOverlay(QWidget):
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             p.setPen(pen)
             p.drawArc(QRectF(cx - r, cy - r, 2 * r, 2 * r), -self._angle * 16, 110 * 16)
-            # spinner only — no text label (clean, like modern loaders)
+            # label below the spinner, with an animated ellipsis so it reads as live progress
+            if self._label:
+                dots = "." * (1 + int(self._phase / (2 * math.pi) * 3) % 3)
+                text = self._label.rstrip(".… ") + dots
+                f = QFont(self.font())
+                f.setPointSizeF(max(9.0, f.pointSizeF() + 0.5))
+                p.setFont(f)
+                fm = QFontMetrics(f)
+                tw = fm.horizontalAdvance(text)
+                lbl = QApplication.palette().color(QPalette.ColorRole.WindowText)
+                lbl.setAlpha(210)
+                p.setPen(QPen(lbl))
+                p.drawText(QPointF(cx - tw / 2, cy + r + 24 + fm.ascent()), text)
 
 
 class LoadingBar(QWidget):

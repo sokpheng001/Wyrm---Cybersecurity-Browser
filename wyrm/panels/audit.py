@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QMes
 from .common import SEV_COLOR, sev_badge, sev_title
 from ..security.audit import engine
 from ..security.audit.advice import advice as _advice
-from ..widgets import SkeletonOverlay
+from ..widgets import BusyOverlay
 
 
 class _OobBridge:
@@ -117,7 +117,7 @@ class AuditTab(QWidget):
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.currentItemChanged.connect(self._show)
         split.addWidget(self.tree)
-        self.busy = SkeletonOverlay(self.tree)
+        self.busy = BusyOverlay(self.tree)
         self.detail = QTextBrowser()
         self.detail.setOpenLinks(False)
         self.detail.anchorClicked.connect(lambda u: self.win.open_url(u.toString(), new_tab=True))
@@ -190,7 +190,7 @@ class AuditTab(QWidget):
         self._count = 0
         self.b_run.setEnabled(False)
         self.b_stop.setEnabled(True)
-        self.busy.start("Auditing…")
+        self.busy.start("Scanning")
         self.status.setText("Auditing… payloads are only sent to the in-scope target.")
         req = self._req
         send = self._make_send()
@@ -287,7 +287,7 @@ class AuditTab(QWidget):
         self.b_run.setEnabled(False)
         self.b_site.setEnabled(False)
         self.b_stop.setEnabled(True)
-        self.busy.start("Auditing site…")
+        self.busy.start("Scanning site")
         self.status.setText(f"Auditing {len(reqs)} in-scope request(s)…")
         send = self._make_send()
         oob = self._oob_bridge()
@@ -321,7 +321,7 @@ class AuditTab(QWidget):
         self.b_site.setEnabled(False)
         self.b_crawl.setEnabled(False)
         self.b_stop.setEnabled(True)
-        self.busy.start("Crawling…")
+        self.busy.start("Crawling")
         self.status.setText("Crawling the in-scope site…")
         send = self._make_send()
         oob = self._oob_bridge()
