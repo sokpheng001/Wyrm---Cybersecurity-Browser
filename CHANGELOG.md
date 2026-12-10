@@ -6,6 +6,12 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Accurate location, like Apple Weather.** On macOS Wyrm now uses Core Location (your Mac's Wi-Fi location —
+  it asks once) instead of guessing from your IP address, which pointed many people at their provider's hub city
+  (e.g. Seoul). The city shows **≈** when it's only an IP guess; it also follows you if you move.
+- **Measured temperature.** The start page shows the temperature measured at the nearest official weather
+  station (within 25 km) when there's a recent reading, instead of only a forecast-model estimate that could be
+  several degrees off. Hover it to see the station and time.
 - **Picture-in-picture button in the toolbar** appears while a tab plays sound.
 - **No more Keychain password prompt when opening Settings (macOS).** Settings used to read every saved AI key
   and the AI-agent token from the Keychain just to show them hidden, and macOS asks for your password after each

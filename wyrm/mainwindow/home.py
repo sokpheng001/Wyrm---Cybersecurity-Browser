@@ -7,6 +7,8 @@
 """Start page: news, CISA KEV feed, backgrounds (Customize) and wyrm:// actions."""
 from __future__ import annotations
 
+import sys
+
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -839,45 +841,82 @@ class HomeMixin:
         self._fetch_weather()               # OS location unavailable → IP
 
     def _start_oslocation(self) -> bool:
-        """Ask the OS for a precise position (Wi-Fi/GPS via Qt Positioning). Returns True if a request started;
-        on success it reverse-geocodes + fetches weather, and a timer falls back to IP if no fix arrives."""
+        """Ask the OS for a precise position, the way Apple Weather does. Returns True if a request started; on
+        success it reverse-geocodes + fetches weather, otherwise it falls back (last device fix, else IP).
+
+        macOS: Core Location directly (wyrm/maclocation.py) — Qt Positioning there needs a permission plugin that
+        our PySide6 build lacks, so it always refused and we fell back to the IP's city (often the ISP's hub, e.g.
+        Seoul). Windows / Linux: Qt Positioning (Windows location service / GeoClue)."""
+        if sys.platform == "darwin":
+            return self._start_mac_location()
+        return self._begin_os_fix()
+
+    def _start_mac_location(self) -> bool:
+        from .. import maclocation
+        if not maclocation.usable():
+            return False                        # location off, or the user said no: manual city / IP
+        asking = maclocation.status() == maclocation.NOT_DETERMINED
+        old = getattr(self, "_mac_loc", None)
+        if old is not None:
+            old.stop()
+            old.deleteLater()
+        # while the "Allow location" prompt is open give the user time to answer; otherwise a fix is quick
+        loc = maclocation.MacLocator(self, timeout_ms=120000 if asking else 15000)
+        self._mac_loc = loc
+        loc.located.connect(lambda lat, lon, _acc: self._on_device_fix(lat, lon))
+        loc.failed.connect(lambda _why: self._fetch_weather())   # last device fix (if any), else IP
+        if not loc.start():
+            return False
+        if asking:
+            self._fetch_weather()               # show something (IP-based) until you answer the prompt
+        return True
+
+    def _on_device_fix(self, lat, lon):
+        """A precise position arrived: name the place, then fetch its weather."""
+        if not lat and not lon:                 # invalid fix
+            self._fetch_weather()
+            return
+        from .. import homeinfo
+        self.runner.run(lambda: homeinfo.reverse_geocode(lat, lon, self.proxies(), self.verify_tls()),
+                        lambda ok, g: (setattr(self, "_geo_place",
+                                               {**(g or {"city": "", "country": "", "lat": lat, "lon": lon}),
+                                                "source": "device"}),
+                                       self._fetch_weather()))
+
+    def _begin_os_fix(self) -> bool:
+        """Qt Positioning (Windows / Linux)."""
         try:
             from PySide6.QtPositioning import QGeoPositionInfoSource
         except Exception:  # noqa: BLE001  — Qt Positioning not available in this build
             return False
+        old = getattr(self, "_geo_src", None)
+        if old is not None:                     # the 15-minute refresh re-locates: don't pile up sources
+            old.deleteLater()
+            self._geo_src = None
         src = QGeoPositionInfoSource.createDefaultSource(self)
-        if src is None:                     # no location backend on this platform
+        if src is None:                         # no location backend on this platform
             return False
-        self._geo_src = src                 # keep a reference so it isn't garbage-collected mid-request
+        self._geo_src = src                     # keep a reference so it isn't garbage-collected mid-request
         state = {"done": False}
 
-        def fallback_ip():
-            if state["done"]:
-                return
-            state["done"] = True
-            self._fetch_weather()
+        def fallback():
+            if not state["done"]:
+                state["done"] = True
+                self._fetch_weather()
 
         def on_pos(info):
             if state["done"]:
                 return
             state["done"] = True
             c = info.coordinate()
-            lat, lon = c.latitude(), c.longitude()
-            if not lat and not lon:         # invalid fix
-                self._fetch_weather()
-                return
-            from .. import homeinfo
-            self.runner.run(lambda: homeinfo.reverse_geocode(lat, lon, self.proxies(), self.verify_tls()),
-                            lambda ok, g: (setattr(self, "_geo_place",
-                                                   g or {"city": "", "country": "", "lat": lat, "lon": lon}),
-                                           self._fetch_weather()))
+            self._on_device_fix(c.latitude(), c.longitude())
 
         src.positionUpdated.connect(on_pos)
         try:
-            src.errorOccurred.connect(lambda *_: fallback_ip())  # permission denied / no backend
+            src.errorOccurred.connect(lambda *_: fallback())   # permission denied / no backend
         except (AttributeError, TypeError):
             pass
-        QTimer.singleShot(8000, fallback_ip)  # no fix within 8 s → use IP
+        QTimer.singleShot(8000, fallback)       # no fix within 8 s → last fix / IP
         src.requestUpdate(7000)
         return True
 
@@ -892,7 +931,7 @@ class HomeMixin:
             return
         at = getattr(self, "_weather_at", 0.0)
         if (not at or _time.time() - at >= self.WEATHER_MAX_AGE) and not getattr(self, "_wx_fetching", False):
-            self._fetch_weather()
+            self._start_weather()   # re-locate too (OS fix if allowed), so a laptop that moved city follows you
 
     def _fetch_weather(self):
         # location + weather for the start page; off in private/Tor and when the user disables it. We try even if

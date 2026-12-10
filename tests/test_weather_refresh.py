@@ -12,7 +12,7 @@ class _W(HomeMixin):
         self._weather_at, self.calls = at, 0
 
     def _wx_enabled(self): return True
-    def _fetch_weather(self): self.calls += 1
+    def _start_weather(self): self.calls += 1
 
 
 def test_stale_or_missing_reading_is_refetched():

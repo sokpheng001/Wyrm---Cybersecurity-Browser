@@ -15,10 +15,23 @@ from urllib.parse import quote, urlparse
 
 
 def _wx_tip(wx: dict) -> str:
-    """Tooltip for the start-page temperature: what it is and how fresh it is."""
+    """Tooltip for the start-page temperature: what it is, where it was measured and how fresh it is."""
     obs = (wx.get("observed") or "")[-5:]   # "HH:MM" of the reading, local to the place
-    return ("Current air temperature (not 'feels like')" + (f" · updated {obs}" if obs else "")
+    if wx.get("station"):
+        src = f" · measured at {wx['station']} weather station ({wx.get('station_km', 0)} km away)"
+    else:
+        src = " · forecast-model estimate (no weather station nearby)"
+    return ("Current air temperature (not 'feels like')" + src + (f" · {obs}" if obs else "")
             + " · refreshes every 15 minutes")
+
+
+def _loc_tip(wx: dict) -> str:
+    """Tooltip for the start-page city: how the location was found."""
+    return {"ip": "Approximate — guessed from your internet connection, which often points to your provider's "
+                  "hub city (e.g. Seoul). Allow location access for Wyrm in System Settings → Privacy & Security "
+                  "→ Location Services, or click to set your city.",
+            "device": "From your device's location (Wi-Fi). Click to set a different city.",
+            }.get(wx.get("loc_source", ""), "Wrong place? Click to set your city")
 
 
 def _round_temp(c: float) -> int:
@@ -756,8 +769,9 @@ def render_home(ctx: dict) -> str:
             cond = f"<span class='wxcond'>{inner}</span>" if inner else ""
         place = ""
         if loc_on:
+            approx = "≈ " if wx.get("loc_source") == "ip" else ""   # IP guess: show it's approximate
             place = (f"<a class='loc' href='wyrm://do?a=weather-place' "
-                     f"title='Wrong place? Click to set your city'>· {escape(loc)} ✎</a>" if loc else
+                     f"title='{escape(_loc_tip(wx), quote=True)}'>· {approx}{escape(loc)} ✎</a>" if loc else
                      "<a class='loc' href='wyrm://do?a=weather-place' title='Set your city'>· Set location</a>")
         wx_html = f"<div class='wx'>{cond}{place}</div>" if (cond or place) else ""
     elif ctx.get("weather_loading") and (wx_on or loc_on):
@@ -1431,9 +1445,13 @@ or <i>Hash / identify selection (Hash)</i>.</li>
 <li><b>Shortcuts</b>: add and remove your own sites (each shows the site's logo), and <b>Most visited</b> tiles
 for the sites you open most (from your local history).</li>
 <li><b>Weather &amp; location</b>: the current air temperature where you are (the actual temperature, not
-“feels like”). It refreshes every 15 minutes and when your computer wakes from sleep — hover it to see when it was
-last updated. Wrong city (e.g. on a VPN)? Click the city name and pick yours. Show or hide the weather and the
-location separately in Customize → Start page.</li>
+“feels like”). Like Apple Weather, Wyrm finds you with your computer's location service (Wi-Fi) — on macOS it asks
+once, <i>Allow</i> it — and shows the temperature <b>measured</b> at the nearest official weather station (an
+airport within 25 km) when there is a recent reading, otherwise a forecast estimate. Hover the temperature to see
+where and when it was measured. It refreshes every 15 minutes and when your computer wakes from sleep. A city shown
+with <b>≈</b> is only a guess from your internet connection (providers often route through their hub city — e.g.
+Seoul); allow location access or click the city to pick yours. Show or hide the weather and the location
+separately in Customize → Start page.</li>
 </ul>
 <h3>Change the background</h3>
 <p>Click <b>Customize</b> (bottom-right of the start page) and choose:</p>
@@ -1555,8 +1573,10 @@ your tabs reopen after an update restart.</li>
 <li><b>What's new</b> appears once after each update and lists only what changed in that update. Reopen it from
 the command palette or ⋮ → About.</li>
 <li><b>Freeze updates</b> (Settings → General) stops automatic downloads and installs — for demos and engagements.</li>
-<li><b>Start-page temperature looks wrong</b>: hover it to see when it was updated; if the city is wrong (common on
-a VPN), click the city name and pick yours.</li>
+<li><b>Start-page temperature or city looks wrong</b>: hover the temperature to see where and when it was measured.
+If the city has <b>≈</b> (or is wrong, e.g. on a VPN), Wyrm couldn't use your device location: on macOS open System
+Settings → Privacy &amp; Security → Location Services and turn on <b>Wyrm Browser</b>, or click the city name and
+pick yours.</li>
 <li><b>macOS asks for your Keychain password</b>: your AI keys and AI-agent token are kept in the macOS Keychain
 (never in a plain file). Opening Settings no longer reads them; macOS may ask once after an update, only when a
 feature actually uses a key (an AI request, <i>Test connection</i>, copying the MCP config). Choose

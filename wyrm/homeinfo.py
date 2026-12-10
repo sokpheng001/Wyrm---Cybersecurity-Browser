@@ -6,7 +6,10 @@
 #------------------------------------------------------------------------------
 """Location + weather for the start page (date and time are a live clock drawn in the page itself).
 
-Location comes from the IP address (no GPS, no key), weather from Open-Meteo (no key). Both are fetched through
+Location: a city you set, else the OS location service (Wi-Fi/GPS, with permission — like Apple Weather), else the
+IP address (coarse: it often points at the ISP's hub city). Weather from Open-Meteo (no key); the temperature is
+the latest *measured* reading from an official station (airport METAR, aviationweather.gov, no key) within
+OBS_MAX_KM when one is fresh, because a forecast model's "current" value can be several degrees off. Both are fetched through
 the browser's own network settings, so a proxy / Tor route them too — meaning the "location" reflects the exit
 IP you are browsing from, which is what a tester usually wants to confirm. Off by default in private / Tor
 windows; the user can turn it off entirely in Settings.
@@ -154,6 +157,52 @@ def reverse_geocode(lat, lon, proxies=None, verify=True) -> dict | None:
         return {"city": "", "region": "", "country": "", "lat": lat, "lon": lon}
 
 
+OBS_MAX_KM = 25            # only use a station this close (beyond that, local conditions differ too much)
+OBS_MAX_AGE = 90 * 60      # seconds; stations report every 30-60 minutes
+
+
+def _km(lat1, lon1, lat2, lon2) -> float:
+    """Great-circle distance in km."""
+    import math
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 6371.0 * 2 * math.asin(math.sqrt(a))
+
+
+def nearest_observation(lat, lon, proxies=None, verify=True, now: float | None = None) -> dict | None:
+    """The freshest measured temperature from the nearest official weather station (METAR) within OBS_MAX_KM:
+    {temp_c, station, icao, km, obs_time}. None if there's no recent report nearby (or the service is down)."""
+    import math
+    import time
+    import requests
+    dlat = OBS_MAX_KM / 111.0
+    dlon = dlat / max(0.2, math.cos(math.radians(lat)))
+    try:
+        r = requests.get("https://aviationweather.gov/api/data/metar", headers=UA, timeout=10,
+                         proxies=proxies, verify=verify,
+                         params={"bbox": f"{lat - dlat:.3f},{lon - dlon:.3f},{lat + dlat:.3f},{lon + dlon:.3f}",
+                                 "format": "json", "hours": 2})
+        r.raise_for_status()
+        rows = r.json() if r.content else []
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+    now = time.time() if now is None else now
+    best = None
+    for m in rows if isinstance(rows, list) else []:
+        try:
+            temp, at = float(m["temp"]), float(m["obsTime"])
+            km = _km(lat, lon, float(m["lat"]), float(m["lon"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if km > OBS_MAX_KM or not 0 <= now - at <= OBS_MAX_AGE:
+            continue
+        if best is None or km < best["km"] - 0.05 or (abs(km - best["km"]) <= 0.05 and at > best["obs_time"]):
+            name = (m.get("name") or m.get("icaoId") or "").split(",")[0].strip()
+            best = {"temp_c": temp, "station": name, "icao": m.get("icaoId") or "", "km": km, "obs_time": at}
+    return best
+
+
 def fetch(proxies=None, verify=True, place: dict | None = None) -> dict | None:
     """{city, region, country, lat, lon, temp_c, code, is_day, emoji, desc} or None if it can't be fetched.
 
@@ -161,9 +210,12 @@ def fetch(proxies=None, verify=True, place: dict | None = None) -> dict | None:
     import requests
     if place and place.get("lat") is not None and place.get("lon") is not None:
         loc = {"city": place.get("city", ""), "region": place.get("region", ""),
-               "country": place.get("country", ""), "lat": place["lat"], "lon": place["lon"]}
+               "country": place.get("country", ""), "lat": place["lat"], "lon": place["lon"],
+               "loc_source": place.get("source") or "manual"}
     else:
         loc = _geolocate(proxies, verify)
+        if loc is not None:
+            loc["loc_source"] = "ip"    # approximate: the ISP's location, often another city
     if loc is None:
         return None
     lat, lon = loc["lat"], loc["lon"]
@@ -181,6 +233,15 @@ def fetch(proxies=None, verify=True, place: dict | None = None) -> dict | None:
         info["code"] = code
         info["is_day"] = bool(cur.get("is_day", 1))
         info["emoji"], info["desc"] = _WMO.get(code, ("🌡️", ""))
+        info["utc_offset"] = int((w.json() or {}).get("utc_offset_seconds") or 0)
     except (requests.RequestException, ValueError, TypeError):
         pass
+    obs = nearest_observation(lat, lon, proxies, verify)
+    if obs is not None:   # a real measurement beats the model's estimate (what Apple Weather blends in too)
+        import time
+        info["model_temp_c"] = info["temp_c"]
+        info["temp_c"] = obs["temp_c"]
+        info["station"], info["station_km"] = obs["station"], round(obs["km"])
+        info["observed"] = time.strftime("%Y-%m-%dT%H:%M",
+                                         time.gmtime(obs["obs_time"] + info.get("utc_offset", 0)))
     return info
