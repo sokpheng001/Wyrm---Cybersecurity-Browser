@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Security tools have their own guide.** *How to use Wyrm* now covers everyday browsing and every keyboard
+  shortcut, with a clear link to the separate *How to use the security tools* page (⋮ → Security tools guide) —
+  the Security panel, engagements &amp; findings, and every tool step by step.
 - **Wyrm wallpaper.** A new live wallpaper of our own in Customize: a fine hexagon grid (from the Wyrm logo) and a
   large WYRM wordmark in your team colour — blue for Blue team, red for Red team — with a soft glow drifting across.
 - **Smoother scrolling on the start page.** The wallpaper no longer repaints the whole screen on every scroll step,

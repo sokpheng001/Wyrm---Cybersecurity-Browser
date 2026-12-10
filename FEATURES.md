@@ -90,7 +90,10 @@
   with only that update's changes. Checks read a small release file from GitHub's download servers, so they
   aren't blocked by API rate limits on shared networks; a failed check gives a plain reason. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and
   engagements.
-- **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
+- **Built-in guides** — *How to use Wyrm* (⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link): everyday
+  browsing, privacy, the start page, themes, every keyboard shortcut and troubleshooting. *How to use the security
+  tools* (⋮ → *Security tools guide*, `wyrm://docs`, or **? How to use** on any tool): the Security panel,
+  engagements &amp; findings, and every tool step by step. Each links to the other.
 - **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,
   Dark Reading, The Record), refreshed every 30 minutes while online.
 - **Red team / Blue team modes** — swap an offensive (red) vs defensive (blue) accent and start-page emphasis.

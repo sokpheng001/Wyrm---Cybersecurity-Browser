@@ -909,7 +909,7 @@ def render_home(ctx: dict) -> str:
         + "<p class='credit'>Built by <a href='https://bykh.org' title='bykh.org'><b>ByKh R&amp;D Group</b></a>"
           " · <b>HackPi</b> — Ethical Hackers Group · <a href='https://bykh.org'>bykh.org</a></p>"
         + ("<p class='copy'><a href='wyrm://help'>How to use Wyrm</a>"
-           " · <a href='wyrm://docs'>Tool documentation</a>"
+           " · <a href='wyrm://docs'>Security tools guide</a>"
            " · <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>"
            f" · © {_years()} ByKh R&amp;D Group</p>")
     )
@@ -1461,8 +1461,13 @@ main.welcome{max-width:860px;padding-top:6vh;text-align:center}
     return _page("Welcome to Wyrm", body, css, "welcome")
 
 
-def render_help(mac: bool = False) -> str:
-    """Built-in 'How to use Wyrm' guide. Shortcuts are shown the way this OS spells them."""
+SECURITY_SECTIONS = ("panel", "engage")   # live on the security tools page (wyrm://docs), not in the user guide
+
+
+def _help_sections(mac: bool = False) -> list:
+    """Every guide section as (id, title, html). Shortcuts are shown the way this OS spells them. The browsing
+    ones make up 'How to use Wyrm' (wyrm://help); the Security panel and engagement ones open the security tools
+    guide (wyrm://docs)."""
     mod, alt, sh = ("⌘", "⌥", "⇧") if mac else ("Ctrl", "Alt", "Shift")
 
     def k(*keys):
@@ -1606,7 +1611,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>Add-ons</b></td><td>Install Python plugins that extend Wyrm — rewrite traffic, add their own tab, file findings (see ADDONS.md).</td></tr>
 <tr><td><b>Findings</b></td><td>Your notes and issues; export a report as HTML or Markdown.</td></tr>
 </table>
-<p>Step-by-step instructions for every tool: <a href='wyrm://docs'>Tool documentation</a> (also the <b>?  How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
+<p>Step-by-step instructions for every tool are below on this page (also the <b>?  How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
 <p><b>Proxy</b>, <b>WebSocket</b>, <b>Workflows</b> and <b>Session / auth</b> need the intercepting proxy turned on:
 open <b>Proxy</b> and click <i>Turn on intercepting proxy</i> (it installs a local certificate and restarts Wyrm).</p>
 <p>Drag the panel's edge to resize it, or drag its title to move it to the other side or float it.</p>"""),
@@ -1688,15 +1693,54 @@ or go to System Settings → Privacy &amp; Security → <b>Open Anyway</b>.</li>
 <pre>xattr -dr com.apple.quarantine "/Applications/Wyrm Browser.app"</pre>
 <ul><li><b>Windows SmartScreen</b>: click <b>More info → Run anyway</b>. Wyrm is not yet signed with a paid certificate.</li></ul>"""),
     ]
+    return sections
+
+
+GUIDE_LINK_CSS = """
+.help .guide{display:flex;align-items:center;gap:16px;padding:16px 18px;margin:8px 0 18px;border:1px solid var(--line);
+  border-left:3px solid var(--btn);border-radius:6px;background:var(--layer);color:var(--fg)}
+.help .guide:hover{text-decoration:none;background:var(--hover)}
+.help .guide .gi{font-size:26px;line-height:1}
+.help .guide b{display:block;font-size:15px;margin:0 0 2px}
+.help .guide span{font-size:13px;color:var(--muted)}
+.help .guide .go{margin-left:auto;font-size:13px;color:var(--link);white-space:nowrap}
+"""
+
+
+def _guide_link(href: str, title: str, text: str, icon: str = "🛡️") -> str:
+    return (f"<a class='guide' href='{href}'><span class='gi' aria-hidden='true'>{icon}</span>"
+            f"<span><b>{title}</b><span>{text}</span></span><span class='go'>Open →</span></a>")
+
+
+SECURITY_GUIDE_LINK = _guide_link(
+    "wyrm://docs", "How to use the security tools",
+    "The Security panel, engagements &amp; findings, and step-by-step help for every tool — on its own page.")
+
+
+def render_help(mac: bool = False) -> str:
+    """wyrm://help — 'How to use Wyrm': everyday browsing, privacy, the start page, themes, every keyboard shortcut
+    and troubleshooting. The security tools have their own guide (wyrm://docs), linked from here."""
+    mod, sh = ("⌘", "⇧") if mac else ("Ctrl", "Shift")
+    k = lambda *keys: "+".join(f"<kbd>{escape(x)}</kbd>" for x in keys)   # noqa: E731
+    sections = [x for x in _help_sections(mac) if x[0] not in SECURITY_SECTIONS]
+    i = next((n for n, x in enumerate(sections) if x[0] == "tor"), len(sections) - 1) + 1
+    sections.insert(i, ("security", "Security tools", f"""
+<p>The <b>Security panel</b> (the shield button, or {k(mod, sh, "S")}) holds Wyrm's tools for
+<b>authorized</b> web security testing — recon, traffic, proxy, scanner, findings and more. They have their own
+guide:</p>{SECURITY_GUIDE_LINK}
+<p>Inside the panel, the <b>?  How to use</b> button at the top of each tool opens that tool's section of the guide.</p>"""))
     nav = "<b>ON THIS PAGE</b>" + "".join(f"<a href='#{sid}'>{title}</a>" for sid, title, _ in sections)
+    nav += "<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://docs'>Security tools →</a>"
     body = "".join(f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in sections)
     content = (f"<nav>{nav}</nav><div><h1>How to use Wyrm</h1>"
-               "<p class='lead'>A quick guide to browsing privately and testing safely. "
-               f"Open it any time from ⋮ → <b>Help — how to use Wyrm</b> or with {k('F1')}.</p>"
-               f"{body}<p class='top'><a href='#start'>Back to top</a> · <a href='wyrm://home'>Start page</a></p>"
+               "<p class='lead'>A quick guide to everyday browsing with Wyrm — privacy, the start page, tabs, themes "
+               f"and every keyboard shortcut. Open it any time from ⋮ → <b>Help — how to use Wyrm</b> or with {k('F1')}.</p>"
+               f"{SECURITY_GUIDE_LINK}"
+               f"{body}<p class='top'><a href='#start'>Back to top</a> · <a href='wyrm://docs'>Security tools guide</a>"
+               " · <a href='wyrm://home'>Start page</a></p>"
                "<p class='top'>Wyrm is made by <b>ByKh R&amp;D Group</b> — <a href='https://bykh.org'>bykh.org</a>"
                " · with <b>HackPi</b>, Ethical Hackers Group.</p></div>")
-    return _page("How to use Wyrm", content, HELP_CSS, "help")
+    return _page("How to use Wyrm", content, HELP_CSS + GUIDE_LINK_CSS, "help")
 
 
 # ====================================================================== tool documentation (wyrm://docs)
@@ -1824,7 +1868,9 @@ def render_docs(mac: bool = False) -> str:
     """wyrm://docs — how to use every Security-panel tool, plus the AI agents (MCP) guide."""
     from .docs import DOCS
     from .panels.toolnav import GROUPS
-    nav, body = ["<b>TOOLS</b>"], []
+    intro = [x for x in _help_sections(mac) if x[0] in SECURITY_SECTIONS]
+    nav = ["<b>GET STARTED</b>"] + [f"<a href='#{sid}'>{title}</a>" for sid, title, _ in intro] + ["<b style='margin-top:14px'>TOOLS</b>"]
+    body = [f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in intro]
     for title, items in GROUPS:
         group = [n for n in items if n in DOCS]
         if not group:
@@ -1839,13 +1885,16 @@ def render_docs(mac: bool = False) -> str:
                     body.append(_docs_tool_section(sub, d, mac))
     nav.append("<div class='grp'>AI</div><a href='#ai-agents'>AI agents (MCP)</a>")
     body.append(_docs_ai_section())
-    content = (f"<nav>{''.join(nav)}</nav><div id='top'><h1>Tool documentation</h1>"
-               "<p class='lead'>How to use each tool in the Security panel, step by step. Open a tool's page with the "
-               "<b>?</b> button at the top of the tool, or from ⋮ → <b>Tool documentation</b>. New to Wyrm? Start "
-               "with the <a href='wyrm://help'>user guide</a>.</p>"
-               f"{''.join(body)}<p class='top'><a href='#top'>Back to top</a> · <a href='wyrm://help'>User guide</a>"
-               " · <a href='wyrm://home'>Start page</a></p></div>")
-    return _page("Tool documentation", content, HELP_CSS + DOCS_CSS, "help")
+    nav.append("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://help'>How to use Wyrm →</a>")
+    back = _guide_link("wyrm://help", "How to use Wyrm",
+                       "Everyday browsing, privacy, the start page, themes and every keyboard shortcut.", "📖")
+    content = (f"<nav>{''.join(nav)}</nav><div id='top'><h1>How to use the security tools</h1>"
+               "<p class='lead'>The Security panel, engagements and findings, and every tool step by step — for "
+               "<b>authorized</b> testing only. Open a tool's section with the <b>?  How to use</b> button at the top "
+               "of the tool, or from ⋮ → <b>Security tools guide</b>.</p>"
+               f"{back}{''.join(body)}<p class='top'><a href='#top'>Back to top</a> · "
+               "<a href='wyrm://help'>How to use Wyrm</a> · <a href='wyrm://home'>Start page</a></p></div>")
+    return _page("How to use the security tools", content, HELP_CSS + DOCS_CSS + GUIDE_LINK_CSS, "help")
 
 
 # ====================================================================== history (wyrm://history) — developer: @kwan

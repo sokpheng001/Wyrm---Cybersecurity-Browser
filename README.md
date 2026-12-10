@@ -134,7 +134,8 @@ Highlights:
 - **Updates** — automatic, with a short *What's new* after each update and a reminder if an update waits 2 days.
 
 **→ See [FEATURES.md](FEATURES.md) for the complete feature list, how to use each tool, and every keyboard shortcut.**
-Inside the browser: **⋮ → Help — how to use Wyrm** (`F1`) and **Tool documentation** (`wyrm://docs`, or the
+Inside the browser: **⋮ → Help — how to use Wyrm** (`F1`, everyday browsing and every shortcut) and its own
+**Security tools guide** (`wyrm://docs`: the Security panel, engagements and every tool step by step; also the
 **? How to use** button on each tool). Add-on development is documented in [ADDONS.md](ADDONS.md).
 
 > **Only test systems you own or have explicit written permission to test.**

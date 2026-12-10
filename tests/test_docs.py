@@ -38,3 +38,15 @@ def test_open_tool_links_target_real_tabs():
     for t in set(re.findall(r"wyrm://do\?a=tool&amp;t=([^&']+)", html)):
         from urllib.parse import unquote
         assert unquote(t) in toolnav.TOOL_INFO
+
+
+def test_user_guide_and_security_tools_guide_are_separate_pages_linked_both_ways():
+    helpp, docsp = pages.render_help(), pages.render_docs()
+    # How to use Wyrm: everyday browsing + every shortcut, and a link to the security tools guide
+    assert "<h1>How to use Wyrm</h1>" in helpp and "id='keys'" in helpp and "href='wyrm://docs'" in helpp
+    assert "How to use the security tools" in helpp
+    assert "id='panel'" not in helpp and "id='engage'" not in helpp     # security material moved out
+    # the security tools guide: panel overview, engagements, every tool, and a link back
+    assert "<h1>How to use the security tools</h1>" in docsp
+    assert "id='panel'" in docsp and "id='engage'" in docsp and "href='wyrm://help'" in docsp
+    assert docsp.index("id='panel'") < docsp.index("id='ai-agents'")

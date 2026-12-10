@@ -490,7 +490,7 @@ class SettingsDialog(QDialog):
         self._note(lay, "AI can read in-scope traffic, site map, findings and pages, run passive checks on in-scope "
                         "hosts, and file findings marked [AI draft]. It never sees personal, Tor or private browsing, "
                         "and never touches out-of-scope hosts. Every call is logged to mcp-audit.jsonl in Wyrm's data "
-                        "folder. How to connect each AI client: ⋮ → Tool documentation → AI agents (MCP).")
+                        "folder. How to connect each AI client: ⋮ → Security tools guide → AI agents (MCP).")
 
     def _mcp_copy(self, kind):
         from PySide6.QtGui import QGuiApplication
