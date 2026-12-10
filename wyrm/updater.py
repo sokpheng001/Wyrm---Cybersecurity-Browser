@@ -524,23 +524,33 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
 
     The previous version launched the installer immediately with /CLOSEAPPLICATIONS, so Restart Manager force-
     closed the still-running browser while it was overwriting files mid-shutdown — which is what produced the
-    crash dialog right after clicking Update. Waiting for a clean exit first removes the race."""
+    crash dialog right after clicking Update. Waiting for a clean exit first removes the race.
+
+    Relaunch is done by THIS helper (a Start-Process of the app once the installer has fully exited), not by the
+    installer's own /RELAUNCH [Run] entry — that entry didn't fire on some Windows setups, so the new version
+    installed but never reopened. The helper restarts the same executable path the in-place update overwrote."""
     import os
     import subprocess
+    import sys
     pid = os.getpid()
     inst = _ps_quote(str(path))
+    exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
+    workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
     # /CLOSEAPPLICATIONS stays only as a safety net for any lingering QtWebEngine child process (the main app is
-    # already gone by the time the installer runs). Relaunch is handled by the installer's own /RELAUNCH flag, so
-    # /RESTARTAPPLICATIONS is deliberately NOT passed (it would double-launch the browser).
-    arglist = "'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'" \
-        + (",'/RELAUNCH'" if relaunch else "")
+    # already gone by the time the installer runs). /RELAUNCH is NOT passed — we relaunch ourselves below.
+    arglist = "'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'"
+    # Relaunch the new build only after the installer has fully exited (so the files are in place), from the app's
+    # own folder. A detached child survives this helper exiting (Windows doesn't kill children on parent exit).
+    relaunch_cmd = (f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}}; "
+                    if relaunch else "")
     # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
-    # it, then delete the downloaded file. Every step is guarded so a stray error never leaves a half state.
+    # it, delete the downloaded file, then relaunch. Every step is guarded so a stray error never leaves a half state.
     ps = (
         f"try {{ Wait-Process -Id {pid} -Timeout 120 }} catch {{}}; "
         "Start-Sleep -Milliseconds 500; "
         f"try {{ Start-Process -FilePath '{inst}' -ArgumentList {arglist} -Wait }} catch {{}}; "
-        f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue"
+        f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue; "
+        f"{relaunch_cmd}"
     )
     # DETACHED_PROCESS | CREATE_NO_WINDOW: survives our exit, no console flashes.
     subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps],

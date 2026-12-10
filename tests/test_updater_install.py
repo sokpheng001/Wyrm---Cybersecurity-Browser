@@ -16,7 +16,7 @@ def _capture(monkeypatch):
     return calls
 
 
-def test_windows_update_waits_for_exit_then_installs(monkeypatch):
+def test_windows_update_waits_for_exit_then_installs_and_relaunches(monkeypatch):
     calls = _capture(monkeypatch)
     updater.run_installer_windows(Path("C:/tmp/wyrm-setup.exe"), relaunch=True)
     assert calls, "no helper process was launched"
@@ -25,7 +25,12 @@ def test_windows_update_waits_for_exit_then_installs(monkeypatch):
     cmd = argv[-1]
     assert "Wait-Process -Id" in cmd               # it waits for our PID to exit FIRST (the fix)
     assert "wyrm-setup.exe" in cmd                 # then runs the downloaded installer
-    assert "/VERYSILENT" in cmd and "/RELAUNCH" in cmd
+    assert "/VERYSILENT" in cmd
+    # Relaunch is done by OUR helper — a SECOND Start-Process of the running executable — not the installer's
+    # /RELAUNCH [Run] entry (which didn't fire on some machines: installed but never reopened).
+    assert "/RELAUNCH" not in cmd
+    assert cmd.count("Start-Process") >= 2
+    assert updater._ps_quote(sys.executable) in cmd   # the app's own exe is restarted after the installer exits
     # It must NOT spawn the installer .exe directly (that launched it while the app was still alive -> crash).
     assert not str(argv[0]).lower().endswith(".exe") or argv[0] == "powershell"
 
@@ -34,8 +39,8 @@ def test_windows_update_later_does_not_relaunch(monkeypatch):
     calls = _capture(monkeypatch)
     updater.run_installer_windows(Path("C:/tmp/wyrm-setup.exe"), relaunch=False)
     cmd = calls[0][0][0][-1]
-    assert "/RELAUNCH" not in cmd
     assert "Wait-Process -Id" in cmd and "wyrm-setup.exe" in cmd
+    assert cmd.count("Start-Process") == 1         # only the installer; the app is NOT restarted
 
 
 def test_ps_quote_escapes_single_quotes():
