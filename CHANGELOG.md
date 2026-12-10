@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Cleaner selected tab.** The coloured line on the selected tab now follows its rounded top instead of bending
+  into thick corners.
 - **What's new fits its content.** A short list of changes no longer leaves a large empty gap at the bottom of
   the What's new window; long lists still scroll.
 - **Slightly rounded design.** The whole browser keeps its IBM Carbon colours, type and focus rings, but

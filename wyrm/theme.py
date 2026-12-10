@@ -125,7 +125,11 @@ QTabBar#MainTabs::tab {
     min-width: 72px; max-width: 220px; font-size: 13px;   /* QA-U2: shrink (and elide) before scrolling */
 }
 QTabBar#MainTabs::tab:hover:!selected { background: $shell_hover; color: $shell_text; }
-QTabBar#MainTabs::tab:selected { background: $layer; color: $text; border-top: 3px solid $interactive; }
+/* the accent line is painted into the background (not a border): a border-top bends down the rounded corners
+   into thick hooks, while the background is clipped cleanly to the rounded tab shape */
+QTabBar#MainTabs::tab:selected { color: $text; border: none;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $interactive, stop:0.075 $interactive,
+                                stop:0.0751 $layer, stop:1 $layer); }
 /* QA-U2: the tab bar's own scroll arrows — give them a visible style (the generic #TabStrip rule made them
    blend into the dark strip) so hidden tabs can be reached with the mouse. More specific -> wins. */
 QTabBar#MainTabs QToolButton { background: $shell_active; min-width: 22px; min-height: 36px; margin: 3px 0 0 0; }
