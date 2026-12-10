@@ -163,12 +163,14 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
 
-  # Runs after the builds (unless the whole run was cancelled). It does NOT hard-depend on every matrix leg
-  # succeeding — a flaky macOS arm64 runner shouldn't block the release — but the "require core installers" step
-  # below fails the release if any platform that matters is actually missing, so a broken push is never shipped.
+  # Runs after the builds. We use always() — NOT !cancelled() — on purpose: when GitHub can't acquire the macOS
+  # arm64 hosted runner it marks that job "cancelled", which turns the whole run's status to "cancelled" and would
+  # make !cancelled() skip the release (that's why builds 348-352 never shipped). always() lets the release run
+  # through that, and the "require core installers" step below still fails it if a platform that matters is
+  # actually missing, so a genuinely broken push is never shipped — only a missing arm64 .dmg is tolerated.
   release:
     needs: [version, build]
-    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    if: ${{ always() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # create the release + tag, upload installers, remove old releases
