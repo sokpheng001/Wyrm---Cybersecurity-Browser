@@ -33,27 +33,53 @@ _WMO = {
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Wyrm/1.0 (start page)"}
 
 
-def _geolocate(proxies, verify) -> dict | None:
-    """IP geolocation from several free, keyless providers (first that answers wins) — ipapi.co is heavily
-    rate-limited, so fall back to ipwho.is. HTTPS only: a location lookup must not travel in plain text."""
+_IP_PROVIDERS = [   # most accurate first: it wins ties
+    ("https://ipinfo.io/json", lambda d: (d.get("city"), d.get("region"), d.get("country"),
+                                          *(float(x) for x in (d.get("loc") or "nan,nan").split(",")[:2]))),
+    ("https://ipwho.is/", lambda d: (d.get("city"), d.get("region"), d.get("country"),
+                                     d.get("latitude"), d.get("longitude")) if d.get("success", True) else (None,) * 5),
+    ("https://ipapi.co/json/", lambda d: (d.get("city"), d.get("region"),
+                                          d.get("country_name") or d.get("country"), d.get("latitude"),
+                                          d.get("longitude"))),
+    ("https://free.freeipapi.com/api/json", lambda d: (d.get("cityName"), d.get("regionName"), d.get("countryName"),
+                                                      d.get("latitude"), d.get("longitude"))),
+]
+
+
+def _ip_lookup(url, parse, proxies, verify) -> dict | None:
+    import math
     import requests
-    providers = [
-        ("https://ipapi.co/json/", lambda d: (d.get("city"), d.get("region"),
-                                              d.get("country_name") or d.get("country"), d.get("latitude"), d.get("longitude"))),
-        ("https://ipwho.is/", lambda d: (d.get("city"), d.get("region"), d.get("country"),
-                                         d.get("latitude"), d.get("longitude")) if d.get("success", True) else (None,) * 5),
-    ]
-    for url, parse in providers:
-        try:
-            r = requests.get(url, headers=UA, timeout=10, proxies=proxies, verify=verify)
-            r.raise_for_status()
-            city, region, country, lat, lon = parse(r.json())
-            if lat is not None and lon is not None:
-                return {"city": city or "", "region": region or "", "country": country or "",
-                        "lat": lat, "lon": lon}
-        except (requests.RequestException, ValueError, TypeError):
-            continue
-    return None
+    try:
+        r = requests.get(url, headers=UA, timeout=10, proxies=proxies, verify=verify)
+        r.raise_for_status()
+        city, region, country, lat, lon = parse(r.json())
+        if lat is None or lon is None or (isinstance(lat, float) and math.isnan(lat)):
+            return None
+        return {"city": city or "", "region": region or "", "country": country or "", "lat": lat, "lon": lon}
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+
+
+def pick_consensus(results: list) -> dict | None:
+    """The city most IP databases agree on (ties → the earlier provider). One database alone is often wrong."""
+    got = [r for r in results if r]
+    if not got:
+        return None
+    votes: dict = {}
+    for r in got:
+        votes.setdefault((r["city"] or "").strip().lower(), []).append(r)
+    best = max(votes.values(), key=lambda rs: (len(rs), bool(rs[0]["city"]), -got.index(rs[0])))
+    return best[0]
+
+
+def _geolocate(proxies, verify) -> dict | None:
+    """Last-resort IP geolocation: ask several free, keyless HTTPS providers at once and take the city most of them
+    agree on. (An IP only reveals where the provider registered it — often their hub city — so the device location
+    service and Wi-Fi positioning come first.)"""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(_IP_PROVIDERS)) as ex:
+        results = list(ex.map(lambda p: _ip_lookup(p[0], p[1], proxies, verify), _IP_PROVIDERS))
+    return pick_consensus(results)
 
 
 def geocode_all(query: str, proxies=None, verify=True, count: int = 8) -> list[dict]:

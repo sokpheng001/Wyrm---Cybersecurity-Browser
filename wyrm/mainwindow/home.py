@@ -838,7 +838,7 @@ class HomeMixin:
             return
         if self.settings.value("home/weather_os", True, type=bool) and self._start_oslocation():
             return                          # OS fix in progress; it fetches when ready (timer falls back to IP)
-        self._fetch_weather()               # OS location unavailable → IP
+        self._auto_fallback()               # OS location unavailable → Wi-Fi positioning → IP
 
     def _start_oslocation(self) -> bool:
         """Ask the OS for a precise position, the way Apple Weather does. Returns True if a request started; on
@@ -864,14 +864,29 @@ class HomeMixin:
         loc = maclocation.MacLocator(self, timeout_ms=120000 if asking else 15000)
         self._mac_loc = loc
         loc.located.connect(lambda lat, lon, _acc: self._on_device_fix(lat, lon))
-        loc.failed.connect(lambda _why: self._fetch_weather())   # last device fix (if any), else IP
+        loc.failed.connect(lambda _why: self._auto_fallback())   # last fix, else Wi-Fi, else IP
         if not loc.start():
             return False
         if asking:
             self._fetch_weather()               # show something (IP-based) until you answer the prompt
         return True
 
-    def _on_device_fix(self, lat, lon):
+    def _auto_fallback(self):
+        """The OS location service gave nothing: keep the last precise fix, else find you from nearby Wi-Fi
+        networks (BeaconDB — how browsers locate you without GPS), else fall back to the IP lookup."""
+        if getattr(self, "_geo_place", None) or self._weather_place():
+            self._fetch_weather()
+            return
+        from .. import wifiloc
+
+        def done(ok, fix):
+            if ok and fix:
+                self._on_device_fix(fix["lat"], fix["lon"], source="wifi")
+            else:
+                self._fetch_weather()       # IP lookup (marked ≈ on the start page)
+        self.runner.run(lambda: wifiloc.detect(self.proxies(), self.verify_tls()), done)
+
+    def _on_device_fix(self, lat, lon, source: str = "device"):
         """A precise position arrived: name the place, then fetch its weather."""
         if not lat and not lon:                 # invalid fix
             self._fetch_weather()
@@ -880,7 +895,7 @@ class HomeMixin:
         self.runner.run(lambda: homeinfo.reverse_geocode(lat, lon, self.proxies(), self.verify_tls()),
                         lambda ok, g: (setattr(self, "_geo_place",
                                                {**(g or {"city": "", "country": "", "lat": lat, "lon": lon}),
-                                                "source": "device"}),
+                                                "source": source}),
                                        self._fetch_weather()))
 
     def _begin_os_fix(self) -> bool:
@@ -902,7 +917,7 @@ class HomeMixin:
         def fallback():
             if not state["done"]:
                 state["done"] = True
-                self._fetch_weather()
+                self._auto_fallback()
 
         def on_pos(info):
             if state["done"]:
@@ -944,13 +959,50 @@ class HomeMixin:
         self.runner.run(lambda: homeinfo.fetch(self.proxies(), self.verify_tls(), place), self._weather_ready)
 
     def _set_weather_place(self):
-        """Ask for a city, then let the user pick the exact match (disambiguation — the accurate pattern other
-        browsers use; IP geolocation points at the ISP, not you)."""
+        """Clicking the city: Wyrm detects your location automatically (OS location service, then nearby Wi-Fi);
+        choosing a city by name is only an override for when that isn't possible (e.g. browsing through a VPN)."""
+        from PySide6.QtWidgets import QMessageBox
+        box = QMessageBox(self)
+        box.setWindowTitle("Your location")
+        denied = False
+        if sys.platform == "darwin":
+            from .. import maclocation
+            denied = maclocation.available() and not maclocation.usable()
+        w = getattr(self, "_weather", None) or {}
+        if denied:
+            box.setText("Location access is off for Wyrm Browser")
+            box.setInformativeText("Turn on Wyrm Browser in System Settings → Privacy & Security → Location "
+                                   "Services, then click Detect my location. Until then the city is only a guess "
+                                   "from your internet connection.")
+        else:
+            box.setText("Wyrm finds your location automatically")
+            box.setInformativeText("It uses your computer's location service, or nearby Wi-Fi networks — no typing "
+                                   "needed." + (" Right now it's only a guess from your internet connection."
+                                                if w.get("loc_source") == "ip" else ""))
+        detect = box.addButton("Detect my location", QMessageBox.ButtonRole.AcceptRole)
+        settings_btn = box.addButton("Open Location Settings", QMessageBox.ButtonRole.ActionRole) if denied else None
+        choose = box.addButton("Choose a city instead…", QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(detect)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is detect:
+            self._clear_weather_place()
+        elif settings_btn is not None and clicked is settings_btn:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices"))
+        elif clicked is choose:
+            self._type_weather_place()
+
+    def _type_weather_place(self):
+        """Override: ask for a city, then let the user pick the exact match (region + country)."""
         from PySide6.QtWidgets import QInputDialog
         cur = self._weather_place() or {}
-        text, ok = QInputDialog.getText(self, "Set your location",
+        text, ok = QInputDialog.getText(self, "Choose a city",
                                         "Search for a city (e.g. Busan, Seoul, New York) — leave empty to detect "
-                                        "from your IP:", text=cur.get("city", ""))
+                                        "automatically:", text=cur.get("city", ""))
         if not ok:
             return
         text = text.strip()
@@ -991,7 +1043,7 @@ class HomeMixin:
         self.settings.sync()
         self._weather = None
         self._geo_place = None
-        self.toast("Weather will use your device location (or IP)", 4000)
+        self.toast("Detecting your location…", 4000)
         self._start_weather()  # re-detect: OS location if allowed, else IP
 
     def _weather_ready(self, ok, result):

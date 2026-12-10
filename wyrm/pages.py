@@ -28,10 +28,11 @@ def _wx_tip(wx: dict) -> str:
 def _loc_tip(wx: dict) -> str:
     """Tooltip for the start-page city: how the location was found."""
     return {"ip": "Approximate — guessed from your internet connection, which often points to your provider's "
-                  "hub city (e.g. Seoul). Allow location access for Wyrm in System Settings → Privacy & Security "
-                  "→ Location Services, or click to set your city.",
-            "device": "From your device's location (Wi-Fi). Click to set a different city.",
-            }.get(wx.get("loc_source", ""), "Wrong place? Click to set your city")
+                  "hub city (e.g. Seoul). Click to detect your real location (allow location access when asked).",
+            "device": "Detected by your computer's location service. Click to detect again.",
+            "wifi": "Detected from nearby Wi-Fi networks. Click to detect again.",
+            "manual": "A city you chose. Click to detect your location automatically instead.",
+            }.get(wx.get("loc_source", ""), "Click to detect your location")
 
 
 def _round_temp(c: float) -> int:
@@ -1445,12 +1446,14 @@ or <i>Hash / identify selection (Hash)</i>.</li>
 <li><b>Shortcuts</b>: add and remove your own sites (each shows the site's logo), and <b>Most visited</b> tiles
 for the sites you open most (from your local history).</li>
 <li><b>Weather &amp; location</b>: the current air temperature where you are (the actual temperature, not
-“feels like”). Like Apple Weather, Wyrm finds you with your computer's location service (Wi-Fi) — on macOS it asks
-once, <i>Allow</i> it — and shows the temperature <b>measured</b> at the nearest official weather station (an
+“feels like”). Wyrm finds you automatically, no typing: first your computer's location service (like Apple
+Weather — on macOS it asks once, <i>Allow</i> it), else nearby Wi-Fi networks (looked up in the open BeaconDB
+database; only network hardware addresses are sent, never names), and only as a last resort your internet
+connection. It shows the temperature <b>measured</b> at the nearest official weather station (an
 airport within 25 km) when there is a recent reading, otherwise a forecast estimate. Hover the temperature to see
 where and when it was measured. It refreshes every 15 minutes and when your computer wakes from sleep. A city shown
 with <b>≈</b> is only a guess from your internet connection (providers often route through their hub city — e.g.
-Seoul); allow location access or click the city to pick yours. Show or hide the weather and the location
+Seoul); click the city and choose <i>Detect my location</i>, and allow location access when asked. Show or hide the weather and the location
 separately in Customize → Start page.</li>
 </ul>
 <h3>Change the background</h3>
@@ -1575,8 +1578,8 @@ the command palette or ⋮ → About.</li>
 <li><b>Freeze updates</b> (Settings → General) stops automatic downloads and installs — for demos and engagements.</li>
 <li><b>Start-page temperature or city looks wrong</b>: hover the temperature to see where and when it was measured.
 If the city has <b>≈</b> (or is wrong, e.g. on a VPN), Wyrm couldn't use your device location: on macOS open System
-Settings → Privacy &amp; Security → Location Services and turn on <b>Wyrm Browser</b>, or click the city name and
-pick yours.</li>
+Settings → Privacy &amp; Security → Location Services and turn on <b>Wyrm Browser</b> (clicking the city offers a
+shortcut), then <i>Detect my location</i>. On a VPN you can still <i>Choose a city instead</i>.</li>
 <li><b>macOS asks for your Keychain password</b>: your AI keys and AI-agent token are kept in the macOS Keychain
 (never in a plain file). Opening Settings no longer reads them; macOS may ask once after an update, only when a
 feature actually uses a key (an AI request, <i>Test connection</i>, copying the MCP config). Choose

@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Location is detected automatically — no typing.** When the computer's location service isn't available,
+  Wyrm now finds you from nearby Wi-Fi networks (street-level, like other browsers) before falling back to an IP
+  lookup, which it now cross-checks across several providers. Clicking the city offers *Detect my location*
+  (and a shortcut to macOS Location Services if access is off); choosing a city by name is just an override.
 - **Accurate location, like Apple Weather.** On macOS Wyrm now uses Core Location (your Mac's Wi-Fi location —
   it asks once) instead of guessing from your IP address, which pointed many people at their provider's hub city
   (e.g. Seoul). The city shows **≈** when it's only an IP guess; it also follows you if you move.

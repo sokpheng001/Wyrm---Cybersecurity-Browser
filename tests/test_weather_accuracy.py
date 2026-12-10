@@ -94,8 +94,8 @@ def test_fetch_falls_back_to_model_without_station(monkeypatch):
     assert "forecast-model estimate" in pages._wx_tip(info)
 
 
-@pytest.mark.parametrize("src,needle", [("ip", "internet connection"), ("device", "device's location"),
-                                        ("manual", "Click to set your city")])
+@pytest.mark.parametrize("src,needle", [("ip", "internet connection"), ("device", "location service"),
+                                        ("manual", "detect your location automatically"), ("wifi", "Wi-Fi")])
 def test_location_tooltip_explains_the_source(src, needle):
     assert needle in pages._loc_tip({"loc_source": src})
 
@@ -147,7 +147,10 @@ def _win(monkeypatch, platform="darwin", usable=True, status=4):
         def _fetch_weather(self):
             self.fetched += 1
 
-        def _on_device_fix(self, lat, lon):
+        def _auto_fallback(self):            # Wi-Fi → IP (tested in test_wifiloc.py)
+            self.fetched += 1
+
+        def _on_device_fix(self, lat, lon, source="device"):
             self.fixes.append((lat, lon))
 
         def _begin_os_fix(self):

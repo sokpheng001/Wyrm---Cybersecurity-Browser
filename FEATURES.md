@@ -69,12 +69,13 @@
   clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers,
   gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
   tiles.
-- **Start-page weather &amp; location** — located like Apple Weather: your device's location service (Wi-Fi;
-  macOS asks once) instead of an IP guess, with the temperature **measured** at the nearest official weather
+- **Start-page weather &amp; location** — located automatically, no typing: your device's location service (like
+  Apple Weather; macOS asks once), else nearby Wi-Fi networks (BeaconDB; hardware addresses only, `_nomap` and
+  randomised networks skipped), else a cross-checked IP lookup, with the temperature **measured** at the nearest official weather
   station (airport METAR within 25 km) when a recent reading exists, else a forecast estimate — the actual air
   temperature, not "feels like". Hover it to see where and when it was measured; refreshed every 15 minutes, on
   wake, and re-located as you move. A city marked **≈** is an IP guess (often the provider's hub city): allow
-  location access or click the city to set yours. Show/hide weather and location in Customize → Start page.
+  location access, or click the city → *Detect my location* (*Choose a city instead* stays for VPNs). Show/hide weather and location in Customize → Start page.
 - **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
   **Update** button (top-right) appears when a newer release is published. If an update waits **2 days**, Wyrm asks
   once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's new** shows once after each update
