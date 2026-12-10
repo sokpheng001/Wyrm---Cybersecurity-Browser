@@ -438,6 +438,11 @@ class MediaMixin:
         view._pip_detached = host
         host._pip_kind, host._pip_src = kind, (where if kind == "video" else "")
         host._pip_vid = youtube_id(view.url())
+        # If the user starts a DIFFERENT video in the tab while PiP is up, close PiP so only one video plays
+        # (otherwise the tab's new video and the floating player both decode + play audio — the "two videos" bug,
+        # and a big part of the slowdown). Brave-style hand-off: the tab's new video simply takes over.
+        view._pip_nav_conn = lambda u, v=view: self._on_pip_tab_navigated(v, u)
+        view.urlChanged.connect(view._pip_nav_conn)
         view.page().runJavaScript(PAUSE_ALL_JS, _WORLD)    # the tab's copy pauses; the page stays browsable
         self._place_pip(host)
         self._update_pip_button()
@@ -464,6 +469,17 @@ class MediaMixin:
                     QTimer.singleShot(500, fit)
             pv.page().runJavaScript(PIP_ON_JS, _WORLD, placed)
         pv.loadFinished.connect(lambda _ok: QTimer.singleShot(300, fit))
+
+    def _on_pip_tab_navigated(self, view, url):
+        """The tab that owns a floating PiP player navigated. If it's a genuinely different video/page, close PiP
+        so the tab's new video doesn't play on top of the floating one (the 'two videos at once' bug + a big
+        slowdown). YouTube just appending &t=/&list= to the SAME video is ignored."""
+        host = getattr(view, "_pip_detached", None)
+        if host is None:
+            return
+        if getattr(host, "_pip_kind", "") == "youtube" and host._pip_vid and youtube_id(url) == host._pip_vid:
+            return
+        self.exit_pip(view, pause=True)
 
     def _enter_pip_moved(self, view):
         """Fallback for videos that can't be reopened: move the tab's own live view into the floating window."""
@@ -509,6 +525,13 @@ class MediaMixin:
     def _close_pip_player(self, view, host, resume: bool):
         import json
         view._pip_detached = None
+        conn = getattr(view, "_pip_nav_conn", None)   # stop watching the tab for a new video
+        if conn is not None:
+            try:
+                view.urlChanged.disconnect(conn)
+            except (RuntimeError, TypeError):
+                pass
+            view._pip_nav_conn = None
         pv = host.view
         pv._media_host = None
         self.settings.setValue(PIP_GEOMETRY_KEY, host.saveGeometry())
