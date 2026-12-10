@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Smoother scrolling on the start page.** The wallpaper no longer repaints the whole screen on every scroll step,
+  the background layers are GPU-composited, the glass cards use a lighter blur, and animated wallpapers hold still
+  for a moment while you scroll.
+- **Slimmer start-page search box.**
 - **Smaller weather card.** The start-page weather is now a compact two-line card — icon and temperature, then
   ➤ city · conditions over *Feels like* · today's *L ━●━ H* bar — about half the size, in line with the clock.
 - **Update checks no longer fail with "rate limit exceeded".** Wyrm now reads each release's update info from

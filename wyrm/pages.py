@@ -80,6 +80,12 @@ size();addEventListener('resize',size);
 if(window.ResizeObserver){try{new ResizeObserver(size).observe(document.documentElement);}catch(e){}}
 else{var _n=0,_p=setInterval(function(){size();if(++_n>40||(W&&H))clearInterval(_p);},50);}
 var run=true;
+// Smooth scrolling: while the page is being scrolled, hold the animation on its current frame (redrawing the
+// canvas under the blurred glass cards every frame is what made scrolling stutter); it resumes right after.
+var _scr=0,_raf=window.requestAnimationFrame.bind(window);
+addEventListener('scroll',function(){_scr=Date.now();},{passive:true,capture:true});
+addEventListener('wheel',function(){_scr=Date.now();},{passive:true});
+var requestAnimationFrame=function(cb){if(Date.now()-_scr<180)return setTimeout(function(){_raf(cb);},180);return _raf(cb);};
 document.addEventListener('visibilitychange',function(){run=!document.hidden;if(run)requestAnimationFrame(frame);});
 // ---- shared helpers for realistic weather scenes ----
 function skyGrad(a,b){var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H);}
@@ -368,12 +374,12 @@ body.hasbg .infobar .wx .wxmeta,body.hasbg .infobar .wx .feels,body.hasbg .infob
 body.hasbg .infobar .wx .loc{color:#fff}
 body.hasbg .infobar .wx .range i{box-shadow:0 0 0 1.5px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)}
 form.big{max-width:620px;margin:0 auto;position:relative;display:block}
-.big input{width:100%;height:54px;font-size:16px;padding:0 112px 0 48px;text-align:left;
+.big input{width:100%;height:46px;font-size:15px;padding:0 112px 0 48px;text-align:left;
   border:1px solid var(--border);border-radius:8px;background:var(--field);color:var(--fg);transition:border-color .15s}
 .big input:focus{outline:none;border:2px solid var(--focus)}
 .big input::placeholder{color:var(--helper)}
-.big .mag{position:absolute;left:18px;top:0;height:54px;display:flex;align-items:center;color:var(--muted);z-index:1}
-.big button{position:absolute;right:0;top:0;height:54px;width:100px;padding:0;text-align:center;border-radius:0 8px 8px 0}
+.big .mag{position:absolute;left:18px;top:0;height:46px;display:flex;align-items:center;color:var(--muted);z-index:1}
+.big button{position:absolute;right:0;top:0;height:46px;width:96px;padding:0;text-align:center;border-radius:0 8px 8px 0}
 .ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 0}
 .ex a{font-family:'IBM Plex Mono',monospace;font-size:12px;padding:5px 12px;border-radius:16px;background:var(--layer);color:var(--fg)}
 .ex a:hover{background:var(--hover);text-decoration:none}
@@ -539,7 +545,10 @@ details.cust[open]::before{content:"";position:fixed;inset:0;background:rgba(0,0
 /* daily background photo (Brave-style): full-bleed, with a scrim so content stays legible */
 body.hasbg{background:#0b0b10}
 body.hasbg::before{content:"";position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center;
-  background-attachment:fixed;background-image:var(--wyrm-bg);opacity:0;transition:opacity 1.1s ease}
+  background-image:var(--wyrm-bg);opacity:0;transition:opacity 1.1s ease}
+/* smooth scrolling: the fixed background layers live on their own GPU layers, so scrolling only moves the page
+   over them (no fixed background-attachment, which repaints the whole screen on every scroll step) */
+body.hasbg::before,body.hasbg::after,.bgvideo,#bgnext{will-change:transform;transform:translateZ(0);backface-visibility:hidden}
 body.hasbg.bg-ready::before{opacity:1}
 body.hasbg.bg-instant::before{transition:none}  /* already cached (back to Home): show at once, no fade */  /* fade in once the image has loaded: no pop / blink */
 .bgvideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;border:0;pointer-events:none;
@@ -569,10 +578,10 @@ body.hasbg .ex a{background:rgba(255,255,255,.82);color:#161616}
 body.hasbg .credit b,body.hasbg .modeline b{color:#ffffff}
 /* frosted glass over the background image/video (Carbon colours and type, softly rounded corners) */
 body.hasbg .tile,body.hasbg .feed a.cve,body.hasbg .news a.it{
-  backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%);
   box-shadow:0 8px 30px rgba(0,0,0,.18)}
 body.hasbg .big input{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.65);
-  backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%);
   box-shadow:0 8px 30px rgba(0,0,0,.18);color:#161616}   /* QA-U7: WCAG-AA contrast in Light theme */
 body.hasbg .big input::placeholder{color:rgba(0,0,0,.62)}
 body.hasbg .big .mag{color:rgba(0,0,0,.62);z-index:1}   /* QA-U7: keep the magnifier above the input's backdrop */
