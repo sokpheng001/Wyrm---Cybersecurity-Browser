@@ -1009,7 +1009,9 @@ def _customize_panel(bgc: dict, weather_on: bool = True, location_on: bool = Tru
     big += card("wyrm://do?a=bg&amp;mode=none", "plain", "", "No background", m == "none")
     # --- live wallpaper cards (each previews its own scene, not a generic gradient) ---
     def _scene_thumb(key):
-        return f"<span class='thumb' style=\"background:{SCENE_THUMBS.get(key, '')}\"></span>"
+        # escape the CSS value: the Wyrm thumb embeds an SVG data URI with " quotes, which would otherwise close
+        # the style="" attribute early and leak the rest of the CSS as visible text on the card.
+        return f"<span class='thumb' style=\"background:{escape(SCENE_THUMBS.get(key, ''), quote=True)}\"></span>"
     live = card("wyrm://do?a=bg&amp;mode=weather", "", _scene_thumb("weather"), "Live weather", m == "weather")
     for key, label in ANIM_SCENES.items():
         live += card(f"wyrm://do?a=bg&amp;mode=animated&amp;anim={key}", "", _scene_thumb(key), label,

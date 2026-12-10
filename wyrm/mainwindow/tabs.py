@@ -129,7 +129,7 @@ class TabsMixin:
         if pct == 100:
             badge.hide()
         else:
-            badge.setText(f"🔍 {pct}%")
+            badge.setText(f"{pct}%")   # clean percentage pill — no emoji (matches the themed-icon chrome)
             badge.show()
 
     # ---- per-site zoom: remember a site's zoom and re-apply it when you return (http/https only)
