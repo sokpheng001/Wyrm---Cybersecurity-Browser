@@ -117,8 +117,24 @@ rm -rf ~/.local/opt/wyrm ~/.local/bin/Wyrm ~/.local/share/applications/wyrm.desk
 Wyrm is a full browser plus a security-testing suite: private browsing with Shields, an intercepting proxy,
 recon, an active/passive vulnerability scanner, and a toolbox (Decoder, JWT, Hash, Repeater, Comparer…).
 
+Highlights:
+
+- **Browsing** — Shields (ads, trackers, malware, phishing), HTTPS-Only, encrypted DNS, private and Tor windows,
+  your tabs reopen on the next start (or start fresh), command palette (`Ctrl+K`), reader mode, colour and
+  vertical tabs, a certificate viewer, and a start page with security news, the CISA KEV feed, live weather and
+  most-visited sites.
+- **Security testing** — engagements with scope and isolated sessions (switching keeps your tabs), an
+  intercepting HTTPS proxy, recon, an active + passive scanner (injection, GraphQL, JWT, CORS, cache
+  poisoning/deception, Next.js CVE-2025-29927, CSP bypass, secrets and more), Intruder, Repeater with *Copy as code*
+  in ten formats, Decoder, JWT, Hash, OOB interactions and add-ons.
+- **AI** — AI Triage and *Explain with AI* on any model (Anthropic, OpenAI, Gemini, local Ollama…), and an MCP
+  server so an AI assistant can help on an authorized engagement, scope-enforced and audit-logged.
+- **Reports** — export findings as HTML, Markdown, JSON, CSV or SARIF, with remediation guidance.
+- **Updates** — automatic, with a short *What's new* after each update and a reminder if an update waits 2 days.
+
 **→ See [FEATURES.md](FEATURES.md) for the complete feature list, how to use each tool, and every keyboard shortcut.**
-Add-on development is documented in [ADDONS.md](ADDONS.md).
+Inside the browser: **⋮ → Help — how to use Wyrm** (`F1`) and **Tool documentation** (`wyrm://docs`, or the
+**? How to use** button on each tool). Add-on development is documented in [ADDONS.md](ADDONS.md).
 
 > **Only test systems you own or have explicit written permission to test.**
 > Wyrm is built for defensive work and authorized testing. It deliberately has **no** unthrottled
@@ -147,11 +163,16 @@ Installers: `./build_windows.ps1` (Windows, needs [Inno Setup](https://jrsoftwar
 ### Releases are automatic
 
 Every push to `wyrm-browser` is built on GitHub Actions for Windows, macOS (Apple Silicon + Intel) and
-Linux. **Only if all builds succeed** is it released, numbered automatically as the previous release + 1
-(0.0.1 → 0.0.2 → …). Installed copies then show the **Update** button and update themselves in place
-(Windows: silent installer; macOS: the app is replaced and relaunched). Only the newest release is kept.
-Add `[skip release]` to a commit message to push without releasing; bump `__version__` in
-`wyrm/__init__.py` yourself only for a bigger jump (e.g. 0.1.0).
+Linux. **Only if all four builds succeed** is it released. The version comes from `__version__` in
+`wyrm/__init__.py` (bump it yourself for a new version, e.g. 0.6.0); every release also gets a new, always
+increasing **build number**, so installed copies see a newer build of the same version and update. Installed
+copies show the **Update** button and update themselves in place (Windows: silent installer; macOS: the app is
+replaced and relaunched). Only the newest release is kept.
+
+The in-app **What's new** lists the commits since the previous release (`feat` → New, `fix` → Fixed,
+`perf` → Improved; `ci`/`docs`/`test`/`chore` are left out), so write commit subjects for users. Add every new or
+changed feature to [FEATURES.md](FEATURES.md), the in-app guide (`render_help` in `wyrm/pages.py`) and the tool
+docs (`wyrm/docs.py`) in the same change.
 
 ## Project structure
 

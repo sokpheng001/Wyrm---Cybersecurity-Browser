@@ -39,15 +39,35 @@
 - **Chromium engine**, tabs in a custom title bar, downloads, DevTools (`F12` / `Ctrl+Shift+I`), view-source (`Ctrl+U`).
 - **Command palette** (`Ctrl+K`) — run any action or open any tool, including recent tabs and history, by typing.
 - **Reader mode** (`Ctrl+Alt+R`) — a clean, distraction-free article view with adjustable text size.
-- **Pinned &amp; colour-coded tabs** — drag a tab out to a new window or onto another to merge; tab search (`Ctrl+Shift+A`).
+- **Your tabs come back** — Wyrm reopens the tabs you had open last time (pinned tabs and colours too), and they
+  survive a crash. Prefer a clean start? Settings → General → **On startup** → *Start fresh with the home page*
+  (previous tabs are then never kept). Tor and private windows are never saved.
+- **Pinned &amp; colour-coded tabs** — right-click a tab → *Tab color*, pin or mute it; drag a tab out to a new window
+  or onto another to merge; tab search (`Ctrl+Shift+A`); **Recently closed** tabs in History (`Ctrl+Shift+T`).
+- **Vertical tabs** and a **Bookmarks bar** with folders (⋮ → Layout); bookmark a page with `Ctrl+D`.
+- **Site certificate viewer** — click the lock in the address bar: issuer, validity dates, fingerprints.
+- **Zoom indicator** next to the address bar (click to reset to 100%).
+- **Page right-click actions** — *Scan this page (security)*, *Send page to Repeater*, *Copy as cURL*; on selected
+  text, *Decode selection (Decoder)* and *Hash / identify selection (Hash)*.
+- **Command-palette actions** include *Copy all tab URLs*, *Copy page as Markdown link* and *Add this site to
+  engagement scope*. Open a local file by typing its plain path (e.g. `C:\folder\image.png`).
 - **Force dark mode on websites**, per-site zoom memory, and a keyboard-shortcut cheat-sheet (`Ctrl+/`).
 - **Smart address bar** — URLs, plain searches, bangs, and identifiers (type a `CVE-…`, `CWE-…` or `T####` to jump
   straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
 - **Themes** — Light, Dark, Follow-system, and **Hacker** (pro dark); each honours the Blue/Red team mode accent.
-- **Customize the start page** — rotating cybersecurity wallpapers, colour themes, your own image, or none.
-- **Update button** (top-right) — appears only when a newer release is published.
+- **Customize the start page** — rotating cybersecurity wallpapers, live-weather and animated wallpapers,
+  gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
+  tiles.
+- **Start-page weather &amp; location** — the current air temperature (actual, not "feels like"), refreshed every 15
+  minutes and on wake from sleep; hover it to see when it was updated. Click the city to set yours (useful on a
+  VPN); show/hide weather and location separately in Customize → Start page.
+- **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
+  **Update** button (top-right) appears when a newer release is published. If an update waits **2 days**, Wyrm asks
+  once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's new** shows once after each update
+  with only that update's changes. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and
+  engagements.
 - **Built-in guide** — ⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link.
 - **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,
   Dark Reading, The Record), refreshed every 30 minutes while online.
@@ -79,6 +99,9 @@ screen for a big working view — press `Esc` or the button again to restore its
 `Shift+F11` toggles the Security panel full screen from anywhere (opening it first if it's closed).
 
 - **Engagements** — per-target scope with isolated sessions and an authorization gate; IN/OUT-of-scope badge.
+  Creating, switching or leaving an engagement **keeps your open tabs** (no reload); new tabs use the active
+  engagement's isolated session. *Add this site to engagement scope* adds the current host — or, with no engagement
+  yet, opens New engagement with it filled in.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
 - **Traffic** — every request, filterable, with per-site focus; route through **Burp/ZAP** (Settings → Network).
 - **Site map** — host/path tree built from observed traffic.

@@ -1366,12 +1366,40 @@ def render_help(mac: bool = False) -> str:
 </table>
 <p>Change the default engine with the dropdown beside the address bar. <b>Security Search</b> ranks vulnerabilities by
 real-world risk: exploited in the wild (CISA KEV) first, then exploit probability (EPSS), then CVSS.</p>"""),
+        ("tabs", "Tabs &amp; everyday browsing", f"""
+<ul>
+<li><b>Your tabs come back</b>: when you close Wyrm and open it again, the tabs you had open reopen (pinned tabs and
+tab colours too). Prefer a clean start? Settings → General → <b>On startup</b> → <i>Start fresh with the home
+page</i>, and previous tabs are never kept. Tor and private windows are never saved.</li>
+<li><b>Reopen a closed tab</b> with {k(mod, sh, "T")}, or from ⋮ → History → <b>Recently closed</b>.</li>
+<li><b>Right-click a tab</b> to pin it, mute it, or give it a <b>Tab color</b> to group related tabs.</li>
+<li><b>Vertical tabs</b> and the <b>Bookmarks bar</b>: ⋮ → Layout. Bookmark the current page with {k(mod, "D")}.</li>
+<li><b>Command palette</b> ({k(mod, "K")}): type to run any action, open any tool, or jump to an open tab or a
+page from your history — e.g. <i>Copy all tab URLs</i>, <i>Copy page as Markdown link</i>,
+<i>Add this site to engagement scope</i>.</li>
+<li><b>Reader mode</b> ({k(mod, alt, "R")}): a clean article view with adjustable text size.
+<b>Dark mode on websites</b>: ⋮ → Theme.</li>
+<li><b>Zoom</b>: the percentage next to the address bar shows the page zoom — click it to reset to 100%.</li>
+<li><b>Site certificate</b>: click the lock in the address bar to see who issued it, its validity dates and
+fingerprints.</li>
+<li><b>Right-click a page</b> for quick security actions: <i>Scan this page (security)</i>,
+<i>Send page to Repeater</i> and <i>Copy as cURL</i>. Select text first to <i>Decode selection (Decoder)</i>
+or <i>Hash / identify selection (Hash)</i>.</li>
+<li><b>Local files</b>: type a plain path (e.g. <code>C:\\folder\\image.png</code>) to open it.</li>
+<li>Save a page with {k(mod, "S")}; see every shortcut with {k(mod, "/")}.</li>
+</ul>"""),
         ("home", "The start page", """
 <ul>
 <li><b>Search box</b> and quick examples to try.</li>
 <li><b>Tiles</b>: scan the current page, look up a CVE, recon a domain, open a Tor window, learn, find bug bounties.</li>
 <li><b>Latest cybersecurity news</b> from trusted security news sites — shown while you are online, refreshed every 30 minutes.</li>
 <li><b>Latest exploited vulnerabilities</b> from the CISA KEV catalog — click one for details.</li>
+<li><b>Shortcuts</b>: add and remove your own sites (each shows the site's logo), and <b>Most visited</b> tiles
+for the sites you open most (from your local history).</li>
+<li><b>Weather &amp; location</b>: the current air temperature where you are (the actual temperature, not
+“feels like”). It refreshes every 15 minutes and when your computer wakes from sleep — hover it to see when it was
+last updated. Wrong city (e.g. on a VPN)? Click the city name and pick yours. Show or hide the weather and the
+location separately in Customize → Start page.</li>
 </ul>
 <h3>Change the background</h3>
 <p>Click <b>Customize</b> (bottom-right of the start page) and choose:</p>
@@ -1382,6 +1410,7 @@ real-world risk: exploited in the wild (CISA KEV) first, then exploit probabilit
 clouds, fog or a thunderstorm (it follows the weather on the start page).</li>
 <li><b>Animated wallpapers</b> — Aurora, Matrix rain, Particle network or Starfield, drawn by Wyrm and running offline.</li>
 <li><b>Upload from device</b> — your own JPG, PNG, WebP or GIF (up to 25 MB, kept only on this computer).</li>
+<li><b>Gradients</b> — vibrant multi-colour and mesh gradients.</li>
 <li><b>Colors</b> — eight color themes, or <b>No background</b> for the plain light/dark look.</li>
 </ul>"""),
         ("shields", "Privacy &amp; Shields", """
@@ -1436,13 +1465,19 @@ open <b>Proxy</b> and click <i>Turn on intercepting proxy</i> (it installs a loc
 <p>An <b>engagement</b> is a security test of a target you are authorized to test. Choose <b>New engagement…</b>
 from the dropdown left of the address bar and enter the scope (domains). Each engagement has its own isolated
 session (cookies, storage) and its own findings. An <b>IN SCOPE / OUT OF SCOPE</b> badge shows where you are.</p>
-<p>Add a finding for the current page with the flag button ({k(mod, sh, "F")}). Export all findings from the
-<b>Findings</b> section. Switch back to <b>Personal</b> for normal browsing.</p>
+<p><b>Your open tabs stay open</b> when you create an engagement, switch to another one or go back to Personal —
+nothing reloads or closes. Tabs you open afterwards use the active engagement's isolated session; for a fully clean
+test, open the target in a new tab after switching. To add the site you're on to the scope, use
+<i>Add this site to engagement scope</i> in the command palette ({k(mod, "K")}) — with no engagement yet, it opens
+<b>New engagement</b> with the site already filled in.</p>
+<p>Add a finding for the current page with the flag button ({k(mod, sh, "F")}). In <b>Findings</b>, select one and
+click <b>Explain with AI</b> for a what/why/verify/fix write-up, or <b>Export report…</b> as HTML, Markdown, JSON,
+CSV or SARIF. Switch back to <b>Personal</b> for normal browsing.</p>
 <div class='note warn'><b>Only test systems you own or have explicit written permission to test.</b> Wyrm deliberately has
 no unthrottled fuzzing, brute-forcing, credential stuffing or automated exploitation.</div>"""),
         ("modes", "Red team / Blue team, themes", """
 <p>The chip at the top-left switches between <b>Blue team</b> (defensive) and <b>Red team</b> (offensive)
-emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark or Follow system.</p>"""),
+emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark, <b>Hacker</b> (pro dark) or Follow system.</p>"""),
         ("keys", "Keyboard shortcuts", f"""
 <table>
 <tr><td>{k(mod, "T")} / {k(mod, "W")}</td><td>New tab / close tab</td></tr>
@@ -1453,6 +1488,12 @@ emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark or Follow sy
 <tr><td>{k("F5")} or {k(mod, "R")}</td><td>Reload</td></tr>
 <tr><td>{k(mod, "+")} {k(mod, "-")} {k(mod, "0")}</td><td>Zoom in / out / reset</td></tr>
 <tr><td>{k(mod, "P")}</td><td>Print</td></tr>
+<tr><td>{k(mod, "S")}</td><td>Save page</td></tr>
+<tr><td>{k(mod, alt, "R")}</td><td>Reader mode</td></tr>
+<tr><td>{k(mod, "K")}</td><td>Command palette</td></tr>
+<tr><td>{k(mod, "D")}</td><td>Bookmark this page</td></tr>
+<tr><td>{k(mod, "N")}</td><td>New window</td></tr>
+<tr><td>{k(mod, "/")}</td><td>All keyboard shortcuts</td></tr>
 <tr><td>{k(mod, sh, "S")}</td><td>Security panel</td></tr>
 <tr><td>{k(mod, "J")}</td><td>Downloads</td></tr>
 <tr><td>{k(mod, alt, "I")}</td><td>Intercept requests (hold &amp; edit)</td></tr>
@@ -1471,7 +1512,15 @@ emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark or Follow sy
 <ul>
 <li><b>Updates</b>: Wyrm checks quietly at startup and every few hours. When a new version is out, a blue
 <b>Update</b> button appears at the top right of the toolbar — click it to download and install. You can also use
-⋮ → <b>Check for updates…</b> any time.</li>
+⋮ → <b>Check for updates…</b> any time. Routine updates download in the background and install when you restart;
+your tabs reopen after an update restart.</li>
+<li><b>Update reminder</b>: if an update has waited 2 days, Wyrm asks once — <i>Install and Relaunch</i>,
+<i>Install on Quit</i> or <i>Don't Install</i> (it asks again in 2 days).</li>
+<li><b>What's new</b> appears once after each update and lists only what changed in that update. Reopen it from
+the command palette or ⋮ → About.</li>
+<li><b>Freeze updates</b> (Settings → General) stops automatic downloads and installs — for demos and engagements.</li>
+<li><b>Start-page temperature looks wrong</b>: hover it to see when it was updated; if the city is wrong (common on
+a VPN), click the city name and pick yours.</li>
 <li><b>A site doesn't work</b>: turn off <i>Shields up for this site</i> in Security panel → Shields, then reload.</li>
 <li><b>No news on the start page</b>: you are offline, or the news sites could not be reached — it appears automatically when you reconnect.</li>
 <li><b>macOS says “damaged” or “can't be verified”</b> after installing: open Terminal and run the command below,

@@ -241,6 +241,15 @@ DOCS: dict[str, dict] = {
         "tips": [
             "Browse the app through the proxy before <b>Scan in-scope traffic</b> so it has requests to test.",
             "Confirm blind issues with <b>OOB Interactions</b>.",
+            "Results are listed most-severe first, with a severity summary when the scan ends.",
+            "The panel's intro lists every check it runs, generated from the scanner itself, so it is always "
+            "current. Besides injection it covers GraphQL (introspection, batching, field suggestions, CSRF), JWT "
+            "(alg:none, weak secrets), CORS, web cache poisoning and deception, host-header injection, IP-based "
+            "access-control bypass, the Next.js middleware bypass (CVE-2025-29927) and exposed sensitive files.",
+            "Passive checks also run as you browse: security headers and CSP (including bypassable allow-lists), "
+            "cookies, SRI, secrets, known-vulnerable JavaScript libraries, MCP and AI/LLM endpoints, and a "
+            "fingerprint of modern JavaScript stacks (Next.js, Nuxt, SvelteKit, Remix…) that decides which "
+            "framework checks apply.",
         ],
         "safety": "Sends many attack payloads, and only to hosts in your engagement scope. Scans can change data "
                   "on the target, so prefer test environments. " + _AUTH,
@@ -304,7 +313,8 @@ DOCS: dict[str, dict] = {
         "steps": [
             "Send a request here from <b>Traffic</b>, <b>Proxy</b> or <b>API &amp; WebSocket</b> "
             "(right-click → <b>Send to Repeater</b>), or click <b>+</b> for a new tab.",
-            "Or copy a raw HTTP request and click <b>Paste raw</b> to fill the tab.",
+            "Or copy a raw HTTP request, or a <code>curl</code> command (e.g. DevTools → <i>Copy as cURL</i>), and "
+            "click <b>Paste raw</b>: Wyrm detects which it is and fills the tab.",
             "Choose the method, edit the URL, the <b>Request headers</b> (one <code>Header: value</code> per "
             "line) and the <b>Request body</b>.",
             "Click <b>Send</b>. The <b>Response</b> shows the raw reply; click <b>Preview</b> to render HTML "
@@ -314,7 +324,9 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "<b>Beautify JSON</b> pretty-prints a JSON body.",
-            "<b>Copy as</b> copies the request as cURL, Python, fetch or PowerShell.",
+            "<b>Copy as</b> copies the request as cURL, Python (requests), JavaScript (fetch), Node.js (axios), "
+            "Go (net/http), Rust (reqwest), PHP (cURL), HTTPie, PowerShell or raw HTTP. The same <b>Copy as code</b> "
+            "menu is on the right-click menu in Traffic, Proxy and API &amp; WebSocket.",
             "Sending to a host outside the engagement scope asks for confirmation once per host.",
         ],
         "safety": "Each send hits the real server. " + _AUTH,
@@ -322,18 +334,26 @@ DOCS: dict[str, dict] = {
     "Decoder": {
         "slug": "decoder",
         "parent": "Tools",
-        "summary": "Encode and decode text: Base64, URL, HTML entities, hex, Unicode escapes, ROT13, JWT, gzip "
-                   "and more.",
+        "summary": "Encode and decode text: Base64, Base32, Base58, Ascii85/Base85, URL, HTML entities, hex, "
+                   "Unicode escapes, Punycode, ROT13, JWT, gzip, JSON and Unix timestamps, and more.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> → <b>Decoder</b> and paste text into <b>Paste text to encode / decode</b>.",
             "Pick a transform from the list (e.g. <i>Base64 decode</i>, <i>URL encode</i>, "
             "<i>HTML entity decode</i>) and click <b>Apply</b>.",
-            "Or click <b>Smart decode</b> to peel off layers automatically (URL → Base64 → HTML → hex).",
+            "Or click <b>Smart decode</b> to peel off layers automatically: it recognises JWTs, URL encoding, "
+            "Base64 (including gzip-compressed Base64), HTML entities and hex, and pretty-prints JSON at the end.",
             "Click <b>↑ Use output</b> to move the result back into the input and chain another step.",
         ],
         "tips": [
             "<i>Double URL encode</i> and <i>JS string.fromCharCode</i> help build filter-bypass payloads.",
+            "<i>Punycode/IDN decode (xn--)</i> unmasks look-alike phishing domains; <i>URL parse (components)</i> "
+            "splits a URL into scheme, host, path and each query parameter; <i>Unix time → UTC</i> reads epoch "
+            "seconds, milliseconds or microseconds.",
+            "<i>JSON pretty-print</i> and <i>JSON minify</i> tidy API bodies; <i>JWT forge alg:none</i> builds an "
+            "unsigned token to test whether a server accepts it.",
+            "Select text on any web page, right-click → <b>Decode selection (Decoder)</b> or "
+            "<b>Hash / identify selection (Hash)</b>.",
         ],
         "safety": "",
     },
@@ -350,6 +370,11 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "The signature is not verified, only checked for presence. Never trust claims that have not been verified.",
+            "For HS256/384/512 tokens Wyrm also tries a built-in list of common and framework-default secrets, "
+            "offline. A <b>⚠ WEAK SIGNING SECRET</b> note means anyone can forge tokens for that app: report it "
+            "and ask for a long random secret.",
+            "To test whether a server accepts an unsigned token, use the Decoder's <i>JWT forge alg:none</i>, then "
+            "send it from Repeater.",
         ],
         "safety": "",
     },
@@ -367,6 +392,8 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "A <b>WEAK</b> warning means the hash matches a common password from Wyrm's built-in lists.",
+            "Identification recognises real-world formats such as bcrypt, Argon2, SHA-256/512 crypt, phpass, "
+            "Django/Werkzeug, Cisco IOS type 8/9, apr1, scrypt, LDAP and MySQL hashes.",
         ],
         "safety": "",
     },
@@ -469,6 +496,11 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "Right-click a result → <b>Send to Repeater</b>, <b>Add as finding…</b> or <b>Copy payload</b>.",
+            "<b>Add ▾</b> groups the built-in payload sets: <i>Injection</i> (incl. XPath, GraphQL and prototype "
+            "pollution), <i>AI / LLM (OWASP LLM Top 10)</i> (prompt injection, system-prompt leak, agent tool-call "
+            "injection), <i>Files &amp; paths</i> (incl. a modern API &amp; cloud paths list), <i>Redirects &amp; "
+            "SSRF</i> (cloud-metadata endpoints and filter bypasses), <i>Fuzzing</i>, <i>Auth</i> and "
+            "<i>Evasion / WAF bypass</i>.",
         ],
         "safety": "In-scope targets only, with a capped rate and request budget. There is no brute-force or "
                   "credential-stuffing mode. " + _AUTH,
@@ -518,7 +550,8 @@ DOCS: dict[str, dict] = {
     # ------------------------------------------------------------------ FINDINGS
     "Findings": {
         "slug": "findings",
-        "summary": "The issues recorded in the current engagement, with report export as HTML or Markdown.",
+        "summary": "The issues recorded in the current engagement, with AI explanations and report export as "
+                   "HTML, Markdown, JSON, CSV or SARIF.",
         "needs": "An engagement. Findings belong to the engagement selected left of the address bar.",
         "steps": [
             "Record issues with <b>Add to findings</b> in Overview, Scanner, Audit or DOM Analysis, or "
@@ -527,10 +560,17 @@ DOCS: dict[str, dict] = {
             "one for the current page.",
             "Select a finding and click <b>Edit</b> (or double-click it) to update it, or <b>Delete</b> to "
             "remove it.",
-            "Click <b>Export report…</b> and save as an HTML report or Markdown.",
+            "Select a finding and click <b>Explain with AI</b> for a write-up: what it is (with CWE), why it "
+            "fired, how to verify it safely, and how to fix it. Uses the model set in Settings → General → AI model.",
+            "Click <b>Export report…</b> and choose the format: <b>HTML report</b>, <b>Markdown</b>, <b>JSON</b>, "
+            "<b>CSV</b> or <b>SARIF</b> (for GitHub code scanning and CI).",
         ],
         "tips": [
             "An HTML report opens in a new tab after export so you can check it.",
+            "Scanner findings include remediation guidance and references (OWASP, PortSwigger) in the HTML, "
+            "Markdown and JSON reports.",
+            "<b>Explain with AI</b> refuses findings whose host is outside the engagement scope, so out-of-scope "
+            "data is never sent to the AI provider.",
         ],
         "safety": "",
     },
