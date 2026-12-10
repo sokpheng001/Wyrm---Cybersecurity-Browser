@@ -6,6 +6,7 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Picture-in-picture button in the toolbar** appears while a tab plays sound.
 - **No more Keychain password prompt when opening Settings (macOS).** Settings used to read every saved AI key
   and the AI-agent token from the Keychain just to show them hidden, and macOS asks for your password after each
   update. Keys stay safely in the Keychain but are now read only when a feature uses them, at most once per run;

@@ -58,6 +58,9 @@ class BrowserView(QWebEngineView):
         # track TLS state so the URL bar shows "not secure" on a bad certificate, not a padlock (H-1)
         self.cert_error = False
         page.certificateError.connect(self._on_cert_error)
+        # media playing → the window shows the Picture-in-picture button in the toolbar
+        page.recentlyAudibleChanged.connect(
+            lambda audible, v=self: hasattr(v.win, "_on_audible") and v.win._on_audible(v, audible))
         # video full screen (e.g. YouTube's button): the window handles it; reject if it can't (never a silent hang)
         page.fullScreenRequested.connect(
             lambda req, v=self: getattr(v.win, "_on_fullscreen_request", None) and v.win._on_fullscreen_request(v, req)

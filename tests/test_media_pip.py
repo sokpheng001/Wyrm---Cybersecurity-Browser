@@ -188,3 +188,23 @@ def test_background_play_keeps_youtube_visible_when_hidden():
     media.install_background_play(prof, True)
     assert _hidden_state(prof, "https://www.youtube.com/") == "false/visible"
     assert _hidden_state(prof, "https://example.com/") == "true/hidden"   # other sites untouched
+
+
+def test_toolbar_button_appears_when_media_plays(tmp_path):
+    from PySide6.QtWidgets import QToolButton
+    win, view = _setup(tmp_path, VIDEO_PAGE)
+    win.b_pip = QToolButton()
+    win.b_pip.hide()
+    win._update_pip_button()
+    assert win.b_pip.isHidden()                       # nothing played yet: no button
+    win._on_audible(view, True)                       # the page starts playing sound
+    assert not win.b_pip.isHidden() and "Picture in picture" in win.b_pip.toolTip()
+    win._on_audible(view, False)                      # paused: stays, so you can still pop it out
+    assert not win.b_pip.isHidden()
+    win.enter_pip(view)
+    assert win.b_pip.toolTip().startswith("Exit picture in picture")
+    win.exit_pip(view)
+    assert win.b_pip.toolTip().startswith("Picture in picture")
+    view._media_seen = "another-site.example"         # navigated away to a different site
+    win._update_pip_button()
+    assert win.b_pip.isHidden()

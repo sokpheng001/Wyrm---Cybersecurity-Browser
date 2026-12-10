@@ -241,6 +241,10 @@ class ChromeMixin:
         self.engine_box.setCurrentIndex(max(0, self.engine_box.findData(saved)))
         self.engine_box.currentIndexChanged.connect(self._engine_changed)
         n.addWidget(self.engine_box)
+        # Picture in picture: appears only while the current tab is playing (or has played) audio/video
+        self.b_pip = self._tool("pip", "Picture in picture (Ctrl+Alt+P)", lambda: self.toggle_pip())
+        self.b_pip.hide()
+        n.addWidget(self.b_pip)
 
         self._dock_actions = []
         # Security panel: keyboard shortcut only (no toolbar button) — the Shields button on the right already

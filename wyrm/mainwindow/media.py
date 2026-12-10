@@ -250,6 +250,7 @@ class MediaMixin:
             ph.deleteLater()
         host.hide()
         host.deleteLater()
+        self._update_pip_button()
 
     # ------------------------------------------------------------ picture-in-picture
     def toggle_pip(self, view=None):
@@ -287,6 +288,7 @@ class MediaMixin:
             host.setGeometry(scr.right() - w - 24, scr.bottom() - h - 24, w, h)
         host.show()
         host.raise_()
+        self._update_pip_button()
 
         def placed(res):
             if getattr(view, "_media_host", None) is not host:
@@ -351,3 +353,24 @@ class MediaMixin:
         else:
             view.page().triggerAction(QWebEnginePage.WebAction.ExitFullScreen)
             self._unhost_view(view)
+
+    # ------------------------------------------------------------ toolbar button
+    def _on_audible(self, view, audible: bool):
+        if audible:   # remember this page has played media, so the button stays while it's paused
+            view._media_seen = view.url().host()
+        if view is self.current_view():
+            self._update_pip_button()
+
+    def _update_pip_button(self):
+        """Show the toolbar's Picture-in-picture button while the current tab plays (or has played) media on this
+        site, or is floating in picture in picture (so you can bring it back)."""
+        b = getattr(self, "b_pip", None)
+        if b is None:
+            return
+        v = self.current_view()
+        host = getattr(v, "_media_host", None) if v is not None else None
+        in_pip = host is not None and host.mode == "pip"
+        media = v is not None and (v.page().recentlyAudible()
+                                   or getattr(v, "_media_seen", None) == v.url().host())
+        b.setVisible(bool(in_pip or media))
+        b.setToolTip("Exit picture in picture (Ctrl+Alt+P)" if in_pip else "Picture in picture (Ctrl+Alt+P)")
