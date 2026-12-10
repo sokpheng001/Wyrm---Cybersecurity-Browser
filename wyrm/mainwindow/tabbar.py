@@ -10,9 +10,13 @@ Dragging a tab stays a normal reorder inside the strip (Qt handles it). Dragging
 (far below/above it) and releasing there pops that tab out into its own window, like other browsers."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from html import escape
+
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QApplication, QTabBar
+from PySide6.QtWidgets import QApplication, QTabBar, QToolTip
+
+from .. import sysres
 
 _TEAR_MARGIN = 60   # px past the strip edge before a drag counts as "tear this tab off into a new window"
 
@@ -21,6 +25,49 @@ class TearOffTabBar(QTabBar):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._press_index = -1
+
+    # ------------------------------------------------------------------ hover tooltip
+    def event(self, e):
+        # Brave-style: hovering a tab shows its title and how much memory that tab is using. Read on demand
+        # (only when a tooltip is about to show) so there's no background polling cost.
+        if e.type() == QEvent.Type.ToolTip:
+            i = self.tabAt(e.pos())
+            if i >= 0:
+                QToolTip.showText(e.globalPos(), self._resource_tooltip(i), self, self.tabRect(i))
+                return True
+        return super().event(e)
+
+    def _resource_tooltip(self, i: int) -> str:
+        view = self.tabData(i)
+        title = (self.tabText(i).replace("🔇", "").strip()
+                 or (view.page().title() if view is not None and view.page() else "") or "New tab")
+        lines = [f"<b>{escape(title)}</b>"]
+        pid = 0
+        try:
+            if view is not None and view.page() is not None:
+                pid = int(view.page().renderProcessPid() or 0)
+        except Exception:  # noqa: BLE001 - not available on every Qt build
+            pid = 0
+        rss = sysres.rss_bytes(pid) if pid else None
+        if rss:
+            # QtWebEngine may run several tabs in one renderer process; split the process memory across the tabs
+            # that share it so each tab's figure is an honest estimate rather than the whole process repeated.
+            shared = max(1, self._tabs_sharing_pid(pid))
+            per_tab = rss // shared
+            note = f" (shared by {shared} tabs)" if shared > 1 else ""
+            lines.append(f"<span style='color:gray'>Memory: ~{sysres.human_bytes(per_tab)}{note}</span>")
+        return "<br>".join(lines)
+
+    def _tabs_sharing_pid(self, pid: int) -> int:
+        n = 0
+        for j in range(self.count()):
+            v = self.tabData(j)
+            try:
+                if v is not None and v.page() is not None and int(v.page().renderProcessPid() or 0) == pid:
+                    n += 1
+            except Exception:  # noqa: BLE001
+                pass
+        return n
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:

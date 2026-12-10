@@ -47,6 +47,9 @@
   toolbar button appears while a tab plays sound.
 - **YouTube background play** — keeps playing when you switch tabs, minimise or switch apps (Settings → *Keep
   YouTube playing in the background*, on by default).
+- **Tab memory on hover** — hover any tab to see its title and roughly how much memory it's using, like Brave.
+  Tabs that share a renderer process split the figure and say so. Read only on hover, so it costs nothing while
+  you browse.
 - **Hardware (GPU) acceleration** — pages, scrolling and video render on the GPU for smoother performance
   (Settings → General → *Performance*, on by default). If your GPU driver is glitchy you can turn it off (software
   rendering); if pages still feel slow you can *Force GPU even if the driver is blocklisted*. Changes apply after a
