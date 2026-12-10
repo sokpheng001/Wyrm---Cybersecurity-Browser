@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Picture in picture shows only the video.** The page behind the floating video can no longer be scrolled,
+  so the video can't slide out of view.
 - **Weather reads like Apple Weather.** A big temperature with ➤ your city, the conditions, *Feels like* and
   today's *High / Low*. The "Your location" dialog no longer strands Cancel in the middle: *Choose a city
   instead…* sits on the left, Cancel next to *Detect my location* on the right.

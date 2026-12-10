@@ -4,7 +4,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QEventLoop, QSettings, QTimer
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
 from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QStackedWidget, QTabBar
@@ -208,3 +208,35 @@ def test_toolbar_button_appears_when_media_plays(tmp_path):
     view._media_seen = "another-site.example"         # navigated away to a different site
     win._update_pip_button()
     assert win.b_pip.isHidden()
+
+
+TALL_PAGE = ("<html><body style='margin:0'><video id=v width=320 height=180></video>"
+             "<div style='height:5000px'>long page</div></body></html>")
+
+
+def test_page_behind_the_floating_video_cannot_scroll(tmp_path):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    win, view = _setup(tmp_path, TALL_PAGE)
+    win.enter_pip(view)
+    host = view._media_host
+    _wait(300)
+    assert host._locked                                         # video found: the page is locked
+    # page-side lock: wheel is cancelled, and a programmatic scroll snaps back
+    assert _js(view, "(function(){var e=new WheelEvent('wheel',{deltaY:400,cancelable:true});"
+                     "document.body.dispatchEvent(e);return e.defaultPrevented;})()") is True
+    _js(view, "scrollTo(0,800)")
+    _wait(100)
+    assert _js(view, "scrollY") == 0
+    # Qt-side lock: wheel events aimed at the floating view (or its render child) are swallowed
+    target = view.focusProxy() or view
+    ev = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(0, 0), QPoint(0, -120), Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    assert host.eventFilter(target, ev) is True
+    win.exit_pip(view, back_to_tab=True)
+    assert not host._locked
+    _wait(300)
+    assert _js(view, "!!window.__wyrmPipLock") is False         # scrolling works again back in the tab
+    _js(view, "scrollTo(0,800)")
+    _wait(100)
+    assert _js(view, "scrollY") == 800

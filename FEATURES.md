@@ -41,7 +41,8 @@
 - **Reader mode** (`Ctrl+Alt+R`) — a clean, distraction-free article view with adjustable text size.
 - **Picture in picture** (`Ctrl+Alt+P`, ⋮ → Tools, or right-click a video or tab) — pop a video into a small
   floating, always-on-top window you can drag and resize while you browse or use other apps; play/pause, or send it
-  back to its tab. The tab's own player moves, so nothing reloads. A toolbar button appears while a tab
+  back to its tab. The tab's own player moves, so nothing reloads, and the window shows only the video — the
+  page behind it is locked so scrolling can't move it. A toolbar button appears while a tab
   plays sound.
 - **YouTube background play** — keeps playing when you switch tabs, minimise or switch apps (Settings → *Keep
   YouTube playing in the background*, on by default).

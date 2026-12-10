@@ -12,7 +12,7 @@ reload or restart. The same "host the view in its own window" approach powers vi
 (fullScreenRequested), which QtWebEngine otherwise rejects."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QEvent, QSettings, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QSizeGrip, QToolButton, QVBoxLayout,
@@ -32,7 +32,7 @@ Object.defineProperty(D,'webkitHidden',f(false));Object.defineProperty(D,'webkit
 ['visibilitychange','webkitvisibilitychange'].forEach(function(t){
 window.addEventListener(t,function(e){e.stopImmediatePropagation();},true);});})();"""
 
-# Make the main playing video fill the viewport. Picks the playing video first, then the largest visible one.
+# Make the main playing video fill the viewport, and lock the page so it can't be scrolled behind it. Picks the playing video first, then the largest visible one.
 # Returns "playing" / "paused", or "none" when the page (main frame) has no video. (A plain string: PySide
 # hands JS objects back as an empty string.)
 PIP_ON_JS = r"""(function(){var vs=[].slice.call(document.querySelectorAll('video')),best=null,bs=-1;
@@ -50,12 +50,21 @@ st.textContent='html[data-wyrm-pip],html[data-wyrm-pip] body{overflow:hidden!imp
 (document.head||document.documentElement).appendChild(st);}
 document.documentElement.setAttribute('data-wyrm-pip','');best.setAttribute('data-wyrm-pip','');
 for(var p=best.parentElement;p&&p!==document.documentElement;p=p.parentElement)p.setAttribute('data-wyrm-pip-anc','');
+if(!window.__wyrmPipLock){var sx=scrollX,sy=scrollY,stop=function(e){e.preventDefault();e.stopPropagation();},
+keys={32:1,33:1,34:1,35:1,36:1,38:1,40:1},key=function(e){if(keys[e.keyCode])stop(e);},
+pin=function(){if(scrollX!==sx||scrollY!==sy)scrollTo(sx,sy);};
+window.__wyrmPipLock={stop:stop,key:key,pin:pin};
+window.addEventListener('wheel',stop,{capture:true,passive:false});
+window.addEventListener('touchmove',stop,{capture:true,passive:false});
+window.addEventListener('keydown',key,true);window.addEventListener('scroll',pin,true);}
 return best.paused?'paused':'playing';})()"""
 
 PIP_OFF_JS = r"""(function(pause){var v=document.querySelector('video[data-wyrm-pip]');
 if(v&&pause){try{v.pause();}catch(e){}}
 document.querySelectorAll('[data-wyrm-pip],[data-wyrm-pip-anc]').forEach(function(e){
 e.removeAttribute('data-wyrm-pip');e.removeAttribute('data-wyrm-pip-anc');});
+var L=window.__wyrmPipLock;if(L){window.removeEventListener('wheel',L.stop,true);window.removeEventListener('touchmove',L.stop,true);
+window.removeEventListener('keydown',L.key,true);window.removeEventListener('scroll',L.pin,true);delete window.__wyrmPipLock;}
 var st=document.getElementById('wyrm-pip-style');if(st)st.remove();return true;})(%s)"""
 
 PLAY_PAUSE_JS = r"""(function(){var v=document.querySelector('video[data-wyrm-pip]');if(!v)return null;
@@ -151,6 +160,29 @@ class MediaWindow(QWidget):
             self._hint = QLabel(f"{host} is now full screen — press Esc to exit", self, objectName="FsHint")
             self._hint.adjustSize()
             QTimer.singleShot(3500, self._hint.hide)
+
+    def lock_scroll(self, on: bool = True):
+        """While the floating player shows just the video, eat wheel scrolls aimed at the page, so the page
+        behind the video can't be scrolled. QtWebEngine renders through a child widget of the view, so filter
+        the view and its children (and any child it creates later, e.g. after a renderer swap)."""
+        if on == getattr(self, "_locked", False):
+            return
+        self._locked = on
+        for w in [self.view, *self.view.findChildren(QWidget)]:
+            if on:
+                w.installEventFilter(self)
+            else:
+                w.removeEventFilter(self)
+
+    def eventFilter(self, obj, e):
+        t = e.type()
+        if t == QEvent.Type.Wheel and getattr(self, "_locked", False):
+            return True
+        if t == QEvent.Type.ChildAdded and obj is self.view and getattr(self, "_locked", False):
+            child = e.child()
+            if isinstance(child, QWidget):
+                child.installEventFilter(self)
+        return False
 
     def _retitle(self, t):
         self.title.setText(t)
@@ -248,6 +280,8 @@ class MediaMixin:
         if ph is not None:
             self.stack.removeWidget(ph)
             ph.deleteLater()
+        if getattr(host, "_locked", False):
+            host.lock_scroll(False)
         host.hide()
         host.deleteLater()
         self._update_pip_button()
@@ -295,6 +329,7 @@ class MediaMixin:
                 return
             if res in ("playing", "paused"):
                 host.set_paused(res == "paused")
+                host.lock_scroll(True)
             else:   # no <video> in the page itself (e.g. an embedded player): float the whole page instead
                 host.play_btn.hide()
                 self.toast("No video found on this page — showing the whole page in picture-in-picture.")

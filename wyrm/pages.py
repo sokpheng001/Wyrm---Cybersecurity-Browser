@@ -1440,7 +1440,8 @@ page from your history — e.g. <i>Copy all tab URLs</i>, <i>Copy page as Markdo
 <li><b>Picture in picture</b> ({k(mod, alt, "P")}, ⋮ → Tools, right-click a video or a tab): the video pops out into
 a small floating window that stays on top while you browse or use other apps — drag it by its bar, resize it from
 the corner, ▶/⏸ to play or pause (or Space), <i>Back to tab</i> to put it back (it keeps playing), ✕ to close and
-pause. It's the same player, so nothing reloads. While a tab plays sound, a picture-in-picture button appears
+pause. It's the same player, so nothing reloads. The floating window shows only the video — the page behind it
+is locked, so scrolling can't move it out of view. While a tab plays sound, a picture-in-picture button appears
 in the toolbar next to the address bar. On a page whose video is embedded from another site, the whole
 page floats instead.</li>
 <li><b>Background play</b>: YouTube keeps playing when you switch tabs, minimise the window or switch apps — handy
