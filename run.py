@@ -114,11 +114,29 @@ def _migrate_secrets():
 
 
 def _apply_base_engine_flags():
-    """Engine flags that apply to every window: smoother scrolling and compositing. Chromium reads these from
-    QTWEBENGINE_CHROMIUM_FLAGS at startup (before QApplication exists)."""
-    base = ["--enable-smooth-scrolling",
-            "--enable-features=SmoothScrolling,OverlayScrollbar",
-            "--disable-features=TouchpadOverscrollHistoryNavigation"]
+    """Engine flags that apply to every window: smoother scrolling, compositing, and GPU acceleration. Chromium
+    reads these from QTWEBENGINE_CHROMIUM_FLAGS at startup (before QApplication exists).
+
+    GPU acceleration is the single biggest lever for overall smoothness (page paint, scrolling and compositing all
+    run on the GPU instead of the CPU). The raster flags below are safe: Chromium ignores them when it has no usable
+    GPU, so they only ever help — they never force a blocklisted driver. Two escape hatches via Settings:
+      perf/hardware_acceleration = False  -> --disable-gpu (pure software; for a flaky GPU/driver that crashes)
+      perf/force_gpu            = True    -> --ignore-gpu-blocklist (use the GPU even if Chromium blocklisted it;
+                                            helps laptops whose driver is wrongly blocklisted, slight risk otherwise)
+    """
+    s = QSettings()
+    # Chromium honours only the LAST --enable-features flag, so every feature goes in one comma-joined list.
+    features = ["SmoothScrolling", "OverlayScrollbar"]
+    base = ["--enable-smooth-scrolling", "--disable-features=TouchpadOverscrollHistoryNavigation"]
+    if s.value("perf/hardware_acceleration", True, type=bool):
+        # GPU rasterization + zero-copy upload: far less CPU work per frame; graceful no-op without a GPU.
+        base += ["--enable-gpu-rasterization", "--enable-zero-copy"]
+        features.append("CanvasOopRasterization")
+        if s.value("perf/force_gpu", False, type=bool):
+            base += ["--ignore-gpu-blocklist", "--disable-gpu-driver-bug-workarounds"]
+    else:
+        base.append("--disable-gpu")   # software rendering: a safe fallback when the GPU path misbehaves
+    base.append("--enable-features=" + ",".join(features))
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
         os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "") + " " + " ".join(base)).strip()
 

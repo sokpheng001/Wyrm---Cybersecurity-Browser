@@ -47,6 +47,10 @@
   toolbar button appears while a tab plays sound.
 - **YouTube background play** — keeps playing when you switch tabs, minimise or switch apps (Settings → *Keep
   YouTube playing in the background*, on by default).
+- **Hardware (GPU) acceleration** — pages, scrolling and video render on the GPU for smoother performance
+  (Settings → General → *Performance*, on by default). If your GPU driver is glitchy you can turn it off (software
+  rendering); if pages still feel slow you can *Force GPU even if the driver is blocklisted*. Changes apply after a
+  restart.
 - **Video full screen** — video full-screen buttons fill the screen; `Esc` exits; Wyrm names the site that went
   full screen (anti-spoofing).
 - **Your tabs come back** — Wyrm reopens the tabs you had open last time (pinned tabs and colours too), and they

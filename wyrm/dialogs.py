@@ -268,6 +268,19 @@ class SettingsDialog(QDialog):
         self.bg_play.setChecked(background_play_on(self.settings))
         self.bg_play.setToolTip("Audio and video keep going when you switch tabs, minimise the window or switch apps.")
         self._row(lay, "", self.bg_play, "youtube background play music audio listen minimise media")
+        self._section(lay, "Performance")
+        self.hw_accel = QCheckBox("Use hardware (GPU) acceleration")
+        self.hw_accel.setChecked(self.settings.value("perf/hardware_acceleration", True, type=bool))
+        self.hw_accel.setToolTip("Renders pages, scrolling and video on the GPU instead of the CPU — much smoother. "
+                                 "Turn it off only if the GPU driver causes glitches or crashes.")
+        self._row(lay, "", self.hw_accel, "performance gpu graphics acceleration speed smooth fast lag slow render")
+        self.force_gpu = QCheckBox("Force GPU even if the driver is blocklisted")
+        self.force_gpu.setChecked(self.settings.value("perf/force_gpu", False, type=bool))
+        self.force_gpu.setToolTip("If pages still feel slow with acceleration on, your GPU may be on Chromium's "
+                                  "blocklist. This uses it anyway — faster on most laptops, but revert it if you see "
+                                  "visual glitches.")
+        self._row(lay, "", self.force_gpu, "performance gpu force blocklist slow laptop")
+        self._note(lay, "Changes to hardware acceleration take effect after you restart Wyrm.")
         self._section(lay, "Downloads")
         from PySide6.QtCore import QStandardPaths
         self.dl_ask = QCheckBox("Ask where to save each file")
@@ -570,6 +583,12 @@ class SettingsDialog(QDialog):
             s.setValue(BG_PLAY_KEY, self.bg_play.isChecked())
             if hasattr(self.win, "_apply_background_play"):
                 self.win._apply_background_play()   # applies from the next page load
+        hw_before = (s.value("perf/hardware_acceleration", True, type=bool), s.value("perf/force_gpu", False, type=bool))
+        s.setValue("perf/hardware_acceleration", self.hw_accel.isChecked())
+        s.setValue("perf/force_gpu", self.force_gpu.isChecked())
+        if hw_before != (self.hw_accel.isChecked(), self.force_gpu.isChecked()):
+            # these are Chromium startup flags, so they only take hold next launch
+            self.win.toast("Hardware-acceleration change applies after you restart Wyrm.", 8000)
         from . import secretstore
         from .security import aiproviders as _aip
         for prov, key in self._ai_keys.items():   # only keys typed this time; OS keyring (F4), never QSettings
