@@ -83,6 +83,8 @@ GRADE = {"A": "#24a148", "B": "#42be65", "C": "#f1c21b", "D": "#ff832b", "E": "#
 # get rounded corners only where the window can be transparent (macOS, Windows); on Linux they stay square, since
 # without a compositor the corners would paint black.
 ROUNDED_POPUPS = sys.platform in ("darwin", "win32")
+# Frameless pop-up windows that get see-through rounded corners (each has a background + radius rule above/below).
+ROUNDED_WINDOWS = {"ConfirmDialog", "ClearDataDialog", "CmdPalette", "TabSearchPopup", "DownloadsPopup"}
 RADII = dict(r_xs="2px", r_sm="3px", r_md="6px", r_lg="8px",
              r_pop="6px" if ROUNDED_POPUPS else "0", r_tip="3px" if ROUNDED_POPUPS else "0")
 
@@ -191,8 +193,8 @@ LoadingBar { background: $layer; }
 #TabSearchPopup QListWidget#TabSearchList::item { padding: 8px 10px; border-radius: 6px; color: $text; }
 #TabSearchPopup QListWidget#TabSearchList::item:selected,
 #TabSearchPopup QListWidget#TabSearchList::item:hover { background: $hover; color: $text; }
-#DownloadsPopup { background: $bg; border: 1px solid $border; }
-#DownloadsPopup QFrame#DlRow { background: $layer; border: 1px solid $border; }
+#DownloadsPopup { background: $bg; border: 1px solid $border; border-radius: $r_pop; }
+#DownloadsPopup QFrame#DlRow { background: $layer; border: 1px solid $border; border-radius: $r_sm; }
 #DownloadsPopup QLabel#DlName { font-weight: 600; color: $text; }
 #DownloadsPopup QProgressBar { border: 1px solid $border; text-align: center; height: 16px; background: $field; }
 #DownloadsPopup QProgressBar::chunk { background: $interactive; }
@@ -258,10 +260,12 @@ QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus { border:
 /* combobox-popup: 0 = plain drop-down list BELOW the box on every OS (macOS otherwise pops the list over
    the box, centred on the current item, covering the input) */
 QComboBox { combobox-popup: 0; }
-QMessageBox, QDialog#ClearDataDialog, QDialog#ConfirmDialog { border: 1px solid $border; }  /* frameless message boxes keep a visible edge */
+QMessageBox, QDialog#ClearDataDialog, QDialog#ConfirmDialog { background: $bg; border: 1px solid $border;
+    border-radius: $r_pop; }  /* frameless message boxes keep a visible edge */
 QLabel#DialogTitle { font-size: 18px; font-weight: 600; color: $text; }
 QLabel#DialogBody { font-size: 14px; color: $text; }
-#WnHead { background: $layer; border-bottom: 1px solid $border; }
+#WnHead { background: $layer; border-bottom: 1px solid $border; border-top-left-radius: $r_pop;
+    border-top-right-radius: $r_pop; }
 #InsecureBanner { background: #b3261e; }
 #InsecureBanner QLabel { color: #ffffff; }
 QComboBox::drop-down { border: none; width: 24px; }
@@ -441,6 +445,29 @@ class _MenuInWindow(QObject):
             menu.move(x, y)
 
 
+class _RoundedWindow(QObject):
+    """Paints the rounded background and 1px edge of a see-through pop-up window (dialogs, message boxes, the
+    command palette...) before its children draw; the corners outside the radius stay transparent."""
+
+    def eventFilter(self, w, ev):
+        try:
+            if ev.type() == QEvent.Type.Paint:
+                from PySide6.QtGui import QPainter, QPen
+                pal = w.palette()
+                bg, fg = pal.color(QPalette.ColorRole.Window), pal.color(QPalette.ColorRole.WindowText)
+                edge = QColor(fg)
+                edge.setAlpha(60)
+                r = 8.0 if w.objectName() in ("CmdPalette", "TabSearchPopup") else 6.0
+                with QPainter(w) as qp:
+                    qp.setRenderHint(QPainter.RenderHint.Antialiasing)
+                    qp.setPen(QPen(edge, 1))
+                    qp.setBrush(bg)
+                    qp.drawRoundedRect(w.rect().adjusted(0, 0, -1, -1).toRectF().adjusted(0.5, 0.5, 0.5, 0.5), r, r)
+        except Exception:  # noqa: BLE001 - never let an error escape into Qt
+            pass
+        return False
+
+
 class AppStyle(QProxyStyle):
     """Fusion everywhere (same look on every OS); every clickable control (buttons, checkboxes, tabs, dropdowns)
     gets the pointing-hand cursor, and dropdown lists a visible scrollbar. Done in polish(), which Qt calls once per widget; an app-wide event filter is NOT safe here
@@ -450,6 +477,7 @@ class AppStyle(QProxyStyle):
         super().__init__("Fusion")
 
     _menu_filter = None
+    _round_filter = None
 
     def polish(self, *args):
         res = super().polish(*args)
@@ -462,9 +490,16 @@ class AppStyle(QProxyStyle):
             w.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         # (polish is also called with a QPalette or the QApplication: only touch widgets)
         if ROUNDED_POPUPS and isinstance(w, QWidget) and (
-                isinstance(w, QMenu) or w.metaObject().className() == "QTipLabel"):
+                isinstance(w, (QMenu, QMessageBox)) or w.metaObject().className() == "QTipLabel"
+                or (w.isWindow() and w.objectName() in ROUNDED_WINDOWS)):
             if not w.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground):
                 w.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)   # see-through rounded corners
+                if not isinstance(w, QMenu) and w.metaObject().className() != "QTipLabel":
+                    # Qt skips stylesheet backgrounds on see-through windows: paint the rounded panel ourselves
+                    import shiboken6
+                    if AppStyle._round_filter is None or not shiboken6.isValid(AppStyle._round_filter):
+                        AppStyle._round_filter = _RoundedWindow()
+                    w.installEventFilter(AppStyle._round_filter)
         if isinstance(w, QMenu):
             import shiboken6
             # one shared instance, kept alive on the class; recreated if Qt already destroyed it (app shutdown)

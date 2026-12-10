@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Rounded pop-ups too.** Message boxes, confirmation dialogs, What's new, Clear browsing data, Downloads,
+  the command palette and tab search now have the same slightly rounded corners as the rest of the browser
+  (macOS and Windows).
 - **Keep browsing while a video plays in picture in picture.** Like Brave, the video now plays in its own small
   player and the tab stays a normal page — scroll it, pick the next video or read comments. *Back to tab*
   continues the tab's video from the same moment.
