@@ -5,7 +5,9 @@
 # Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
 #------------------------------------------------------------------------------
 # Automatic releases: every push to wyrm-browser builds Windows (.exe setup), macOS Apple Silicon + Intel
-# (.dmg) and Linux (.tar.gz). Only if ALL builds succeed is it released. The version shown to users comes from
+# (.dmg) and Linux (.tar.gz). It is released once the core installers are present (Windows, Linux and at least
+# one macOS .dmg); a transient GitHub outage on the macOS arm64 hosted runner can't block the release. The
+# version shown to users comes from
 # wyrm/__init__.py (e.g. 0.0.1); each release also gets a build number (the GitHub run number, always
 # increasing), so installed copies see a newer build of the same version and show "Update".
 # The release replaces the previous one, so only the newest stays. Every push builds and releases (nothing is
@@ -46,6 +48,11 @@ jobs:
         # macos-latest = Apple Silicon (arm64); macos-15-intel = Intel (x86_64) Macs
         os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # GitHub's macOS arm64 hosted runners have had capacity outages ("the job was not acquired by Runner",
+    # "Internal server error") that cancel this leg through no fault of ours. Tolerate that ONE leg so a transient
+    # GitHub outage can't block the whole release; every other platform must still build (the release job then
+    # verifies the core installers are present before it ships anything).
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     env:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}   # empty = no code signing (see below)
     steps:
@@ -156,9 +163,12 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
 
-  # Runs only when every build above succeeded ("good"), so a broken push is never released.
+  # Runs after the builds (unless the whole run was cancelled). It does NOT hard-depend on every matrix leg
+  # succeeding — a flaky macOS arm64 runner shouldn't block the release — but the "require core installers" step
+  # below fails the release if any platform that matters is actually missing, so a broken push is never shipped.
   release:
     needs: [version, build]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # create the release + tag, upload installers, remove old releases
@@ -192,7 +202,22 @@ jobs:
           cat notes.md
       - uses: actions/download-artifact@v8
         with: { path: dist, pattern: "Wyrm-*", merge-multiple: true }   # not the unsigned-windows artifact
-      - run: ls -R dist
+      - run: ls -R dist || true
+      # Ship only when the core installers are here. A missing macOS arm64 .dmg is tolerated (GitHub runner outage);
+      # a missing Windows installer, Linux tarball, or every macOS .dmg means a real build failure -> do not release.
+      - name: Require the core installers before releasing
+        run: |
+          miss=0
+          ls dist/*Setup*.exe >/dev/null 2>&1 || { echo "::error::Windows installer (.exe) is missing"; miss=1; }
+          ls dist/*.tar.gz    >/dev/null 2>&1 || { echo "::error::Linux tarball (.tar.gz) is missing"; miss=1; }
+          ls dist/*.dmg       >/dev/null 2>&1 || { echo "::error::no macOS .dmg at all (both Mac builds failed)"; miss=1; }
+          if [ "$miss" != 0 ]; then
+            echo "Core installers are missing — this is a real build failure, not a flaky runner. Not releasing."
+            exit 1
+          fi
+          ls dist/*arm64*.dmg >/dev/null 2>&1 || \
+            echo "::warning::Releasing without the macOS Apple Silicon (arm64) build — its hosted runner was unavailable."
+          echo "Core installers present; continuing to release."
       # SHA-256 of every download in the release notes; plus a VirusTotal scan of the Windows installer when the
       # repo has the secret VT_API_KEY (free VirusTotal account). A failed scan upload never blocks the release.
       - name: Checksums and VirusTotal scan link (release notes)
