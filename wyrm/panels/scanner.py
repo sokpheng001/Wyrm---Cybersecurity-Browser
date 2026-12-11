@@ -21,15 +21,15 @@ from urllib.parse import quote, urlparse
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QGuiApplication
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
-    QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton,
+    QSizePolicy, QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from .common import SEV_COLOR, sev_badge
 from ..security import (
     contentdisc, jsrecon, mailsec, pdtools, portscan, severity as _sev, takeover, techdetect, tlsaudit, webchecks,
 )
-from ..widgets import BusyOverlay
+from ..widgets import BusyOverlay, WrapRow
 
 # Wyrm's own built-in advanced tools (no external binary needed), shown in one list. Each exposes META + run().
 WYRM_TOOLS = (tlsaudit, mailsec, takeover, contentdisc)
@@ -138,12 +138,12 @@ class ScannerTab(QWidget):
             opts.addStretch(1)
             v.addLayout(opts)
 
-        # QA-M3: a 3-column grid so the six action buttons wrap instead of forcing the panel wider than the dock
-        btns = QGridLayout()
-        btns.setSpacing(6)
-        for c in range(3):
-            btns.setColumnStretch(c, 1)
-        for i, (label, fn, tip) in enumerate((
+        # The quick checks reflow with a WrapRow: on a wide dock they fill the width in even columns, and as the
+        # dock narrows they wrap 3 → 2 → 1 per line instead of being clipped or forcing the panel wider.
+        btn_holder = QWidget()
+        btn_flow = WrapRow(hspacing=6, vspacing=6)
+        self._scan_buttons = []   # every scan trigger; disabled together while one scan runs (no double scans)
+        for label, fn, tip in (
                 ("Technologies", self.technologies, "What the site is built with: CMS, frameworks, servers, analytics "
                  "(Wappalyzer-style, built in). One normal request, like opening the page."),
                 ("JS recon", self.js_recon, "Pull endpoints, API paths and leaked secrets (API keys, tokens) "
@@ -151,81 +151,76 @@ class ScannerTab(QWidget):
                 ("Port scan", self.port_scan, "Top 100 TCP ports (TCP connect, polite timing)"),
                 ("CORS test", self.cors, "Crafted Origin headers — after Chen et al., USENIX Security 2018"),
                 ("Clickjacking test", self.clickjacking, "Frame protection — after Huang et al., USENIX Security 2012"),
-                ("Framing proof-of-concept", self.frame_poc, "Open a local page that frames the target"))):
+                ("Framing proof-of-concept", self.frame_poc, "Open a local page that frames the target")):
             b = QPushButton(label)
             b.setToolTip(tip)
             b.clicked.connect(fn)
-            btns.addWidget(b, i // 3, i % 3)
-        v.addLayout(btns)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)  # fill the line, then wrap
+            btn_flow.addWidget(b)
+            self._scan_buttons.append(b)
+        btn_holder.setLayout(btn_flow)
+        v.addWidget(btn_holder)
 
-        # ProjectDiscovery tools — only the ones installed on this machine are offered (like nmap)
+        # One tool picker for every extra tool — Wyrm's own built-ins and any installed ProjectDiscovery tools —
+        # with a single Run/Stop. Before, these were two separate rows each with its own Run/Stop, so you could
+        # start a ProjectDiscovery scan and a Wyrm-tool scan at the same time (and the quick buttons on top of
+        # that). Now there is one control, and the whole panel locks to a single scan at a time.
         self._pd_tools = pdtools.installed()
-        if self._pd_tools:
-            pd = QHBoxLayout()
-            pd.addWidget(QLabel("ProjectDiscovery"))
-            self.pd_box = QComboBox()
-            # QA-M3: the tool descriptions are long; cap the combo's minimum width so it doesn't force the whole
-            # panel wider than the dock (the full text still shows in the drop-down).
-            self.pd_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            self.pd_box.setMinimumContentsLength(18)
-            for t in self._pd_tools:
-                label = f"{t.name} — {t.desc}"
-                self.pd_box.addItem(label, t.key)
-                # the label is truncated in the box; show the full description on hover (box + each drop-down item)
-                self.pd_box.setItemData(self.pd_box.count() - 1, label, Qt.ItemDataRole.ToolTipRole)
-            self.pd_box.currentIndexChanged.connect(
-                lambda _i: self.pd_box.setToolTip(self.pd_box.currentText()
-                                                  or "Open-source ProjectDiscovery tools detected on this computer"))
-            self.pd_box.setToolTip(self.pd_box.currentText()
-                                   or "Open-source ProjectDiscovery tools detected on this computer")
-            pd.addWidget(self.pd_box, 1)
-            self.pd_run = QPushButton("Run")
-            self.pd_run.setObjectName("Primary")
-            self.pd_run.clicked.connect(self.run_pd)
-            pd.addWidget(self.pd_run)
-            self.pd_stop = QPushButton("Stop")
-            self.pd_stop.clicked.connect(self._stop_pd)
-            self.pd_stop.setEnabled(False)
-            pd.addWidget(self.pd_stop)
-            v.addLayout(pd)
-            # the drop-down truncates; spell out what the chosen tool does, what it needs, and whether it touches
-            # the target, so picking among many tools doesn't depend on hovering
-            self.pd_info = QLabel(objectName="Muted")
-            self.pd_info.setWordWrap(True)
-            self.pd_info.setTextFormat(Qt.TextFormat.RichText)
-            v.addWidget(self.pd_info)
-            self.pd_box.currentIndexChanged.connect(lambda _i: self._pd_describe())
-            self._pd_describe()
+        tl = QHBoxLayout()
+        tl.addWidget(QLabel("Tools"))
+        self.tool_box = QComboBox()
+        # QA-M3: the tool descriptions are long; cap the combo's minimum width so it doesn't force the whole panel
+        # wider than the dock (the full text still shows in the drop-down).
+        self.tool_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.tool_box.setMinimumContentsLength(18)
 
-        # Wyrm's own advanced tools — built in, no external binary. Always available.
-        wt = QHBoxLayout()
-        wt.addWidget(QLabel("Wyrm tools"))
-        self.wt_box = QComboBox()
-        self.wt_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.wt_box.setMinimumContentsLength(18)
+        def _group(title):   # a non-selectable header row that separates the two families of tools
+            self.tool_box.addItem(title)
+            self.tool_box.model().item(self.tool_box.count() - 1).setEnabled(False)
+
+        _group("— Wyrm tools (built-in) —")
         for m in WYRM_TOOLS:
             meta = m.META
-            self.wt_box.addItem(f"{meta['name']} — {meta['desc']}", meta["key"])
-            self.wt_box.setItemData(self.wt_box.count() - 1, f"{meta['name']} — {meta['desc']}",
-                                    Qt.ItemDataRole.ToolTipRole)
-        wt.addWidget(self.wt_box, 1)
-        self.wt_run = QPushButton("Run")
-        self.wt_run.setObjectName("Primary")
-        self.wt_run.clicked.connect(self.run_wtool)
-        wt.addWidget(self.wt_run)
-        self.wt_stop = QPushButton("Stop")
-        self.wt_stop.clicked.connect(self._stop_wtool)
-        self.wt_stop.setEnabled(False)
-        wt.addWidget(self.wt_stop)
-        v.addLayout(wt)
-        self.wt_info = QLabel(objectName="Muted")
-        self.wt_info.setWordWrap(True)
-        self.wt_info.setTextFormat(Qt.TextFormat.RichText)
-        v.addWidget(self.wt_info)
+            self.tool_box.addItem(f"{meta['name']} — {meta['desc']}", ("wyrm", meta["key"]))
+            self.tool_box.setItemData(self.tool_box.count() - 1, f"{meta['name']} — {meta['desc']}",
+                                      Qt.ItemDataRole.ToolTipRole)
+        if self._pd_tools:   # only the ProjectDiscovery tools installed on this machine are offered (like nmap)
+            _group("— ProjectDiscovery (installed) —")
+            for t in self._pd_tools:
+                label = f"{t.name} — {t.desc}"
+                self.tool_box.addItem(label, ("pd", t.key))
+                self.tool_box.setItemData(self.tool_box.count() - 1, label, Qt.ItemDataRole.ToolTipRole)
+        self.tool_box.setCurrentIndex(1)   # first real tool, past the leading group header
+        self.tool_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        tl.addWidget(self.tool_box, 1)
+        # Run + Stop live in one holder widget, so when the row wraps on a narrow dock the pair always stays
+        # together on the same line instead of Run and Stop landing in different places.
+        self.tool_run = QPushButton("Run")
+        self.tool_run.setObjectName("Primary")
+        self.tool_run.clicked.connect(self.run_tool)
+        self.tool_stop = QPushButton("Stop")
+        self.tool_stop.setEnabled(False)
+        self.tool_stop.clicked.connect(self._stop_active)
+        runstop = QWidget()
+        rs = QHBoxLayout(runstop)
+        rs.setContentsMargins(0, 0, 0, 0)
+        rs.setSpacing(6)
+        rs.addWidget(self.tool_run)
+        rs.addWidget(self.tool_stop)
+        tl.addWidget(runstop)
+        v.addLayout(tl)
+        # the drop-down truncates; spell out what the chosen tool does, what it needs, and whether it touches the
+        # target, so picking among many tools doesn't depend on hovering
+        self.tool_info = QLabel(objectName="Muted")
+        self.tool_info.setWordWrap(True)
+        self.tool_info.setTextFormat(Qt.TextFormat.RichText)
+        v.addWidget(self.tool_info)
         self._wt_running = False
         self._wt_stop_flag = False
-        self.wt_box.currentIndexChanged.connect(lambda _i: self._wtool_describe())
-        self._wtool_describe()
+        self._scanning = False
+        self._active_stopper = None
+        self.tool_box.currentIndexChanged.connect(lambda _i: self._describe_tool())
+        self._describe_tool()
 
         split = QSplitter(Qt.Orientation.Vertical)
         self.tree = QTreeWidget()
@@ -287,13 +282,37 @@ class ScannerTab(QWidget):
             return False
         return True
 
+    # ---------------------------------------------------------------- one-scan-at-a-time lock
+    def _set_scanning(self, on: bool, stopper=None):
+        """Lock or unlock every scan trigger so only one scan runs at a time. ``stopper`` is the callback the one
+        shared Stop button invokes (None for quick checks that finish on their own and can't be cancelled)."""
+        self._scanning = on
+        self._active_stopper = stopper if on else None
+        for b in self._scan_buttons:
+            b.setEnabled(not on)
+        self.tool_box.setEnabled(not on)
+        self.tool_run.setEnabled(not on)
+        self.tool_stop.setEnabled(bool(on and stopper))
+
+    def _busy_start(self, label: str, stopper=None):
+        self.busy.start(label)
+        self._set_scanning(True, stopper)
+
+    def _busy_stop(self):
+        self.busy.stop()
+        self._set_scanning(False)
+
+    def _stop_active(self):
+        if self._active_stopper:
+            self._active_stopper()
+
     # ---------------------------------------------------------------- checks
     def _run(self, label, fn, render):
-        self.busy.start(f"{label}…")
+        self._busy_start(f"{label}…")
         self.status.setText(f"{label}…")
 
         def done(ok, res):
-            self.busy.stop()
+            self._busy_stop()
             if ok:
                 render(res)
             else:
@@ -367,17 +386,40 @@ class ScannerTab(QWidget):
         self._run("CORS test", lambda: webchecks.cors_test(url, px, verify), render)
 
     # ---------------------------------------------------------------- ProjectDiscovery tools (streamed)
-    def _pd_describe(self):
-        t = pdtools.TOOLS_BY_KEY.get(self.pd_box.currentData())
-        if t is None:
-            self.pd_info.setText("")
-            return
-        self.pd_info.setText(pd_summary(t))
+    # ---------------------------------------------------------------- unified Tools runner (dispatch by kind)
+    def _selected_tool(self):
+        """(kind, key) for the chosen tool, or None when a group header is somehow selected."""
+        data = self.tool_box.currentData()
+        return data if isinstance(data, tuple) else None
 
-    def run_pd(self):
+    def _describe_tool(self):
+        sel = self._selected_tool()
+        if sel is None:
+            self.tool_info.setText("")
+            return
+        kind, key = sel
+        if kind == "wyrm":
+            self.tool_info.setText(self._wtool_desc_html(WYRM_TOOLS_BY_KEY.get(key)))
+        else:
+            t = pdtools.TOOLS_BY_KEY.get(key)
+            self.tool_info.setText(pd_summary(t) if t else "")
+
+    def run_tool(self):
+        if self._scanning:
+            return
+        sel = self._selected_tool()
+        if sel is None:
+            return
+        kind, key = sel
+        if kind == "wyrm":
+            self.run_wtool(key)
+        else:
+            self.run_pd(key)
+
+    def run_pd(self, key):
         if self._pd_running:
             return
-        tool = pdtools.TOOLS_BY_KEY[self.pd_box.currentData()]
+        tool = pdtools.TOOLS_BY_KEY[key]
         if not self.target.text().strip():
             self.use_current()
         try:  # domain / URL / host:port / IP / CIDR / ASN -> exactly what this tool needs
@@ -389,9 +431,7 @@ class ScannerTab(QWidget):
             return
         self._clear_results()
         self._pd_running = True
-        self.pd_run.setEnabled(False)
-        self.pd_stop.setEnabled(True)
-        self.busy.start(f"{tool.name} running…")
+        self._busy_start(f"{tool.name} running…", self._stop_pd)
         shown = target.replace("?//", "") if target.startswith("?//") else target
         self.status.setText(f"Running {tool.name} on {shown} …")
         self._pd_count = 0
@@ -403,9 +443,7 @@ class ScannerTab(QWidget):
             pdtools.check_scope(tool, target, scope)
         except pdtools.OutOfScope as e:
             self._pd_running = False
-            self.pd_run.setEnabled(True)
-            self.pd_stop.setEnabled(False)
-            self.busy.stop()
+            self._busy_stop()
             self.status.setText(str(e))
             return
 
@@ -428,10 +466,7 @@ class ScannerTab(QWidget):
 
     def _on_pd_done(self, ok, res):
         self._pd_running = False
-        self.busy.stop()
-        if hasattr(self, "pd_run"):
-            self.pd_run.setEnabled(True)
-            self.pd_stop.setEnabled(False)
+        self._busy_stop()
         n = getattr(self, "_pd_count", 0)
         if not ok:
             self.status.setText(f"Tool failed: {res}")
@@ -441,25 +476,20 @@ class ScannerTab(QWidget):
 
     def _stop_pd(self):
         self._pd_stop_flag = True   # the worker kills the subprocess at the next line; _on_pd_done resets the UI
-        self.pd_stop.setEnabled(False)
+        self.tool_stop.setEnabled(False)
         self.status.setText("Stopping…")
 
     # ---------------------------------------------------------------- Wyrm's own advanced tools
-    def _wtool_module(self):
-        return WYRM_TOOLS_BY_KEY.get(self.wt_box.currentData())
-
-    def _wtool_describe(self):
-        m = self._wtool_module()
+    def _wtool_desc_html(self, m) -> str:
         if m is None:
-            self.wt_info.setText("")
-            return
+            return ""
         meta = m.META
         badge = ("<span style='color:#da1e28'><b>Contacts the target</b></span> (in-scope targets only)"
                  if meta["active"] else
                  "<span style='color:#24a148'><b>Passive</b></span> (public sources only)")
         hint = {"domain": "a domain (example.com)", "url": "a URL", "host": "a host (optionally host:port)",
                 "hosts": "one or more hosts (one per line, or comma/space separated)"}.get(meta["takes"], meta["takes"])
-        self.wt_info.setText(f"<b>{escape(meta['name'])}</b> — {escape(meta['desc'])}<br>Enter {escape(hint)} · {badge}")
+        return f"<b>{escape(meta['name'])}</b> — {escape(meta['desc'])}<br>Enter {escape(hint)} · {badge}"
 
     def _wtool_hosts(self, mod, target: str) -> list[str]:
         """The host(s) the tool will contact (for scope-gating). [] for passive tools."""
@@ -472,10 +502,10 @@ class ScannerTab(QWidget):
                 return []
         return [self._host()]
 
-    def run_wtool(self):
+    def run_wtool(self, key):
         if self._wt_running:
             return
-        mod = self._wtool_module()
+        mod = WYRM_TOOLS_BY_KEY.get(key)
         if mod is None:
             return
         if not self.target.text().strip():
@@ -505,9 +535,7 @@ class ScannerTab(QWidget):
         self._clear_results()
         self._wt_running = True
         self._wt_stop_flag = False
-        self.wt_run.setEnabled(False)
-        self.wt_stop.setEnabled(True)
-        self.busy.start(f"{meta['name']} running…")
+        self._busy_start(f"{meta['name']} running…", self._stop_wtool)
         self.status.setText(f"{meta['name']} running…")
 
         def work():
@@ -520,9 +548,7 @@ class ScannerTab(QWidget):
 
     def _wtool_done(self, ok, res):
         self._wt_running = False
-        self.wt_run.setEnabled(True)
-        self.wt_stop.setEnabled(False)
-        self.busy.stop()
+        self._busy_stop()
         if not ok:
             self.status.setText(f"Tool failed: {res}")
             return
@@ -538,7 +564,7 @@ class ScannerTab(QWidget):
 
     def _stop_wtool(self):
         self._wt_stop_flag = True
-        self.wt_stop.setEnabled(False)
+        self.tool_stop.setEnabled(False)
         self.status.setText("Stopping…")
 
     def clickjacking(self):
@@ -620,7 +646,7 @@ class ScannerTab(QWidget):
 
             def with_fp(ok, fp):
                 if not ok:
-                    self.busy.stop()
+                    self._busy_stop()
                     self.status.setText(f"Technology detection failed: {fp}")
                     return
                 self.win._tech_fp = fp
@@ -640,11 +666,11 @@ class ScannerTab(QWidget):
                             "tech": [(f["name"], f["version"]) for f in found],
                             "cats": {f["name"]: ", ".join(f["categories"]) for f in found},
                             "icons": {f["name"]: f["icon"] for f in found if f.get("icon")}}
-                self.busy.stop()
+                self._busy_stop()
                 self._run("Matching technologies", work, render)
 
             fp = getattr(self.win, "_tech_fp", None)
-            self.busy.start("Detecting technologies on this page…")
+            self._busy_start("Detecting technologies on this page…")
             self.status.setText("Detecting technologies on this page…")
             if fp is not None:
                 with_fp(True, fp)
@@ -729,7 +755,7 @@ class ScannerTab(QWidget):
     def _js_from_dom(self, view, base, fetch_external: bool):
         """Read scripts from the live same-origin tab. External scripts are fetched only when in scope."""
         px, verify = self.win.proxies(), self.win.verify_tls()
-        self.busy.start("Reading page scripts…")
+        self._busy_start("Reading page scripts…")
         self.status.setText("JS recon: reading the page's scripts…")
         js = ("(function(){var s=document.getElementsByTagName('script'),src=[],inl=[];"
               "for(var i=0;i<s.length;i++){if(s[i].src)src.push(s[i].src);"
@@ -765,7 +791,7 @@ class ScannerTab(QWidget):
     def _js_from_fetch(self, base):
         """Download the target page (a different origin than the open tab) and scan its scripts — in scope only."""
         px, verify = self.win.proxies(), self.win.verify_tls()
-        self.busy.start("Fetching target scripts…")
+        self._busy_start("Fetching target scripts…")
         self.status.setText("JS recon: fetching the target page…")
 
         def work():

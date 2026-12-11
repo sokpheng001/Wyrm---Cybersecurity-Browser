@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Cleaner Scanner, one scan at a time.** The separate "ProjectDiscovery" and "Wyrm tools" rows (each with its
+  own Run/Stop) are now a single grouped **Tools** list with one Run/Stop, so you can't accidentally start two
+  scans at once — starting any scan locks every other trigger until it finishes. The whole panel also reflows
+  when you resize the dock: the quick checks wrap 3 → 2 → 1 per line, and the Run/Stop pair always stays
+  together on one line instead of splitting apart.
 - **Client-ready reports.** Findings → **Export report…** now produces a one-click **PDF** (rendered by Wyrm —
   no "open the HTML and print" step), alongside HTML, Markdown, JSON, CSV and SARIF. The PDF/HTML/Markdown
   reports now lead with a confidential cover (engagement, assessment window, classification), an **executive

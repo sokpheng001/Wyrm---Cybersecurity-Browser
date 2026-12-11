@@ -215,13 +215,14 @@ DOCS: dict[str, dict] = {
             "<b>Clickjacking test</b> or <b>Framing proof-of-concept</b>.",
             "If nmap is installed, <b>Use nmap</b> is ticked; tick <b>Service versions (-sV)</b> to identify "
             "the software on each open port (slower).",
-            "Pick a built-in <b>Wyrm tool</b> and click <b>Run</b>: <b>TLS / SSL audit</b> (weak protocols and "
-            "ciphers, certificate and HSTS problems), <b>Email spoofing posture</b> (SPF / DMARC / DKIM, passive "
-            "DNS only), <b>Subdomain takeover</b> (dangling CNAMEs to unclaimed services — paste several hosts), "
-            "and <b>Content discovery</b> (common hidden paths: admin, backups, config, API). These need nothing "
-            "installed.",
-            "To run a ProjectDiscovery tool, pick it in the <b>ProjectDiscovery</b> list (the text under it says "
-            "what it does and whether it touches the target), click <b>Run</b>, and <b>Stop</b> to cancel.",
+            "Pick a tool from the single <b>Tools</b> list and click <b>Run</b> (one scan at a time; "
+            "<b>Stop</b> cancels it). The list is grouped: Wyrm's built-in tools (nothing to install) — "
+            "<b>TLS / SSL audit</b> (weak protocols and ciphers, certificate and HSTS problems), <b>Email "
+            "spoofing posture</b> (SPF / DMARC / DKIM, passive DNS only), <b>Subdomain takeover</b> (dangling "
+            "CNAMEs to unclaimed services — paste several hosts) and <b>Content discovery</b> (common hidden "
+            "paths: admin, backups, config, API) — followed by any <b>ProjectDiscovery</b> tools installed on "
+            "your computer. The text under the list says what the chosen tool does and whether it touches the "
+            "target.",
             "Select a result to read its detail; click <b>Add to findings</b> to record it.",
         ],
         "tips": [
