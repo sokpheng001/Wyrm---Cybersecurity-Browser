@@ -226,7 +226,7 @@ def assess(manifest: dict) -> tuple[str, list[str]]:
     if all_sites:
         risks.append("Read and change all your data on every website you visit")
     elif hosts:
-        shown = sorted({re.sub(r"^\*?:?/*|/\*$", "", h) for h in hosts})[:5]
+        shown = sorted({re.sub(r"(?:^\*?:?/*|/\*$)", "", h) for h in hosts})[:5]
         risks.append("Read and change your data on: " + ", ".join(shown) + (" ..." if len(hosts) > 5 else ""))
     seen = set()
     for p in perms:
