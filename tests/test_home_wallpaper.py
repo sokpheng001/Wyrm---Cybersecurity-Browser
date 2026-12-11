@@ -57,8 +57,23 @@ def test_sunny_sky_lifts_the_legibility_scrim_for_brightness():
     assert "body.hasbg.bg-daylight::after" in html       # the lighter scrim rule exists
     # a non-sky live wallpaper must not keep the daylight scrim lifted
     other = _home("aurora")
-    assert "classList.remove('bg-daylight')" in other
+    assert "classList.remove('bg-daylight','bg-light')" in other
     assert "classList.toggle('bg-daylight'" not in other
+
+
+def test_wyrm_light_wallpaper_is_offered_with_dark_text_for_a_white_backdrop():
+    # the white Wyrm wallpaper lifts the dark scrim (.bg-light) and must flip the start-page text to dark,
+    # or white-on-white text would be invisible
+    assert "wyrmlight" in pages.ANIM_SCENES
+    assert pages.ANIM_SCENES["wyrmlight"] == "Wyrm light"
+    assert "wyrmlight" in pages.SCENE_THUMBS
+    js = pages._anim_js("wyrmlight")
+    assert "bg-light" in js                                  # the scene lifts the dark scrim
+    assert "'WYRM'" in js                                    # same wordmark as Wyrm
+    html = _home("wyrmlight")
+    assert "body.hasbg.bg-light::after" in html              # a light scrim, not the dark one
+    assert "body.hasbg.bg-light .wordmark" in html           # dark page text on the white backdrop
+    assert ".bg-light .infobar .wx" in html                  # weather chip flipped to dark-on-light too
 
 
 def test_scrolling_does_not_force_full_repaints():

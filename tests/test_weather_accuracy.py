@@ -102,7 +102,7 @@ def test_fetch_falls_back_to_model_without_station(monkeypatch):
 
 
 @pytest.mark.parametrize("src,needle", [("ip", "internet connection"), ("device", "location service"),
-                                        ("manual", "detect your location automatically"), ("wifi", "Wi-Fi")])
+                                        ("manual", "change how you're located"), ("wifi", "Wi-Fi")])
 def test_location_tooltip_explains_the_source(src, needle):
     assert needle in pages._loc_tip({"loc_source": src})
 

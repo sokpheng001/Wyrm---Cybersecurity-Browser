@@ -28,11 +28,11 @@ def _wx_tip(wx: dict) -> str:
 def _loc_tip(wx: dict) -> str:
     """Tooltip for the start-page city: how the location was found."""
     return {"ip": "Approximate — guessed from your internet connection, which often points to your provider's "
-                  "hub city (e.g. Seoul). Click to detect your real location (allow location access when asked).",
-            "device": "Detected by your computer's location service. Click to detect again.",
-            "wifi": "Detected from nearby Wi-Fi networks. Click to detect again.",
-            "manual": "A city you chose. Click to detect your location automatically instead.",
-            }.get(wx.get("loc_source", ""), "Click to detect your location")
+                  "hub city (e.g. Seoul). Click to choose how you're located: device, internet or a specific city.",
+            "device": "Detected by your device's location service. Click to change how you're located.",
+            "wifi": "Detected from nearby Wi-Fi networks. Click to change how you're located.",
+            "manual": "A city you chose. Click to change how you're located.",
+            }.get(wx.get("loc_source", ""), "Click to choose how you're located: device, internet or a city")
 
 
 def _round_temp(c: float) -> int:
@@ -50,6 +50,7 @@ BG_SOURCES = [
 # Live wallpapers drawn by Wyrm itself (HTML5 Canvas) — original code, MIT, no third-party video/licensing.
 ANIM_SCENES = {
     "wyrm": "Wyrm",
+    "wyrmlight": "Wyrm light",
     "matrix": "Matrix rain",
     "terminal": "Terminal",
     "circuit": "Circuit board",
@@ -67,6 +68,10 @@ SCENE_THUMBS = {
              "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='42'>"
              "<path d='M12 0l12 7v14l-12 7-12-7V7z M12 28v14' fill='none' stroke='%2378a9ff' stroke-opacity='.35'/>"
              "</svg>\") 0 0/12px 21px,linear-gradient(#0b0f1a,#060810)"),
+    "wyrmlight": ("radial-gradient(at 70% 30%,rgba(15,98,254,.28),transparent 60%),"
+                  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='42'>"
+                  "<path d='M12 0l12 7v14l-12 7-12-7V7z M12 28v14' fill='none' stroke='%232850a0' stroke-opacity='.4'/>"
+                  "</svg>\") 0 0/12px 21px,linear-gradient(#f5f7fc,#e4e9f3)"),
     "aurora": ("radial-gradient(at 30% 40%,rgba(32,200,120,.55),transparent 55%),"
                "radial-gradient(at 72% 62%,rgba(130,80,255,.55),transparent 55%),#05070d"),
     "matrix": "repeating-linear-gradient(90deg,#00e676 0 1px,transparent 1px 9px),#05070d",
@@ -84,7 +89,7 @@ SCENE_THUMBS = {
 def _anim_js(scene: str) -> str:
     """Self-contained Canvas animation for the start-page background. Pauses when the tab is hidden."""
     common = """(function(){var c=document.getElementById('bgcanvas');if(!c)return;var x=c.getContext('2d');
-document.body.classList.remove('bg-daylight');  // only the bright daytime sky re-adds this (lifts the scrim)
+document.body.classList.remove('bg-daylight','bg-light');  // only the bright/light scenes re-add these (lift the dark scrim)
 var W,H,DPR=Math.min(window.devicePixelRatio||1,1.5),reinit=null;  // cap DPR: an ambient wallpaper doesn't need
 // full 2x pixel density, and 1.5x fills ~44% fewer pixels per frame on a HiDPI laptop (big GPU/battery saving)
 function vw(){return window.innerWidth||document.documentElement.clientWidth||document.body&&document.body.clientWidth||0;}
@@ -175,6 +180,35 @@ var q=glow.getContext('2d');q.globalCompositeOperation='source-over';q.clearRect
 q.globalCompositeOperation='destination-in';var m=q.createRadialGradient(gx,gy,0,gx,gy,R);
 m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=m;q.fillRect(0,0,W,H);
 x.drawImage(glow,0,0);requestAnimationFrame(frame);}frame();""",
+        # Wyrm, light: the same hexagon grid and WYRM wordmark on a soft white backdrop. It sets .bg-light so the
+        # start page lifts its dark legibility scrim and switches to dark text — a genuinely white wallpaper.
+        "wyrmlight": """document.body.classList.add('bg-light');var base=null,lit=null,glow=null,t=0,odd=false,acc='#0f62fe';
+try{var v=getComputedStyle(document.documentElement).getPropertyValue('--btn').trim();if(v)acc=v;}catch(e){}
+function rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');
+var n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255];}
+var A=rgb(acc);function ac(a){return 'rgba('+A[0]+','+A[1]+','+A[2]+','+a+')';}
+function hexes(g,r,style,lw){g.strokeStyle=style;g.lineWidth=lw;g.beginPath();
+var w=Math.sqrt(3)*r,h=1.5*r;for(var row=-1;row*h<H+r*2;row++){for(var col=-1;col*w<W+w;col++){
+var cx=col*w+(row%2?w/2:0),cy=row*h;for(var k=0;k<6;k++){var an=Math.PI/180*(60*k-30),px=cx+r*Math.cos(an),py=cy+r*Math.sin(an);
+if(k===0)g.moveTo(px,py);else g.lineTo(px,py);}g.closePath();}}g.stroke();}
+function mk(){var o=document.createElement('canvas');o.width=W;o.height=H;return o;}
+reinit=function(){if(!W||!H)return;var r=Math.max(26,Math.min(W,H)/26);
+base=mk();var b=base.getContext('2d');var g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f5f7fc');g.addColorStop(1,'#e4e9f3');
+b.fillStyle=g;b.fillRect(0,0,W,H);var rg=b.createRadialGradient(W*0.78,H*0.12,0,W*0.78,H*0.12,Math.max(W,H)*0.7);
+rg.addColorStop(0,ac(0.16));rg.addColorStop(1,ac(0));b.fillStyle=rg;b.fillRect(0,0,W,H);
+hexes(b,r,'rgba(40,70,130,0.09)',DPR);
+var fs=Math.min(W*0.24,H*0.36);b.font='600 '+fs+'px "IBM Plex Sans","Helvetica Neue",Arial,sans-serif';
+try{b.letterSpacing=(fs*0.06)+'px';}catch(e){}b.textAlign='center';b.textBaseline='alphabetic';
+var ty=H-fs*0.1,fg=b.createLinearGradient(0,ty-fs*0.75,0,ty);fg.addColorStop(0,ac(0.62));fg.addColorStop(1,ac(0.14));
+b.fillStyle=fg;b.fillText('WYRM',W/2,ty);b.strokeStyle=ac(0.72);b.lineWidth=Math.max(1.2,1.2*DPR);b.strokeText('WYRM',W/2,ty);
+lit=mk();hexes(lit.getContext('2d'),r,ac(0.6),1.4*DPR);glow=mk();};
+reinit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){reinit();});
+function frame(){if(!run)return;odd=!odd;if(odd||!base){requestAnimationFrame(frame);return;}t+=0.008;
+x.drawImage(base,0,0);var gx=W*(0.5+0.42*Math.sin(t*0.7)),gy=H*(0.45+0.3*Math.sin(t*0.45+1.3)),R=Math.max(W,H)*0.28;
+var q=glow.getContext('2d');q.globalCompositeOperation='source-over';q.clearRect(0,0,W,H);q.drawImage(lit,0,0);
+q.globalCompositeOperation='destination-in';var m=q.createRadialGradient(gx,gy,0,gx,gy,R);
+m.addColorStop(0,'rgba(0,0,0,1)');m.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=m;q.fillRect(0,0,W,H);
+x.drawImage(glow,0,0);requestAnimationFrame(frame);}frame();""",
         "aurora": """var t=0;function frame(){if(!run)return;t+=0.003;
 var g=x.createLinearGradient(0,0,W,H);
 function col(p,a){return 'rgba('+Math.round(20+40*Math.sin(t+p))+','+Math.round(60+120*Math.sin(t*1.3+p))+','+Math.round(120+120*Math.sin(t*0.7+p))+','+a+')';}
@@ -195,8 +229,8 @@ for(var i=0;i<n;i++){var a=p[i];a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(
 for(var j=i+1;j<n;j++){var b=p[j],dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy,m=(140*DPR)*(140*DPR);
 if(d<m){x.strokeStyle='rgba(69,137,255,'+(0.5*(1-d/m))+')';x.lineWidth=DPR;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();}}
 x.fillStyle='#78a9ff';x.beginPath();x.arc(a.x,a.y,1.6*DPR,0,7);x.fill();}requestAnimationFrame(frame);}frame();""",
-        "starfield": """var n=400,s=[];for(var i=0;i<n;i++)s.push({x:(Math.random()-0.5)*W,y:(Math.random()-0.5)*H,z:Math.random()*W});
-function frame(){if(!run)return;x.fillStyle='#04060a';x.fillRect(0,0,W,H);x.save();x.translate(W/2,H/2);
+        "starfield": """var n=400,s=[];reinit=function(){s=[];for(var i=0;i<n;i++)s.push({x:(Math.random()-0.5)*W,y:(Math.random()-0.5)*H,z:Math.random()*W||1});};reinit();
+function frame(){if(!run)return;x.fillStyle='#04060a';x.fillRect(0,0,W,H);if(!W||!H){requestAnimationFrame(frame);return;}x.save();x.translate(W/2,H/2);
 for(var i=0;i<n;i++){var o=s[i];o.z-=2.2*DPR;if(o.z<1){o.z=W;o.x=(Math.random()-0.5)*W;o.y=(Math.random()-0.5)*H;}
 var k=W/o.z,sx=o.x*k,sy=o.y*k,r=(1-o.z/W)*2.2*DPR;x.fillStyle='rgba(200,225,255,'+(1-o.z/W)+')';
 x.beginPath();x.arc(sx,sy,r,0,7);x.fill();}x.restore();requestAnimationFrame(frame);}frame();""",
@@ -669,6 +703,26 @@ body.hasbg::after{content:"";position:fixed;inset:0;z-index:-1;
 /* bright sunny daytime sky: the live scene sets .bg-daylight so the legibility scrim lifts and the blue shows
    through (white page text keeps its own text-shadow; cards carry their own translucent backing) */
 body.hasbg.bg-daylight::after{background:linear-gradient(180deg,rgba(8,8,14,.16),rgba(8,8,14,.40))}
+/* light wallpaper (e.g. Wyrm light): a soft light scrim and dark page text, so a white background reads white
+   and stays legible instead of being dimmed to grey by the dark scrim and showing invisible white text */
+body.hasbg.bg-light::after{background:linear-gradient(180deg,rgba(236,240,248,.28),rgba(236,240,248,.55))}
+body.hasbg.bg-light .wordmark,body.hasbg.bg-light .tagline,body.hasbg.bg-light .modeline,body.hasbg.bg-light .foot,
+body.hasbg.bg-light .credit,body.hasbg.bg-light .credit a{color:#0b1020;text-shadow:0 1px 10px rgba(255,255,255,.7)}
+body.hasbg.bg-light .infobar .clock{color:#0b1020;text-shadow:0 1px 3px rgba(255,255,255,.7)}
+body.hasbg.bg-light .infobar .date{color:rgba(11,16,32,.82);text-shadow:0 1px 3px rgba(255,255,255,.7)}
+body.hasbg.bg-light .schdr,body.hasbg.bg-light .scgrid .sclink,body.hasbg.bg-light .scgrid .scadd,
+body.hasbg.bg-light .scgrid .sct{color:#0b1020;text-shadow:0 1px 3px rgba(255,255,255,.7)}
+body.hasbg.bg-light .copy{color:#2b303a;text-shadow:0 1px 10px rgba(255,255,255,.7)}
+body.hasbg.bg-light .copy a{color:#0b1020}
+body.hasbg.bg-light .feed h2{color:#0b1020;text-shadow:0 1px 8px rgba(255,255,255,.6)}
+/* weather chip in the info bar: white text sits on a near-transparent white pill, so on a light wallpaper
+   it must flip to dark text on a lightly tinted pill or it vanishes */
+body.hasbg.bg-light .infobar .wx{color:#0b1020;background:rgba(255,255,255,.72);
+  border-color:rgba(11,16,32,.14);text-shadow:0 1px 2px rgba(255,255,255,.5)}
+body.hasbg.bg-light .infobar .wx .wxmeta,body.hasbg.bg-light .infobar .wx .feels,
+body.hasbg.bg-light .infobar .wx .dot{color:rgba(11,16,32,.78)}
+body.hasbg.bg-light .infobar .wx .loc{color:#0b1020}
+body.hasbg.bg-light .logo{filter:none}
 body.hasbg .wordmark,body.hasbg .tagline,body.hasbg .modeline,body.hasbg .foot,body.hasbg .credit{color:#f4f4f4;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 body.hasbg .logo{filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))}
 /* cards follow the theme — light & translucent in light mode, dark & translucent in dark mode */
@@ -684,7 +738,11 @@ body.hasbg .ex a{background:rgba(255,255,255,.82);color:#161616}
 :root[data-theme=dark] body.hasbg .tile .d{color:#c6c6c6}
 :root[data-theme=dark] body.hasbg .feed .nm{color:#f4f4f4}
 :root[data-theme=dark] body.hasbg .ex a{background:rgba(255,255,255,.12);color:#f4f4f4}
-body.hasbg .credit b,body.hasbg .modeline b{color:#ffffff}
+body.hasbg .credit b{color:#ffffff}
+/* the team label keeps its team colour on a wallpaper too (Blue team in blue, Red team in red),
+   lifted to brighter tones so it still reads over a dark photo/scene */
+body.hasbg .modeline b{color:#78a9ff;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+body.hasbg .modeline.red b{color:#ff8389;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 /* frosted glass over the background image/video (Carbon colours and type, softly rounded corners) */
 body.hasbg .tile,body.hasbg .feed a.cve,body.hasbg .news a.it{
   backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%);
@@ -696,6 +754,16 @@ body.hasbg .big input::placeholder{color:rgba(0,0,0,.62)}
 body.hasbg .big .mag{color:rgba(0,0,0,.62);z-index:1}   /* QA-U7: keep the magnifier above the input's backdrop */
 body.hasbg .pill,body.hasbg .ex a{backdrop-filter:blur(12px) saturate(160%);
   -webkit-backdrop-filter:blur(12px) saturate(160%);border:1px solid rgba(255,255,255,.35)}
+/* light wallpaper: the backdrop is white, so chips, status pills and example links must stay dark-on-light
+   whatever the theme — the dark-theme rules above would otherwise leave faint light text on white */
+:root body.hasbg.bg-light .pill,:root body.hasbg.bg-light .ex a{
+  background:rgba(255,255,255,.88);color:#0b1020;border:1px solid rgba(11,16,32,.14)}
+:root body.hasbg.bg-light .pill b{color:#0b1020}
+:root body.hasbg.bg-light .ex .lbl{color:#2b303a;text-shadow:0 1px 3px rgba(255,255,255,.7)}
+:root body.hasbg.bg-light .credit b{color:#0b1020}
+/* on the white wallpaper the team label stays team-coloured, in the darker tones that read on white */
+:root body.hasbg.bg-light .modeline b{color:#0f62fe;text-shadow:0 1px 3px rgba(255,255,255,.7)}
+:root body.hasbg.bg-light .modeline.red b{color:#da1e28;text-shadow:0 1px 3px rgba(255,255,255,.7)}
 :root[data-theme=dark] body.hasbg .big input{background:rgba(20,20,28,.55);border:1px solid rgba(255,255,255,.18);
   color:#f4f4f4}
 :root[data-theme=dark] body.hasbg .big input::placeholder{color:rgba(255,255,255,.55)}
@@ -1624,7 +1692,10 @@ airport within 25 km) when there is a recent reading, otherwise a forecast estim
 <i>Low</i> ━●━ <i>High</i> bar, where the dot marks how warm it is now within today's range. Hover the temperature to see
 where and when it was measured. It refreshes every 15 minutes and when your computer wakes from sleep. A city shown
 with <b>≈</b> is only a guess from your internet connection (providers often route through their hub city — e.g.
-Seoul); click the city and choose <i>Detect my location</i>, and allow location access when asked. Show or hide the weather and the location
+Seoul). Click the city to choose how you're located: <b>Device location</b> (most accurate — follows your device
+in real time and upgrades the moment you turn it on), <b>Internet location</b> (approximate, no permission needed),
+or <b>a specific city</b> you type. On macOS, if device location is off or denied, use the <i>Open Location
+Settings</i> button in that dialog and <i>Allow</i> Wyrm. Show or hide the weather and the location
 separately in Customize → Start page.</li>
 </ul>
 <h3>Change the background</h3>
@@ -1636,11 +1707,12 @@ separately in Customize → Start page.</li>
 fog or a thunderstorm (it follows the weather on the start page). Clouds are drawn to look like real ones —
 soft, sunlit on top and shaded underneath — and drift slowly across the sky.</li>
 <li><b>Animated wallpapers</b> — <b>Wyrm</b> (our own: a hexagon grid and a large WYRM wordmark in your team colour —
-blue for Blue team, red for Red team — with a soft glow drifting across), plus a hacker set: <b>Matrix rain</b>,
-<b>Terminal</b> (scrolling commands with a blinking cursor), <b>Circuit board</b> (PCB traces with travelling
-pulses), <b>Particle network</b> and <b>CRT glitch</b> (a broken-monitor look) — the last four follow your team
-colour — and Aurora and Starfield. All are drawn by Wyrm and run offline. The animation holds still for a moment
-while you scroll, so the page scrolls smoothly.</li>
+blue for Blue team, red for Red team — with a soft glow drifting across) and <b>Wyrm light</b> (the same design on a
+clean white backdrop, with the start-page text switched to dark so it stays readable), plus a hacker set:
+<b>Matrix rain</b>, <b>Terminal</b> (scrolling commands with a blinking cursor), <b>Circuit board</b> (PCB traces
+with travelling pulses), <b>Particle network</b> and <b>CRT glitch</b> (a broken-monitor look) — the hacker set
+follows your team colour — and Aurora and Starfield. All are drawn by Wyrm and run offline. The animation holds
+still for a moment while you scroll, so the page scrolls smoothly.</li>
 <li><b>Upload from device</b> — your own JPG, PNG, WebP or GIF (up to 25 MB, kept only on this computer).</li>
 <li><b>Gradients</b> — vibrant multi-colour and mesh gradients.</li>
 <li><b>Colors</b> — eight color themes, or <b>No background</b> for the plain light/dark look.</li>

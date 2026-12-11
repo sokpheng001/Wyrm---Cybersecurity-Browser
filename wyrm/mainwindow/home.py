@@ -946,15 +946,39 @@ class HomeMixin:
 
     WEATHER_MAX_AGE = 15 * 60   # seconds
 
+    def _device_location_ready(self) -> bool:
+        """True if the OS device location service could return a precise fix right now — so an IP guess can be
+        upgraded to your real location (we use the free device service; no paid signing involved)."""
+        if not self.settings.value("home/weather_os", True, type=bool):
+            return False
+        if sys.platform == "darwin":
+            from .. import maclocation
+            return maclocation.usable()        # services on and Wyrm not denied (prompts if never asked)
+        return True                            # Windows / Linux: Wi-Fi positioning / Qt Positioning, no prompt
+
+    def _device_location_blocked(self) -> bool:
+        """macOS Location Services is off, or Wyrm was denied, so no automatic precise fix is possible until the
+        user turns it on — the case where we should nudge them to enable it."""
+        if not self.settings.value("home/weather_os", True, type=bool):
+            return False
+        if sys.platform == "darwin":
+            from .. import maclocation
+            return maclocation.available() and not maclocation.usable()
+        return False
+
     def _refresh_weather_if_stale(self):
         """Re-fetch the weather when the shown reading is older than 15 minutes (wall clock, so time asleep counts).
         Also retries when there's no reading yet (the startup fetch failed). Reuses the known location (manual
-        city / OS fix / IP)."""
+        city / OS fix / IP). And if we're only showing an IP guess while the device location service is now
+        available — the user may have just turned it on — re-locate right away so it takes effect at once."""
         import time as _time
         if self.ephemeral or getattr(self, "tor", None) or not self._wx_enabled():
             return
         at = getattr(self, "_weather_at", 0.0)
-        if (not at or _time.time() - at >= self.WEATHER_MAX_AGE) and not getattr(self, "_wx_fetching", False):
+        stale = not at or _time.time() - at >= self.WEATHER_MAX_AGE
+        ip_guess = (getattr(self, "_weather", None) or {}).get("loc_source") == "ip" and not self._weather_place()
+        upgrade = ip_guess and self._device_location_ready()   # device location just became available: use it now
+        if (stale or upgrade) and not getattr(self, "_wx_fetching", False):
             self._start_weather()   # re-locate too (OS fix if allowed), so a laptop that moved city follows you
 
     def _fetch_weather(self):
@@ -967,71 +991,107 @@ class HomeMixin:
         self._wx_fetching = True
         self.runner.run(lambda: homeinfo.fetch(self.proxies(), self.verify_tls(), place), self._weather_ready)
 
+    def _location_method(self) -> str:
+        """Which source the weather location currently uses: 'city' (pinned), 'internet' (IP), or 'device'."""
+        if self._weather_place():
+            return "city"
+        if not self.settings.value("home/weather_os", True, type=bool):
+            return "internet"
+        return "device"
+
     def _set_weather_place(self):
-        """Clicking the city: Wyrm detects your location automatically (OS location service, then nearby Wi-Fi);
-        choosing a city by name is only an override for when that isn't possible (e.g. browsing through a VPN)."""
+        """Clicking the city opens the location-source picker: device location (precise, asks permission),
+        internet location (approximate, no permission), or a specific city — all free, the user's choice."""
         from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
         denied = False
         if sys.platform == "darwin":
             from .. import maclocation
             denied = maclocation.available() and not maclocation.usable()
-        w = getattr(self, "_weather", None) or {}
-        if denied:
-            title = "Location access is off for Wyrm Browser"
-            body = ("Turn on Wyrm Browser in System Settings → Privacy & Security → Location Services, then click "
-                    "Detect my location. Until then the city is only a guess from your internet connection.")
-        else:
-            title = "Wyrm finds your location automatically"
-            body = ("It uses your computer's location service, or nearby Wi-Fi networks — no typing needed."
-                    + (" Right now it's only a guess from your internet connection."
-                       if w.get("loc_source") == "ip" else ""))
+        cur = self._location_method()
         dlg = QDialog(self)
-        dlg.setWindowTitle("Your location")
-        dlg.setMinimumWidth(520)
+        dlg.setWindowTitle("Location for weather")
+        dlg.setMinimumWidth(540)
         v = QVBoxLayout(dlg)
         v.setContentsMargins(22, 20, 22, 18)
         v.setSpacing(8)
-        t = QLabel(title)
+        t = QLabel("How should Wyrm find your location?")
         t.setStyleSheet("font-size:15px;font-weight:600")
         v.addWidget(t)
-        msg = QLabel(body)
-        msg.setWordWrap(True)
-        v.addWidget(msg)
-        v.addSpacing(10)
+
+        result = {"do": None}
+
+        def option(key, title, subtitle):
+            b = QPushButton()
+            b.setCheckable(False)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("QPushButton{text-align:left;padding:10px 12px}")
+            mark = "  ✓ current" if cur == key else ""
+            b.setText(title + mark)
+            b.setToolTip(subtitle)
+            lab = QLabel(subtitle)
+            lab.setWordWrap(True)
+            lab.setObjectName("Muted")
+            lab.setContentsMargins(12, 0, 0, 2)
+            b.clicked.connect(lambda _c=False, k=key: (result.__setitem__("do", k), dlg.accept()))
+            v.addWidget(b)
+            v.addWidget(lab)
+            return b
+
+        option("device", "Device location — most accurate",
+               "Uses your computer's Location Services, like a phone's weather app. Wyrm asks your permission the "
+               "first time. Free; nothing is stored.")
+        option("internet", "Internet location — approximate",
+               "Estimated from your internet connection. No permission needed, but it can show your provider's "
+               "city rather than yours.")
+        option("city", "A specific city",
+               "Pick a city by name — best when you browse through a VPN or want a fixed place.")
+        if denied:
+            note = QLabel("Location access is off for Wyrm Browser. To use device location, turn on Wyrm Browser in "
+                          "System Settings → Privacy &amp; Security → Location Services.")
+            note.setWordWrap(True)
+            note.setStyleSheet("color:#da1e28")
+            v.addWidget(note)
+        v.addSpacing(8)
         row = QHBoxLayout()
-        row.setSpacing(8)
-        # buttons: the override on the left (quiet), Cancel + the main action together on the right — Cancel is
-        # never stranded in the middle of the row
-        choose = QPushButton("Choose a city instead…")
-        choose.setFlat(True)
-        choose.setCursor(Qt.CursorShape.PointingHandCursor)
-        row.addWidget(choose)
         row.addStretch(1)
         settings_btn = None
         if denied:
             settings_btn = QPushButton("Open Location Settings")
+            settings_btn.clicked.connect(lambda: (result.__setitem__("do", "settings"), dlg.accept()))
             row.addWidget(settings_btn)
         cancel = QPushButton("Cancel")
-        row.addWidget(cancel)
-        detect = QPushButton("Detect my location", objectName="Primary")
-        detect.setDefault(True)
-        row.addWidget(detect)
-        v.addLayout(row)
-        result = {"do": None}
-        for btn, what in ((choose, "choose"), (detect, "detect"), (settings_btn, "settings")):
-            if btn is not None:
-                btn.clicked.connect(lambda _c=False, wh=what: (result.__setitem__("do", wh), dlg.accept()))
         cancel.clicked.connect(dlg.reject)
+        row.addWidget(cancel)
+        v.addLayout(row)
         dlg.exec()
-        if result["do"] == "detect":
-            self._clear_weather_place()
+        if result["do"] == "device":
+            self._use_device_location()
+        elif result["do"] == "internet":
+            self._use_internet_location()
+        elif result["do"] == "city":
+            self._type_weather_place()
         elif result["do"] == "settings":
             from PySide6.QtCore import QUrl
             from PySide6.QtGui import QDesktopServices
             QDesktopServices.openUrl(QUrl(
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices"))
-        elif result["do"] == "choose":
-            self._type_weather_place()
+
+    def _use_device_location(self):
+        """Switch to the device's Location Services (precise). Clears any pinned city and re-detects, which
+        triggers the OS 'Allow location' prompt the first time."""
+        self.settings.setValue("home/weather_os", True)
+        self.settings.sync()
+        self._clear_weather_place()
+
+    def _use_internet_location(self):
+        """Switch to approximate internet (IP) location — no permission needed."""
+        self.settings.setValue("home/weather_os", False)
+        self.settings.remove("home/weather_place")
+        self.settings.sync()
+        self._weather = None
+        self._geo_place = None
+        self.toast("Using your internet location (approximate)…", 4000)
+        self._start_weather()
 
     def _type_weather_place(self):
         """Override: ask for a city, then let the user pick the exact match (region + country)."""
@@ -1101,3 +1161,10 @@ class HomeMixin:
                 scene_changed = (self.settings.value("home/bg_mode", "", type=str) == "weather"
                                  and (prev.get("code"), prev.get("is_day")) != (result.get("code"), result.get("is_day")))
                 self._refresh_home_pages(full=scene_changed)
+            # The reading is only an IP guess and the device location service is off / denied: nudge the user once
+            # to turn it on, since that free service is what makes the weather accurate (like a phone's weather app).
+            if (result.get("loc_source") == "ip" and not self._weather_place()
+                    and self._device_location_blocked() and not getattr(self, "_loc_nudged", False)):
+                self._loc_nudged = True
+                self.toast("Weather is approximate. Turn on Location Services for Wyrm Browser — click the city on "
+                           "the start page, then Open Location Settings — for accurate local weather.", 9000)

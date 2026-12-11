@@ -79,7 +79,8 @@
   Windows).
 - **Customize the start page** — rotating cybersecurity wallpapers, a live-weather wallpaper (natural, softly lit
   clouds that drift slowly; rain, snow, fog, storms, and a bright sunny sky that follows the time of day), animated
-  wallpapers (**Wyrm**, our own hexagon grid and WYRM wordmark; hacker scenes — **Terminal**, **Circuit board**,
+  wallpapers (**Wyrm**, our own hexagon grid and WYRM wordmark, in a dark or a clean white **Wyrm light** version
+  with the page text switched to dark so it stays readable; hacker scenes — **Terminal**, **Circuit board**,
   **Particle network**, **Matrix** and **CRT glitch**, which follow your team colour — plus **Aurora** and
   **Starfield**), gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
   tiles (a site appears once you've opened it on 3 different days in the last 90 days; several pages in one
@@ -91,8 +92,11 @@
   randomised networks skipped), else a cross-checked IP lookup, with the temperature **measured** at the nearest official weather
   station (airport METAR within 25 km) when a recent reading exists, else a forecast estimate — the actual air
   temperature, not "feels like". Hover it to see where and when it was measured; refreshed every 15 minutes, on
-  wake, and re-located as you move. A city marked **≈** is an IP guess (often the provider's hub city): allow
-  location access, or click the city → *Detect my location* (*Choose a city instead* stays for VPNs). Show/hide weather and location in Customize → Start page.
+  wake, and re-located as you move. A city marked **≈** is an IP guess (often the provider's hub city). Click the
+  city to pick how you're located: **Device location** (most accurate — follows your device in real time, upgrading
+  automatically the moment you turn it on), **Internet location** (approximate, from your connection, no permission
+  needed), or **a specific city** you type. On macOS, if the device option is off or denied the card offers a
+  one-click **Open Location Settings**. Show/hide weather and location in Customize → Start page.
 - **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
   **Update** button (top-right) appears soon after a newer release is published — Wyrm checks at startup, every
   30 minutes, and when you switch back to it (at most every 10 minutes). If an update waits **2 days**, Wyrm asks

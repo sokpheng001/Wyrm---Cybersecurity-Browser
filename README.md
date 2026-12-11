@@ -122,8 +122,9 @@ Highlights:
 - **Browsing** — Shields (ads, trackers, malware, phishing), HTTPS-Only, encrypted DNS, private and Tor windows,
   your tabs reopen on the next start (or start fresh), command palette (`Ctrl+K`), reader mode, picture in
   picture and YouTube background play, colour and
-  vertical tabs, a certificate viewer, and a start page with security news, the CISA KEV feed, live weather and
-  most-visited sites.
+  vertical tabs, a certificate viewer, and a start page with security news, the CISA KEV feed, live weather
+  (located automatically, or choose device / internet / a specific city), custom wallpapers (including our own
+  **Wyrm** scene in dark or white) and most-visited sites.
 - **Security testing** — engagements with scope and isolated sessions (switching keeps your tabs), an
   intercepting HTTPS proxy, recon, an active + passive scanner (injection, GraphQL, JWT, CORS, cache
   poisoning/deception, Next.js CVE-2025-29927, CSP bypass, secrets and more), built-in TLS/SSL audit, email

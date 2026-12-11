@@ -6,6 +6,16 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Wyrm light wallpaper (white).** Customize → Background adds **Wyrm light** — the same hexagon grid and WYRM
+  wordmark as our Wyrm wallpaper, on a clean white backdrop. The start-page text (title, clock, chips, status
+  pills, weather card and shortcuts) switches to dark so nothing is white-on-white. The **Blue team / Red team**
+  label now keeps its team colour on every wallpaper — blue for Blue team, red for Red team.
+- **Choose how you're located.** Click the city on the start page to pick: **Device location** (most accurate —
+  follows your device in real time and upgrades the moment you turn it on), **Internet location** (approximate,
+  from your connection, no permission needed), or **a specific city**. When the weather is only an IP guess, Wyrm
+  nudges you once to turn on Location Services, and on macOS offers a one-click **Open Location Settings**.
+- **Fixed the Starfield wallpaper.** It no longer renders blank when the window opens — the stars are rebuilt once
+  the canvas has real dimensions.
 - **Cleaner Scanner, one scan at a time.** The separate "ProjectDiscovery" and "Wyrm tools" rows (each with its
   own Run/Stop) are now a single grouped **Tools** list with one Run/Stop, so you can't accidentally start two
   scans at once — starting any scan locks every other trigger until it finishes. The whole panel also reflows
