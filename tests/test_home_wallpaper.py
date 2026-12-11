@@ -32,6 +32,35 @@ def test_wyrm_wallpaper_is_offered_first_with_its_own_thumbnail():
     assert "--btn" in html   # wordmark, team-colour accent
 
 
+def test_hacker_scenes_are_offered_with_thumbnails():
+    for key in ("matrix", "terminal", "circuit", "network", "glitch"):
+        assert key in pages.ANIM_SCENES, key
+        assert key in pages.SCENE_THUMBS, key
+
+
+@pytest.mark.parametrize("scene", ["terminal", "circuit", "glitch"])
+def test_new_hacker_scene_generates_a_canvas_loop(scene):
+    html = _home(scene)
+    assert "id='bgcanvas'" in html
+    js = pages._anim_js(scene)
+    assert "function frame" in js and js.rstrip().endswith("})();")
+    assert "--btn" in js   # team-colour aware
+
+
+def test_sunny_sky_lifts_the_legibility_scrim_for_brightness():
+    # the clear-sky weather wallpaper should read as a bright blue sky at midday, not a dimmed one:
+    # the sky scene lifts the dark legibility scrim via a .bg-daylight body class while the sun is up,
+    # and only the sky scene does so (every scene clears it on start)
+    html = pages.render_home({"bg": {"mode": "weather"}, "weather": {"code": 0, "is_day": True}})
+    assert "function skf" in html                       # the dynamic clear-sky scene is what gets drawn
+    assert "classList.toggle('bg-daylight'" in html      # daytime lifts the scrim
+    assert "body.hasbg.bg-daylight::after" in html       # the lighter scrim rule exists
+    # a non-sky live wallpaper must not keep the daylight scrim lifted
+    other = _home("aurora")
+    assert "classList.remove('bg-daylight')" in other
+    assert "classList.toggle('bg-daylight'" not in other
+
+
 def test_scrolling_does_not_force_full_repaints():
     html = _home("aurora")
     assert "background-attachment:fixed" not in html            # repaints the whole screen on every scroll step

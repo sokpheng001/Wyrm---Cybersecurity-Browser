@@ -50,9 +50,12 @@ BG_SOURCES = [
 # Live wallpapers drawn by Wyrm itself (HTML5 Canvas) — original code, MIT, no third-party video/licensing.
 ANIM_SCENES = {
     "wyrm": "Wyrm",
-    "aurora": "Aurora",
     "matrix": "Matrix rain",
+    "terminal": "Terminal",
+    "circuit": "Circuit board",
     "network": "Particle network",
+    "glitch": "CRT glitch",
+    "aurora": "Aurora",
     "starfield": "Starfield",
 }
 
@@ -67,7 +70,13 @@ SCENE_THUMBS = {
     "aurora": ("radial-gradient(at 30% 40%,rgba(32,200,120,.55),transparent 55%),"
                "radial-gradient(at 72% 62%,rgba(130,80,255,.55),transparent 55%),#05070d"),
     "matrix": "repeating-linear-gradient(90deg,#00e676 0 1px,transparent 1px 9px),#05070d",
+    "terminal": ("repeating-linear-gradient(0deg,rgba(0,230,118,.14) 0 1px,transparent 1px 4px),"
+                 "linear-gradient(#071018,#05080c)"),
+    "circuit": ("linear-gradient(90deg,transparent 45%,rgba(15,98,254,.55) 45% 55%,transparent 55%),"
+                "linear-gradient(0deg,transparent 45%,rgba(15,98,254,.4) 45% 55%,transparent 55%),#06111a"),
     "network": "radial-gradient(#78a9ff 1.4px,transparent 1.6px) 0 0/15px 15px,#070b12",
+    "glitch": ("linear-gradient(0deg,transparent 38%,rgba(15,98,254,.45) 38% 46%,transparent 46%),"
+               "repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 2px,transparent 2px 4px),#0a0f14"),
     "starfield": "radial-gradient(#ffffff 1px,transparent 1.5px) 0 0/20px 20px,#04060a",
 }
 
@@ -75,6 +84,7 @@ SCENE_THUMBS = {
 def _anim_js(scene: str) -> str:
     """Self-contained Canvas animation for the start-page background. Pauses when the tab is hidden."""
     common = """(function(){var c=document.getElementById('bgcanvas');if(!c)return;var x=c.getContext('2d');
+document.body.classList.remove('bg-daylight');  // only the bright daytime sky re-adds this (lifts the scrim)
 var W,H,DPR=Math.min(window.devicePixelRatio||1,1.5),reinit=null;  // cap DPR: an ambient wallpaper doesn't need
 // full 2x pixel density, and 1.5x fills ~44% fewer pixels per frame on a HiDPI laptop (big GPU/battery saving)
 function vw(){return window.innerWidth||document.documentElement.clientWidth||document.body&&document.body.clientWidth||0;}
@@ -190,6 +200,56 @@ function frame(){if(!run)return;x.fillStyle='#04060a';x.fillRect(0,0,W,H);x.save
 for(var i=0;i<n;i++){var o=s[i];o.z-=2.2*DPR;if(o.z<1){o.z=W;o.x=(Math.random()-0.5)*W;o.y=(Math.random()-0.5)*H;}
 var k=W/o.z,sx=o.x*k,sy=o.y*k,r=(1-o.z/W)*2.2*DPR;x.fillStyle='rgba(200,225,255,'+(1-o.z/W)+')';
 x.beginPath();x.arc(sx,sy,r,0,7);x.fill();}x.restore();requestAnimationFrame(frame);}frame();""",
+        # ---- hacker-style wallpapers (team-colour aware via the page's --btn accent) ----
+        # Terminal: a dark console of scrolling monospace commands in phosphor green with an accent prompt, a
+        # blinking cursor and faint CRT scanlines (cached once). Lines shift up a few times a second.
+        "terminal": """var acc='#0f62fe';try{var v=getComputedStyle(document.documentElement).getPropertyValue('--btn').trim();if(v)acc=v;}catch(e){}
+var toks=['nmap -sV','GET /api/v1/users','curl -s','subfinder -d','openssl s_client','whoami','base64 -d','200 OK','token=','0x1f4a','export PATH','SELECT * FROM','ssh root@','cat /etc/hosts','sha256:','[+] found','WARN','done.','GET /.git/','Authorization:'];
+var lines=[],fs=15,lh=22,maxL=0,tick=0,scan=null;
+function mkline(){var s=(Math.random()<0.5?'$ ':'  ');var n=2+(Math.random()*4|0);for(var i=0;i<n;i++)s+=toks[(Math.random()*toks.length)|0]+' ';return s.slice(0,74);}
+function mk(){var o=document.createElement('canvas');o.width=W;o.height=H;return o;}
+reinit=function(){if(!W||!H)return;fs=15*DPR;lh=fs*1.5;maxL=Math.floor(H/lh)+1;lines=[];for(var i=0;i<maxL;i++)lines.push(mkline());
+scan=mk();var s=scan.getContext('2d');s.fillStyle='rgba(0,0,0,0.20)';for(var y=0;y<H;y+=3*DPR)s.fillRect(0,y,W,1.2*DPR);};reinit();
+function frame(){if(!run)return;tick++;x.fillStyle='#05070d';x.fillRect(0,0,W,H);x.font=fs+'px monospace';x.textBaseline='top';
+for(var i=0;i<lines.length;i++){var ln=lines[i];x.fillStyle=(ln.charAt(0)==='$')?acc:'rgba(0,230,118,0.70)';x.fillText(ln,12*DPR,i*lh);}
+var last=lines.length-1;if(Math.floor(tick/15)%2===0){var cw=x.measureText(lines[last]).width;x.fillStyle=acc;x.fillRect(14*DPR+cw,last*lh,fs*0.55,fs);}
+if(scan)x.drawImage(scan,0,0);if(tick%16===0){lines.shift();lines.push(mkline());}requestAnimationFrame(frame);}frame();""",
+        # Circuit board: orthogonal PCB traces and pads drawn once into an offscreen layer, with glowing data
+        # pulses travelling along the traces in the team colour.
+        "circuit": """var acc='#0f62fe';try{var v=getComputedStyle(document.documentElement).getPropertyValue('--btn').trim();if(v)acc=v;}catch(e){}
+function rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');var n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255];}
+var A=rgb(acc);function ac(a){return 'rgba('+A[0]+','+A[1]+','+A[2]+','+a+')';}
+var base=null,paths=[],pulses=[];
+function mk(){var o=document.createElement('canvas');o.width=W;o.height=H;return o;}
+reinit=function(){if(!W||!H)return;base=mk();var b=base.getContext('2d');var g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#071018');g.addColorStop(1,'#040a0f');b.fillStyle=g;b.fillRect(0,0,W,H);
+var grid=38*DPR,cols=Math.max(2,Math.floor(W/grid)),rows=Math.max(2,Math.floor(H/grid));paths=[];b.lineWidth=1.3*DPR;b.strokeStyle='rgba(70,130,150,0.18)';b.lineCap='round';
+var count=Math.min(70,Math.floor(cols*rows/5));for(var i=0;i<count;i++){var pts=[{x:(Math.random()*cols|0)*grid,y:(Math.random()*rows|0)*grid}];var steps=2+(Math.random()*4|0);
+for(var s=0;s<steps;s++){var p=pts[pts.length-1],horiz=Math.random()<0.5,len=(1+(Math.random()*3|0))*grid*(Math.random()<0.5?1:-1);pts.push({x:p.x+(horiz?len:0),y:p.y+(horiz?0:len)});}
+b.beginPath();b.moveTo(pts[0].x,pts[0].y);for(var s2=1;s2<pts.length;s2++)b.lineTo(pts[s2].x,pts[s2].y);b.stroke();
+b.fillStyle='rgba(70,130,150,0.32)';for(var s3=0;s3<pts.length;s3++){b.beginPath();b.arc(pts[s3].x,pts[s3].y,2.2*DPR,0,7);b.fill();}paths.push(pts);}
+pulses=[];for(var i2=0;i2<Math.min(24,paths.length);i2++)pulses.push({p:(Math.random()*paths.length)|0,t:Math.random(),sp:0.005+Math.random()*0.006});};reinit();
+function at(pts,t){var tot=pts.length-1,f=t*tot,i=Math.min(tot-1,f|0),fr=f-i,a=pts[i],b2=pts[i+1];return {x:a.x+(b2.x-a.x)*fr,y:a.y+(b2.y-a.y)*fr};}
+function frame(){if(!run||!base)return;x.drawImage(base,0,0);
+for(var i=0;i<pulses.length;i++){var pu=pulses[i],pts=paths[pu.p];if(!pts){pu.p=(Math.random()*paths.length)|0;continue;}var pos=at(pts,pu.t);
+var g=x.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,8*DPR);g.addColorStop(0,ac(0.85));g.addColorStop(1,ac(0));x.fillStyle=g;x.beginPath();x.arc(pos.x,pos.y,8*DPR,0,7);x.fill();
+x.fillStyle=ac(1);x.beginPath();x.arc(pos.x,pos.y,1.7*DPR,0,7);x.fill();pu.t+=pu.sp;if(pu.t>=1){pu.t=0;pu.p=(Math.random()*paths.length)|0;}}
+requestAnimationFrame(frame);}frame();""",
+        # CRT glitch: a big faint WYRM wordmark behind cached scanlines, with occasional RGB-split slice glitches
+        # and a rare flicker — a broken-monitor hacker vibe. Static layers are cached; frames stay cheap.
+        "glitch": """var acc='#0f62fe';try{var v=getComputedStyle(document.documentElement).getPropertyValue('--btn').trim();if(v)acc=v;}catch(e){}
+function rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c;}).join('');var n=parseInt(h,16);return [(n>>16)&255,(n>>8)&255,n&255];}
+var A=rgb(acc);function ac(a){return 'rgba('+A[0]+','+A[1]+','+A[2]+','+a+')';}
+var base=null,scan=null,t=0;
+function mk(){var o=document.createElement('canvas');o.width=W;o.height=H;return o;}
+function build(){base=mk();var b=base.getContext('2d');var g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a0f14');g.addColorStop(1,'#05080c');b.fillStyle=g;b.fillRect(0,0,W,H);
+var fs=Math.min(W*0.26,H*0.4);b.font='700 '+fs+'px "IBM Plex Sans",monospace';b.textAlign='center';b.textBaseline='middle';
+b.fillStyle=ac(0.12);b.fillText('WYRM',W/2,H/2);b.strokeStyle=ac(0.24);b.lineWidth=1.5*DPR;b.strokeText('WYRM',W/2,H/2);
+scan=mk();var s=scan.getContext('2d');s.fillStyle='rgba(0,0,0,0.22)';for(var y=0;y<H;y+=3*DPR)s.fillRect(0,y,W,1.3*DPR);}
+reinit=function(){if(!W||!H)return;build();};reinit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){reinit();});
+function frame(){if(!run||!base)return;t++;x.drawImage(base,0,0);
+if(Math.random()<0.28){var n=1+(Math.random()*3|0);for(var i=0;i<n;i++){var sy=(Math.random()*H)|0,sh=(4+Math.random()*32)*DPR,off=(Math.random()-0.5)*44*DPR;
+x.globalAlpha=0.5;x.drawImage(base,0,sy,W,sh,off,sy,W,sh);x.globalAlpha=1;x.fillStyle=ac(0.08);x.fillRect(0,sy,W,sh);}}
+x.drawImage(scan,0,0);if(Math.random()<0.06){x.fillStyle='rgba(255,255,255,0.03)';x.fillRect(0,0,W,H);}requestAnimationFrame(frame);}frame();""",
         # ---- live weather scenes (auto-picked from the current conditions) ----
         "clear-day": """var t=0;function frame(){if(!run)return;t+=0.003;var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b6cb0');g.addColorStop(1,'#a7cce8');x.fillStyle=g;x.fillRect(0,0,W,H);
 var sx=W*0.78,sy=H*0.22,r=60*DPR;var gg=x.createRadialGradient(sx,sy,0,sx,sy,r*3.2);gg.addColorStop(0,'rgba(255,246,190,0.95)');gg.addColorStop(0.3,'rgba(255,224,130,0.55)');gg.addColorStop(1,'rgba(255,224,130,0)');x.fillStyle=gg;x.beginPath();x.arc(sx,sy,r*3.2,0,7);x.fill();
@@ -237,9 +297,11 @@ var stars=[];reinit=function(){stars=[];for(var i=0;i<180;i++)stars.push({x:Math
 function frame(){if(!run)return;tt+=0.02;var d=new Date();var h=d.getHours()+d.getMinutes()/60;
 var sc=skf(h);var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,rgb(sc.top));g.addColorStop(1,rgb(sc.bot));x.fillStyle=g;x.fillRect(0,0,W,H);
 var dayF=(h>6&&h<18.5)?Math.sin((h-6)/12.5*Math.PI):0;
-var hz=x.createLinearGradient(0,H*0.5,0,H);hz.addColorStop(0,'rgba(255,255,255,0)');hz.addColorStop(1,'rgba(255,255,255,'+(0.05+0.12*dayF)+')');x.fillStyle=hz;x.fillRect(0,H*0.5,W,H*0.5);
+document.body.classList.toggle('bg-daylight',dayF>0.3);
+if(dayF>0){var br=x.createLinearGradient(0,0,0,H);br.addColorStop(0,'rgba(150,200,245,'+(0.16*dayF)+')');br.addColorStop(0.55,'rgba(205,230,250,'+(0.20*dayF)+')');br.addColorStop(1,'rgba(255,250,235,'+(0.12*dayF)+')');x.fillStyle=br;x.fillRect(0,0,W,H);}
+var hz=x.createLinearGradient(0,H*0.5,0,H);hz.addColorStop(0,'rgba(255,255,255,0)');hz.addColorStop(1,'rgba(255,255,255,'+(0.09+0.22*dayF)+')');x.fillStyle=hz;x.fillRect(0,H*0.5,W,H*0.5);
 if(dayF>0.02){var sx=W*(0.12+0.76*(h-6)/12.5),sy=H*(0.82-0.64*dayF),r=56*DPR;
-var bl=x.createRadialGradient(sx,sy,r*0.8,sx,sy,H*0.9);bl.addColorStop(0,'rgba(255,244,214,'+(0.30*dayF)+')');bl.addColorStop(1,'rgba(255,244,214,0)');x.fillStyle=bl;x.fillRect(0,0,W,H);
+var bl=x.createRadialGradient(sx,sy,r*0.8,sx,sy,H*0.9);bl.addColorStop(0,'rgba(255,246,220,'+(0.48*dayF)+')');bl.addColorStop(1,'rgba(255,244,214,0)');x.fillStyle=bl;x.fillRect(0,0,W,H);
 var gg=x.createRadialGradient(sx,sy,0,sx,sy,r*3.6);gg.addColorStop(0,'rgba(255,247,196,'+(0.6+0.4*dayF)+')');gg.addColorStop(0.3,'rgba(255,222,128,'+(0.4*dayF)+')');gg.addColorStop(1,'rgba(255,222,128,0)');x.fillStyle=gg;x.beginPath();x.arc(sx,sy,r*3.6,0,7);x.fill();var rr=r*(0.7+0.3*dayF),dk=x.createRadialGradient(sx,sy,0,sx,sy,rr);dk.addColorStop(0,'rgba(255,252,236,1)');dk.addColorStop(0.75,'rgba(255,248,220,'+(0.8+0.2*dayF)+')');dk.addColorStop(1,'rgba(255,240,200,0)');x.fillStyle=dk;x.beginPath();x.arc(sx,sy,rr,0,7);x.fill();}
 else{var al=h<6?(6-h)/6:(h-18.5)/5.5;al=Math.max(0,Math.min(1,al));for(var i=0;i<stars.length;i++){var s=stars[i];x.fillStyle='rgba(255,255,255,'+(al*(0.3+0.6*Math.abs(Math.sin(tt+s.p))))+')';x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill();}var mx=W*0.8,my=H*0.2,r=44*DPR;var mg=x.createRadialGradient(mx,my,0,mx,my,r*2.8);mg.addColorStop(0,'rgba(232,240,255,'+(0.55*al)+')');mg.addColorStop(1,'rgba(232,240,255,0)');x.fillStyle=mg;x.beginPath();x.arc(mx,my,r*2.8,0,7);x.fill();x.fillStyle='rgba(240,244,255,'+al+')';x.beginPath();x.arc(mx,my,r,0,7);x.fill();}
 var cbr=(150+95*dayF)|0;for(var i=0;i<3;i++){var m=520*DPR,sp=W+m,cx=((tt*0.9*DPR+i*sp/3)%sp)-m/2;cloud(cx,H*(0.22+0.13*i),0.8+i*0.25,0.35+0.55*dayF,cbr,i+41);}
@@ -603,7 +665,10 @@ body.hasbg.bg-instant::before{transition:none}  /* already cached (back to Home)
   transition:opacity 1.6s ease;pointer-events:none}
 #bgnext.on{opacity:1}
 body.hasbg::after{content:"";position:fixed;inset:0;z-index:-1;
-  background:linear-gradient(180deg,rgba(8,8,14,.55),rgba(8,8,14,.72))}
+  background:linear-gradient(180deg,rgba(8,8,14,.55),rgba(8,8,14,.72));transition:background 1.2s ease}
+/* bright sunny daytime sky: the live scene sets .bg-daylight so the legibility scrim lifts and the blue shows
+   through (white page text keeps its own text-shadow; cards carry their own translucent backing) */
+body.hasbg.bg-daylight::after{background:linear-gradient(180deg,rgba(8,8,14,.16),rgba(8,8,14,.40))}
 body.hasbg .wordmark,body.hasbg .tagline,body.hasbg .modeline,body.hasbg .foot,body.hasbg .credit{color:#f4f4f4;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 body.hasbg .logo{filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))}
 /* cards follow the theme — light & translucent in light mode, dark & translucent in dark mode */
@@ -1571,9 +1636,11 @@ separately in Customize → Start page.</li>
 fog or a thunderstorm (it follows the weather on the start page). Clouds are drawn to look like real ones —
 soft, sunlit on top and shaded underneath — and drift slowly across the sky.</li>
 <li><b>Animated wallpapers</b> — <b>Wyrm</b> (our own: a hexagon grid and a large WYRM wordmark in your team colour —
-blue for Blue team, red for Red team — with a soft glow drifting across), Aurora, Matrix rain, Particle network or
-Starfield, drawn by Wyrm and running offline. The animation holds still for a moment while you scroll, so the page
-scrolls smoothly.</li>
+blue for Blue team, red for Red team — with a soft glow drifting across), plus a hacker set: <b>Matrix rain</b>,
+<b>Terminal</b> (scrolling commands with a blinking cursor), <b>Circuit board</b> (PCB traces with travelling
+pulses), <b>Particle network</b> and <b>CRT glitch</b> (a broken-monitor look) — the last four follow your team
+colour — and Aurora and Starfield. All are drawn by Wyrm and run offline. The animation holds still for a moment
+while you scroll, so the page scrolls smoothly.</li>
 <li><b>Upload from device</b> — your own JPG, PNG, WebP or GIF (up to 25 MB, kept only on this computer).</li>
 <li><b>Gradients</b> — vibrant multi-colour and mesh gradients.</li>
 <li><b>Colors</b> — eight color themes, or <b>No background</b> for the plain light/dark look.</li>

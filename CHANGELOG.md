@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **New hacker wallpapers.** Customize → Background adds live scenes drawn by Wyrm: **Terminal** (scrolling
+  commands with a blinking cursor), **Circuit board** (PCB traces with travelling data pulses) and **CRT glitch**
+  (a broken-monitor look) — all follow your team colour. They run offline and hold still while you scroll.
+- **Brighter sunny sky.** The clear-sky weather wallpaper now reads as a bright blue daytime sky — a stronger sun
+  bloom and a lighter legibility scrim during the day — instead of a dimmed one. Text stays readable.
 - **Four new built-in security tools** in Security → Scanner (nothing to install): **TLS/SSL audit** (weak
   protocols and ciphers, certificate and HSTS problems), **Email spoofing posture** (SPF / DMARC / DKIM / MTA-STS),
   **Subdomain takeover** (dangling CNAMEs pointing at unclaimed services), and **Content discovery** (common
