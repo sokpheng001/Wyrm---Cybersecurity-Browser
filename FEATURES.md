@@ -144,7 +144,12 @@ screen for a big working view — press `Esc` or the button again to restore its
 - **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
   **ProjectDiscovery Chaos** (search public bug-bounty programs and load their published subdomains; no API key).
 - **Scanner** — port scan (top 100 TCP; nmap if installed, else built-in), **CORS misconfiguration test** and
-  **clickjacking test** with a framing proof-of-concept — active checks on in-scope hosts only. If installed, run
+  **clickjacking test** with a framing proof-of-concept — active checks on in-scope hosts only. Plus Wyrm's own
+  **built-in advanced tools** (nothing to install): **TLS/SSL audit** (weak protocols & ciphers, certificate
+  expiry/chain/key/signature, HSTS), **Email spoofing posture** (SPF/DMARC/DKIM/MTA-STS, passive DNS-over-HTTPS),
+  **Subdomain takeover** (dangling CNAMEs to unclaimed GitHub Pages/Heroku/S3/Azure/… — fingerprint-based), and
+  **Content discovery** (common hidden paths — admin, backups, config, VCS, API — scope-gated, throttled, capped,
+  with soft-404 calibration). If installed, run
   **subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, asnmap, cdncheck, uncover, mapcidr, alterx** with live
   results (only installed tools are shown). Type the target any way (`https://www.example.com/login`, a domain,
   host:port, IP, CIDR): each tool gets the form it needs — subfinder/alterx search the main domain (`www.` dropped).

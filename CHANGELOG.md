@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Four new built-in security tools** in Security → Scanner (nothing to install): **TLS/SSL audit** (weak
+  protocols and ciphers, certificate and HSTS problems), **Email spoofing posture** (SPF / DMARC / DKIM / MTA-STS),
+  **Subdomain takeover** (dangling CNAMEs pointing at unclaimed services), and **Content discovery** (common
+  hidden paths — admin, backups, config, API). The active tools are scope-gated to your engagement; content
+  discovery is throttled and capped (no unthrottled brute-force) and calibrates the site's not-found page first.
 - **Most visited is honest now.** A site appears there only after you've opened it on 3 different days in the
   last 90 days. Before, clicking a few pages of a site you'd visited twice was enough to list it.
 - **Security tools stay current.** The ProjectDiscovery tools check for new versions daily and the nuclei

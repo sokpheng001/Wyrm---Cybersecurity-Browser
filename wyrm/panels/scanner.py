@@ -26,8 +26,14 @@ from PySide6.QtWidgets import (
 )
 
 from .common import SEV_COLOR, sev_badge
-from ..security import jsrecon, pdtools, portscan, severity as _sev, techdetect, webchecks
+from ..security import (
+    contentdisc, jsrecon, mailsec, pdtools, portscan, severity as _sev, takeover, techdetect, tlsaudit, webchecks,
+)
 from ..widgets import BusyOverlay
+
+# Wyrm's own built-in advanced tools (no external binary needed), shown in one list. Each exposes META + run().
+WYRM_TOOLS = (tlsaudit, mailsec, takeover, contentdisc)
+WYRM_TOOLS_BY_KEY = {m.META["key"]: m for m in WYRM_TOOLS}
 
 
 _TAKES = {"domain": "a domain (example.com)", "url": "a URL", "host": "a host name or IP",
@@ -190,6 +196,36 @@ class ScannerTab(QWidget):
             v.addWidget(self.pd_info)
             self.pd_box.currentIndexChanged.connect(lambda _i: self._pd_describe())
             self._pd_describe()
+
+        # Wyrm's own advanced tools — built in, no external binary. Always available.
+        wt = QHBoxLayout()
+        wt.addWidget(QLabel("Wyrm tools"))
+        self.wt_box = QComboBox()
+        self.wt_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.wt_box.setMinimumContentsLength(18)
+        for m in WYRM_TOOLS:
+            meta = m.META
+            self.wt_box.addItem(f"{meta['name']} — {meta['desc']}", meta["key"])
+            self.wt_box.setItemData(self.wt_box.count() - 1, f"{meta['name']} — {meta['desc']}",
+                                    Qt.ItemDataRole.ToolTipRole)
+        wt.addWidget(self.wt_box, 1)
+        self.wt_run = QPushButton("Run")
+        self.wt_run.setObjectName("Primary")
+        self.wt_run.clicked.connect(self.run_wtool)
+        wt.addWidget(self.wt_run)
+        self.wt_stop = QPushButton("Stop")
+        self.wt_stop.clicked.connect(self._stop_wtool)
+        self.wt_stop.setEnabled(False)
+        wt.addWidget(self.wt_stop)
+        v.addLayout(wt)
+        self.wt_info = QLabel(objectName="Muted")
+        self.wt_info.setWordWrap(True)
+        self.wt_info.setTextFormat(Qt.TextFormat.RichText)
+        v.addWidget(self.wt_info)
+        self._wt_running = False
+        self._wt_stop_flag = False
+        self.wt_box.currentIndexChanged.connect(lambda _i: self._wtool_describe())
+        self._wtool_describe()
 
         split = QSplitter(Qt.Orientation.Vertical)
         self.tree = QTreeWidget()
@@ -406,6 +442,103 @@ class ScannerTab(QWidget):
     def _stop_pd(self):
         self._pd_stop_flag = True   # the worker kills the subprocess at the next line; _on_pd_done resets the UI
         self.pd_stop.setEnabled(False)
+        self.status.setText("Stopping…")
+
+    # ---------------------------------------------------------------- Wyrm's own advanced tools
+    def _wtool_module(self):
+        return WYRM_TOOLS_BY_KEY.get(self.wt_box.currentData())
+
+    def _wtool_describe(self):
+        m = self._wtool_module()
+        if m is None:
+            self.wt_info.setText("")
+            return
+        meta = m.META
+        badge = ("<span style='color:#da1e28'><b>Contacts the target</b></span> (in-scope targets only)"
+                 if meta["active"] else
+                 "<span style='color:#24a148'><b>Passive</b></span> (public sources only)")
+        hint = {"domain": "a domain (example.com)", "url": "a URL", "host": "a host (optionally host:port)",
+                "hosts": "one or more hosts (one per line, or comma/space separated)"}.get(meta["takes"], meta["takes"])
+        self.wt_info.setText(f"<b>{escape(meta['name'])}</b> — {escape(meta['desc'])}<br>Enter {escape(hint)} · {badge}")
+
+    def _wtool_hosts(self, mod, target: str) -> list[str]:
+        """The host(s) the tool will contact (for scope-gating). [] for passive tools."""
+        if not mod.META["active"]:
+            return []
+        if mod is takeover:
+            try:
+                return takeover._normalize_hosts(target)
+            except ValueError:
+                return []
+        return [self._host()]
+
+    def run_wtool(self):
+        if self._wt_running:
+            return
+        mod = self._wtool_module()
+        if mod is None:
+            return
+        if not self.target.text().strip():
+            self.use_current()
+        target = self.target.text().strip()
+        if not target:
+            self.status.setText("Enter a target first.")
+            return
+        meta = mod.META
+        eng = self.win.engagement
+        if meta["active"]:
+            hosts = self._wtool_hosts(mod, target)
+            if not hosts:
+                self.status.setText("Enter a valid target first.")
+                return
+            in_scope = [h for h in hosts if eng and eng.scope and eng.in_scope(h) is True]
+            if not in_scope:
+                QMessageBox.information(
+                    self, "Authorized targets only",
+                    f"{meta['name']} contacts the target, so it only runs on hosts in your engagement scope.\n\n"
+                    "Select or create an engagement (dropdown left of the address bar) that includes your target, "
+                    "and only test systems you own or have written permission to test.")
+                return
+            if mod is takeover:
+                target = "\n".join(in_scope)   # only scan the in-scope hosts
+        px, verify = self.win.proxies(), self.win.verify_tls()
+        self._clear_results()
+        self._wt_running = True
+        self._wt_stop_flag = False
+        self.wt_run.setEnabled(False)
+        self.wt_stop.setEnabled(True)
+        self.busy.start(f"{meta['name']} running…")
+        self.status.setText(f"{meta['name']} running…")
+
+        def work():
+            kw = dict(proxies=px, verify=verify, should_stop=lambda: self._wt_stop_flag)
+            if mod is contentdisc:
+                kw["in_scope"] = (lambda h: eng.in_scope(h) is True) if eng else (lambda h: False)
+            return mod.run(target, **kw)
+
+        self.win.runner.run(work, self._wtool_done)
+
+    def _wtool_done(self, ok, res):
+        self._wt_running = False
+        self.wt_run.setEnabled(True)
+        self.wt_stop.setEnabled(False)
+        self.busy.stop()
+        if not ok:
+            self.status.setText(f"Tool failed: {res}")
+            return
+        self._clear_results()
+        for f in res.get("findings", []):
+            detail = (f"{sev_badge(f['severity'])} <b>{escape(f['title'])}</b><br>{escape(f.get('detail', ''))}")
+            if f.get("evidence"):
+                detail += f"<br><br><code>{escape(str(f['evidence']))}</code>"
+            self._add(f["title"], f["severity"], detail, {"url": f.get("url", "")})
+        if not res.get("findings"):
+            self._add("No issues found", "info", escape(res.get("summary", "No issues found.")))
+        self.status.setText(res.get("summary", "Done."))
+
+    def _stop_wtool(self):
+        self._wt_stop_flag = True
+        self.wt_stop.setEnabled(False)
         self.status.setText("Stopping…")
 
     def clickjacking(self):

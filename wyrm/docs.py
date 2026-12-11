@@ -200,10 +200,13 @@ DOCS: dict[str, dict] = {
     # ------------------------------------------------------------------ SCANNING
     "Scanner": {
         "slug": "scanner",
-        "summary": "Technology detection, JavaScript recon, a port scan, CORS and clickjacking tests, and the "
-                   "ProjectDiscovery tools installed on your computer.",
-        "needs": "Port scan and CORS test need the host in your engagement scope. nmap and ProjectDiscovery "
-                 "tools (subfinder, httpx, katana, nuclei, naabu, dnsx…) are used only if installed.",
+        "summary": "Technology detection, JavaScript recon, a port scan, CORS and clickjacking tests, Wyrm's "
+                   "built-in advanced tools (TLS audit, email spoofing posture, subdomain takeover, content "
+                   "discovery), and the ProjectDiscovery tools installed on your computer.",
+        "needs": "Port scan, CORS test and the active Wyrm tools (TLS audit, subdomain takeover, content "
+                 "discovery) need the host in your engagement scope; the email posture check is passive. nmap "
+                 "and ProjectDiscovery tools (subfinder, httpx, katana, nuclei, naabu, dnsx…) are used only if "
+                 "installed — Wyrm's own tools need nothing installed.",
         "steps": [
             "Type a domain, URL, host:port, IP or CIDR range in <b>Target</b>, or click <b>Use current</b>. "
             "Paste it any way you like — <i>https://www.example.com/login</i> works: each tool gets the form it "
@@ -212,6 +215,11 @@ DOCS: dict[str, dict] = {
             "<b>Clickjacking test</b> or <b>Framing proof-of-concept</b>.",
             "If nmap is installed, <b>Use nmap</b> is ticked; tick <b>Service versions (-sV)</b> to identify "
             "the software on each open port (slower).",
+            "Pick a built-in <b>Wyrm tool</b> and click <b>Run</b>: <b>TLS / SSL audit</b> (weak protocols and "
+            "ciphers, certificate and HSTS problems), <b>Email spoofing posture</b> (SPF / DMARC / DKIM, passive "
+            "DNS only), <b>Subdomain takeover</b> (dangling CNAMEs to unclaimed services — paste several hosts), "
+            "and <b>Content discovery</b> (common hidden paths: admin, backups, config, API). These need nothing "
+            "installed.",
             "To run a ProjectDiscovery tool, pick it in the <b>ProjectDiscovery</b> list (the text under it says "
             "what it does and whether it touches the target), click <b>Run</b>, and <b>Stop</b> to cancel.",
             "Select a result to read its detail; click <b>Add to findings</b> to record it.",
@@ -223,8 +231,11 @@ DOCS: dict[str, dict] = {
             "templates (new CVE and exposure checks) every 6 hours, while Wyrm is open. Every download is "
             "SHA-256 verified. <b>Freeze updates</b> (Settings → General) pauses this for a demo or engagement.",
             "<b>Framing proof-of-concept</b> opens a local page that frames the target, handy as report evidence.",
+            "<b>Content discovery</b> is throttled and capped by design (no unthrottled brute-force): it only "
+            "requests ordinary resource names and calibrates the site's not-found page first to cut noise.",
         ],
-        "safety": "Port scans, CORS tests and most ProjectDiscovery tools send traffic to the target. " + _AUTH,
+        "safety": "Port scans, CORS tests, content discovery and most ProjectDiscovery tools send traffic to the "
+                  "target. " + _AUTH,
     },
     "Audit": {
         "slug": "audit",
