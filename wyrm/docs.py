@@ -56,7 +56,10 @@ DOCS: dict[str, dict] = {
             "Click <b>Analyze this page</b>. The grade appears at the top with a one-line summary.",
             "Expand a category in the results to see each check; select a check to read its detail and evidence.",
             "Use <b>Add to findings</b> to save the selected check to the current engagement, "
-            "<b>Look up CVEs</b> to search known CVEs for a detected component version, or <b>Copy</b> to copy it.",
+            "<b>Look up CVEs</b> to search known CVEs for one detected component version, or <b>Copy</b> to copy it.",
+            "Click <b>Scan stack for CVEs</b> to check every detected component at once — matched against OSV "
+            "(npm, PyPI, Go, Maven, RubyGems, Packagist…) and NVD (servers/CMS), then ranked by real-world risk: "
+            "CISA KEV (exploited in the wild) first, then EPSS exploit probability, then CVSS.",
             "Follow the <b>Suggested next steps</b> buttons to jump to the tool that can dig deeper.",
         ],
         "tips": [

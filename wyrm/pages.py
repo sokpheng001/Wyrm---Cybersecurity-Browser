@@ -103,14 +103,23 @@ else{var _n=0,_p=setInterval(function(){size();if(++_n>40||(W&&H))clearInterval(
 var run=true;
 // Smooth scrolling: while the page is being scrolled, hold the animation on its current frame (redrawing the
 // canvas under the blurred glass cards every frame is what made scrolling stutter); it resumes right after.
-var _scr=0,_raf=window.requestAnimationFrame.bind(window),_last=0,_min=1000/30;
+var _scr=0,_raf=window.requestAnimationFrame.bind(window),_last=0;
+// Adaptive frame rate. A 60-144fps canvas loop is a real CPU/GPU + battery drain that can thermally throttle a
+// laptop and make the whole browser feel laggy; an ambient background never needs full frame rate. We cap at
+// ~30fps on a capable machine, but MEASURE how long each frame costs and back off toward ~15fps when a frame
+// runs slow (a weak/old/busy computer), recovering when it speeds up — so the wallpaper never drags the machine
+// down. If the OS asks to reduce motion, we idle at ~8fps. The loop also holds still while the page is scrolled.
+var _fast=1000/30,_slow=1000/15,_reduce=false;
+try{_reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
+var _min=_reduce?1000/8:_fast,_perf=(window.performance&&performance.now)?performance:null;
 addEventListener('scroll',function(){_scr=Date.now();},{passive:true,capture:true});
 addEventListener('wheel',function(){_scr=Date.now();},{passive:true});
-// Cap the wallpaper to ~30fps and hold it still while scrolling. A 60-144fps canvas loop is a real CPU/GPU +
-// battery drain that can thermally throttle a laptop and make the whole browser feel laggy; an ambient
-// background doesn't need full frame rate to look smooth.
 var requestAnimationFrame=function(cb){if(Date.now()-_scr<180)return setTimeout(function(){_raf(cb);},180);
-return _raf(function(ts){var now=ts||Date.now();if(now-_last>=_min){_last=now;cb(ts);}else{requestAnimationFrame(cb);}});};
+return _raf(function(ts){var now=ts||Date.now();if(now-_last>=_min){_last=now;
+var t0=_perf?_perf.now():0;cb(ts);
+if(_perf&&!_reduce){var cost=_perf.now()-t0;  // >14ms/frame means this machine is struggling: lower the fps a step
+if(cost>14&&_min<_slow)_min+=2;else if(cost<6&&_min>_fast)_min-=2;}
+}else{requestAnimationFrame(cb);}});};
 document.addEventListener('visibilitychange',function(){run=!document.hidden;if(run)requestAnimationFrame(frame);});
 // Also stop when the window loses focus (user alt-tabbed to another app): visibilitychange doesn't fire for that,
 // so the loop would otherwise keep burning CPU while nobody is looking at the start page.
@@ -263,7 +272,7 @@ b.beginPath();b.moveTo(pts[0].x,pts[0].y);for(var s2=1;s2<pts.length;s2++)b.line
 b.fillStyle='rgba(70,130,150,0.32)';for(var s3=0;s3<pts.length;s3++){b.beginPath();b.arc(pts[s3].x,pts[s3].y,2.2*DPR,0,7);b.fill();}paths.push(pts);}
 pulses=[];for(var i2=0;i2<Math.min(24,paths.length);i2++)pulses.push({p:(Math.random()*paths.length)|0,t:Math.random(),sp:0.005+Math.random()*0.006});};reinit();
 function at(pts,t){var tot=pts.length-1,f=t*tot,i=Math.min(tot-1,f|0),fr=f-i,a=pts[i],b2=pts[i+1];return {x:a.x+(b2.x-a.x)*fr,y:a.y+(b2.y-a.y)*fr};}
-function frame(){if(!run||!base)return;x.drawImage(base,0,0);
+function frame(){if(!run)return;if(!base){requestAnimationFrame(frame);return;}x.drawImage(base,0,0);
 for(var i=0;i<pulses.length;i++){var pu=pulses[i],pts=paths[pu.p];if(!pts){pu.p=(Math.random()*paths.length)|0;continue;}var pos=at(pts,pu.t);
 var g=x.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,8*DPR);g.addColorStop(0,ac(0.85));g.addColorStop(1,ac(0));x.fillStyle=g;x.beginPath();x.arc(pos.x,pos.y,8*DPR,0,7);x.fill();
 x.fillStyle=ac(1);x.beginPath();x.arc(pos.x,pos.y,1.7*DPR,0,7);x.fill();pu.t+=pu.sp;if(pu.t>=1){pu.t=0;pu.p=(Math.random()*paths.length)|0;}}
@@ -280,7 +289,7 @@ var fs=Math.min(W*0.26,H*0.4);b.font='700 '+fs+'px "IBM Plex Sans",monospace';b.
 b.fillStyle=ac(0.12);b.fillText('WYRM',W/2,H/2);b.strokeStyle=ac(0.24);b.lineWidth=1.5*DPR;b.strokeText('WYRM',W/2,H/2);
 scan=mk();var s=scan.getContext('2d');s.fillStyle='rgba(0,0,0,0.22)';for(var y=0;y<H;y+=3*DPR)s.fillRect(0,y,W,1.3*DPR);}
 reinit=function(){if(!W||!H)return;build();};reinit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){reinit();});
-function frame(){if(!run||!base)return;t++;x.drawImage(base,0,0);
+function frame(){if(!run)return;if(!base){requestAnimationFrame(frame);return;}t++;x.drawImage(base,0,0);
 if(Math.random()<0.28){var n=1+(Math.random()*3|0);for(var i=0;i<n;i++){var sy=(Math.random()*H)|0,sh=(4+Math.random()*32)*DPR,off=(Math.random()-0.5)*44*DPR;
 x.globalAlpha=0.5;x.drawImage(base,0,sy,W,sh,off,sy,W,sh);x.globalAlpha=1;x.fillStyle=ac(0.08);x.fillRect(0,sy,W,sh);}}
 x.drawImage(scan,0,0);if(Math.random()<0.06){x.fillStyle='rgba(255,255,255,0.03)';x.fillRect(0,0,W,H);}requestAnimationFrame(frame);}frame();""",
@@ -1566,8 +1575,9 @@ def render_welcome() -> str:
                            "and the Decoder/Comparer/Sequencer — press the shield in the toolbar."),
         ("Intercept &amp; OOB", "Hold and edit requests (Ctrl+Alt+I), and catch blind-vuln callbacks with the "
                                "OOB Interactions listener."),
-        ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links) and pull endpoints "
-                                       "and leaked secrets from its scripts — in the Scanner."),
+        ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links), scan the whole "
+                                       "detected stack for known CVEs at once — ranked by CISA KEV, EPSS and CVSS — "
+                                       "and pull endpoints and leaked secrets from its scripts — in the Scanner."),
         ("Private &amp; Tor windows", "Open a private window (Ctrl+Shift+N) or a Tor window for anonymous browsing."),
         ("Shields &amp; location", "Ads, trackers, malware and fingerprinting are blocked by default. Hide or spoof "
                                   "your location in Settings → Privacy."),

@@ -7,7 +7,7 @@
 """Dialogs: engagement editor, finding editor, settings (proxy)."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout,
@@ -232,9 +232,11 @@ class SettingsDialog(QDialog):
         from . import engines
         page, lay = self._page()
         self.engine = QComboBox()
+        self.engine.setIconSize(QSize(18, 18))
         for key, e in engines.ENGINES.items():
             self.engine.addItem(e.name, key)
         self.engine.setCurrentIndex(max(0, self.engine.findData(self.settings.value("search/engine", engines.DEFAULT_ENGINE))))
+        self._load_engine_icons()
         self._row(lay, "Default search engine", self.engine, "search provider query")
         self.theme = QComboBox()
         for key, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
@@ -362,6 +364,33 @@ class SettingsDialog(QDialog):
         self._mcp_section(lay)
         lay.addStretch(1)
         return page
+
+    def _load_engine_icons(self):
+        """Show each search engine's logo in the dropdown: our own icon for the built-in security/research engines,
+        a cached site favicon for the rest (fetched once in the background, with a coloured-letter placeholder until
+        it arrives). Mirrors the address-bar engine picker so the two stay consistent."""
+        from . import engines, favicons
+        from .ui.common import make_icon
+        win = self.win
+        cache = win.data_dir / "favicons"
+        own = {engines.SECURITY.key: "shield", engines.RESEARCH.key: "book"}
+        for i in range(self.engine.count()):
+            key = self.engine.itemData(i)
+            e = engines.ENGINES.get(key)
+            if key in own:
+                self.engine.setItemIcon(i, make_icon(own[key], "#0f62fe", 32))
+                continue
+            icon = favicons.cached_icon(cache, key)
+            self.engine.setItemIcon(i, icon or favicons.monogram(e.name if e else key))
+            if icon is None and e and not getattr(win, "tor", False):   # fetch once; never from a Tor window
+                px, verify = win.proxies(), win.verify_tls()
+
+                def done(ok, data, key=key):
+                    ic = favicons.store(cache, key, data) if ok and data else None
+                    j = self.engine.findData(key)
+                    if ic is not None and j >= 0:
+                        self.engine.setItemIcon(j, ic)
+                win.runner.run(lambda h=e.home, px=px, verify=verify: favicons.fetch(h, px, verify), done)
 
     # ----------------------------------------------------- Privacy & Security
     def _privacy(self):

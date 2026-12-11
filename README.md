@@ -127,7 +127,9 @@ Highlights:
   **Wyrm** scene in dark or white) and most-visited sites.
 - **Security testing** — engagements with scope and isolated sessions (switching keeps your tabs), an
   intercepting HTTPS proxy, recon, an active + passive scanner (injection, GraphQL, JWT, CORS, cache
-  poisoning/deception, Next.js CVE-2025-29927, CSP bypass, secrets and more), built-in TLS/SSL audit, email
+  poisoning/deception, Next.js CVE-2025-29927, CSP bypass, secrets and more), whole-stack CVE scanning of the
+  detected technologies (OSV across npm/PyPI/Go/Maven/RubyGems + NVD, ranked by CISA KEV, EPSS and CVSS),
+  built-in TLS/SSL audit, email
   spoofing posture (SPF/DMARC/DKIM), subdomain-takeover and content-discovery tools, Intruder, Repeater with
   *Copy as code* in ten formats, Decoder, JWT, Hash, OOB interactions and add-ons.
 - **AI** — AI Triage and *Explain with AI* on any model (Anthropic, OpenAI, Gemini, local Ollama…), and an MCP

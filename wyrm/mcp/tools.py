@@ -272,6 +272,18 @@ def t_lookup_cves(srv, a):
     return {"count": len(rows), "cves": rows[:25]}
 
 
+def t_scan_stack_cves(srv, a):
+    from ..security import intel
+    techs = a.get("components") or []
+    if not isinstance(techs, list) or not techs:
+        raise ToolError("Provide 'components': a list of {name, version} objects (e.g. from technology detection).")
+    res = intel.enrich_stack([{"name": t.get("name"), "version": t.get("version"), "npm": t.get("npm")}
+                              for t in techs if isinstance(t, dict)])
+    return {"components": len(res["components"]), "cve_count": len(res["cves"]),
+            "kev_count": sum(1 for c in res["cves"] if c.get("kev")),
+            "cves": res["cves"][:40], "errors": res["errors"]}
+
+
 def t_get_job(srv, a):
     job = srv.jobs.get(a["job_id"]) if hasattr(srv, "jobs") else None
     if not job:
@@ -539,6 +551,12 @@ def build_tools() -> list[Tool]:
         T("wyrm_lookup_cves", "read", "Known CVEs for a product/version (NVD), e.g. after technology detection.",
           _schema({"product": _s("Product name, e.g. 'jquery' or 'nginx'"), "version": _s("Version, e.g. '1.8.1'")},
                   ["product"]), t_lookup_cves, "Look up CVEs", open_world=True),
+        T("wyrm_scan_stack_cves", "read",
+          "Known CVEs for a whole detected stack at once, ranked by CISA KEV, then EPSS exploit probability, then "
+          "CVSS. OSV across ecosystems (npm/PyPI/Go/Maven/RubyGems/Packagist) plus NVD for servers/CMS.",
+          _schema({"components": {"type": "array", "description": "Detected components: {name, version} objects",
+                                  "items": {"type": "object"}}}, ["components"]),
+          t_scan_stack_cves, "Scan stack for CVEs", open_world=True),
         T("wyrm_get_job", "read", "Status and results of a background job (e.g. from wyrm_run_audit).",
           _schema({"job_id": _s("Job id")}, ["job_id"]), t_get_job, "Job status"),
         # ---- probe

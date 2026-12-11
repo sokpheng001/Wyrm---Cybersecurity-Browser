@@ -84,9 +84,13 @@ class OverviewTab(QWidget):
         self.b_add.clicked.connect(self._add_finding)
         self.b_cve = QPushButton("Look up CVEs")
         self.b_cve.clicked.connect(self._lookup_cves)
+        self.b_stack = QPushButton("Scan stack for CVEs")
+        self.b_stack.setToolTip("Look up known CVEs for every detected component at once, ranked by real-world "
+                                "risk (CISA KEV, then EPSS exploit probability, then CVSS)")
+        self.b_stack.clicked.connect(self._scan_stack_cves)
         self.b_copy = QPushButton("Copy")
         self.b_copy.clicked.connect(self._copy)
-        for b in (self.b_add, self.b_cve, self.b_copy):
+        for b in (self.b_add, self.b_cve, self.b_stack, self.b_copy):
             btns.addWidget(b)
         v.addLayout(btns)
         self._show_detail(None)
@@ -252,6 +256,7 @@ class OverviewTab(QWidget):
                               if (i and i.get("tech") and i["tech"].get("version"))
                               else "Select a detected technology with a known version to look up its CVEs")
         self.b_copy.setEnabled(bool(i))
+        self.b_stack.setEnabled(bool(self._versioned_techs()))
         if not i:
             self.detail.setHtml("<p style='color:gray'>Passive checks only: one normal request for headers, a TLS "
                                 "handshake, and the scripts the page already loads. Select an issue for details.</p>")
@@ -313,3 +318,77 @@ class OverviewTab(QWidget):
             it.setData(0, Qt.ItemDataRole.UserRole, i)
             self._show_detail()
         self.win.runner.run(intel.lookup_cves, done, i["tech"])
+
+    def _versioned_techs(self) -> list[dict]:
+        """Every detected component that carries a version, from the current analysis — the input to a whole-stack
+        CVE scan. De-duplicated by name+version."""
+        out, seen = [], set()
+        for i in (getattr(self, "result", None) or {}).get("issues", []):
+            t = i.get("tech")
+            if t and t.get("name") and t.get("version"):
+                key = (t["name"].lower(), t["version"])
+                if key not in seen:
+                    seen.add(key)
+                    out.append(t)
+        return out
+
+    def _scan_stack_cves(self):
+        """Look up known CVEs for the whole detected stack at once (OSV across ecosystems + NVD), ranked by CISA
+        KEV, then EPSS exploit probability, then CVSS — so the components exploited in the wild surface first."""
+        techs = self._versioned_techs()
+        if not techs:
+            return
+        self.b_stack.setEnabled(False)
+        self.detail.setHtml(f"<p>Scanning {len(techs)} detected component"
+                            f"{'' if len(techs) == 1 else 's'} for known CVEs…</p>")
+
+        def done(ok, res):
+            self.b_stack.setEnabled(True)
+            if not ok:
+                self.detail.setHtml(f"<p style='color:#ea4335'>Stack CVE scan failed: {escape(str(res))}</p>")
+                return
+            self._stack_result = res
+            self.detail.setHtml(self._render_stack_cves(res))
+
+        self.win.runner.run(intel.enrich_stack, done, techs)
+
+    def _render_stack_cves(self, res: dict) -> str:
+        """Render the ranked whole-stack CVE result as HTML for the detail pane."""
+        cves, comps, errs = res.get("cves", []), res.get("components", []), res.get("errors", [])
+        vuln = [c for c in comps if c.get("cves")]
+        kevs = sum(1 for c in cves if c.get("kev"))
+        html = [f"<p><b>Stack CVE scan</b> — {len(comps)} component{'' if len(comps) == 1 else 's'}, "
+                f"<b>{len(cves)}</b> known CVE{'' if len(cves) == 1 else 's'}"
+                + (f", <span style='color:#da1e28'><b>{kevs} known-exploited (KEV)</b></span>" if kevs else "")
+                + ".</p>"]
+        if not cves:
+            html.append("<p style='color:#24a148'>No known CVEs matched the detected versions. "
+                        "(Absence of a match isn't proof a component is safe — detection may miss a version.)</p>")
+        for c in cves[:40]:
+            cid = escape(str(c.get("id", "")))
+            url = escape(str(c.get("url", "")))
+            sev = (c.get("severity") or "").lower()
+            col = SEV_COLOR.get(sev, "#8d8d8d")
+            tags = []
+            if c.get("kev"):
+                tags.append("<span style='color:#fff;background:#da1e28;padding:0 5px;border-radius:3px'>KEV</span>")
+            if c.get("epss") is not None:
+                tags.append(f"EPSS {round(c['epss'] * 100)}%")
+            if c.get("score") is not None:
+                tags.append(f"CVSS {c['score']}")
+            affects = escape(", ".join(c.get("affects", [])))
+            meta = " · ".join(tags)
+            html.append(f"<p style='margin:8px 0'><a href='{url}'><b>{cid}</b></a> "
+                        f"<span style='color:{col}'>{escape(sev) or 'unrated'}</span>"
+                        + (f" &nbsp; {meta}" if meta else "")
+                        + f"<br><span style='color:#8d8d8d'>{affects}</span>"
+                        + (f"<br>{escape(str(c.get('summary', ''))[:240])}" if c.get("summary") else "")
+                        + "</p>")
+        if len(cves) > 40:
+            html.append(f"<p style='color:#8d8d8d'>…and {len(cves) - 40} more.</p>")
+        if vuln:
+            html.append("<p style='color:#8d8d8d'>Affected components: "
+                        + escape(", ".join(f"{c['name']} {c['version']}" for c in vuln)) + ".</p>")
+        if errs:
+            html.append("<p style='color:#ea4335'>Some lookups failed: " + escape("; ".join(errs[:6])) + "</p>")
+        return "".join(html)

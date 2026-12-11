@@ -97,24 +97,42 @@ class IntruderTab(QWidget):
 
         cfg = QHBoxLayout()
         cfg.setSpacing(8)
-        cfg.addWidget(QLabel("Rate"))
+        # the two throttle inputs are matched in size, and each carries its own role colour (and a matching label)
+        # so you can tell at a glance which is the speed and which is the hard cap:
+        #   Rate         — blue  (#0f62fe): how fast requests go out (req/s)
+        #   Max requests — amber (#f1620e): the ceiling on how many are sent at all
+        RATE_COLOR, MAX_COLOR = "#0f62fe", "#f1620e"
+        FIELD_W, FIELD_H = 140, 30
+
+        def _role_style(color: str) -> str:
+            return (f"QAbstractSpinBox{{border:1px solid {color};border-left:3px solid {color};border-radius:6px;"
+                    "padding:2px 6px;}"
+                    f"QAbstractSpinBox:focus{{border:2px solid {color};border-left:3px solid {color};}}")
+
+        rate_lbl = QLabel("Rate")
+        rate_lbl.setStyleSheet(f"color:{RATE_COLOR};font-weight:600")
+        cfg.addWidget(rate_lbl)
         self.rate = QDoubleSpinBox()
         self.rate.setRange(0.2, fuzzer.MAX_RATE)
         self.rate.setSingleStep(0.5)
         self.rate.setValue(5.0)
         self.rate.setSuffix(" req/s")
         self.rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.PlusMinus)   # clear +/- steppers
-        self.rate.setMinimumHeight(30)
-        self.rate.setFixedWidth(130)
+        self.rate.setFixedSize(FIELD_W, FIELD_H)
+        self.rate.setToolTip("How fast requests are sent (requests per second)")
+        self.rate.setStyleSheet(_role_style(RATE_COLOR))
         cfg.addWidget(self.rate)
         cfg.addSpacing(16)
-        cfg.addWidget(QLabel("Max requests"))
+        max_lbl = QLabel("Max requests")
+        max_lbl.setStyleSheet(f"color:{MAX_COLOR};font-weight:600")
+        cfg.addWidget(max_lbl)
         self.maxreq = QSpinBox()
         self.maxreq.setRange(1, fuzzer.MAX_REQUESTS_CEILING)
         self.maxreq.setValue(200)
         self.maxreq.setButtonSymbols(QSpinBox.ButtonSymbols.PlusMinus)
-        self.maxreq.setMinimumHeight(30)
-        self.maxreq.setFixedWidth(110)
+        self.maxreq.setFixedSize(FIELD_W, FIELD_H)
+        self.maxreq.setToolTip("The ceiling on how many requests this run may send in total")
+        self.maxreq.setStyleSheet(_role_style(MAX_COLOR))
         self.maxreq.valueChanged.connect(self._update_budget)
         cfg.addWidget(self.maxreq)
         cfg.addStretch(1)

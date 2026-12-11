@@ -6,6 +6,22 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Scan the whole stack for CVEs.** Security → Overview adds **Scan stack for CVEs**: after a page is analysed,
+  one click looks up known CVEs for *every* detected component at once — matched against OSV (npm, PyPI, Go,
+  Maven, RubyGems, Packagist…) and NVD (servers, CMS) — and ranks them by real-world risk: **CISA KEV**
+  (exploited in the wild) first, then **EPSS** exploit probability, then **CVSS**. Library coverage is no longer
+  JavaScript-only. Also available to AI agents as the `wyrm_scan_stack_cves` MCP tool.
+- **Fixed two live wallpapers that could fail to start.** **CRT glitch** and **Circuit board** could render blank
+  when the start page opened before it had laid out; their animation loops now recover once the canvas has a real
+  size (a regression test guards every scene against this).
+- **Lighter, adaptive wallpaper animation.** On top of the existing 30fps cap, capped pixel density, pause-when-
+  hidden and hold-still-while-scrolling, the background now **measures each frame and eases down toward 15fps on a
+  struggling machine** (recovering when it speeds up), and idles at ~8fps when your OS asks to reduce motion — so
+  a live wallpaper never drags the computer down.
+- **Search-engine logos in Settings.** The default-search-engine dropdown in Settings now shows each engine's logo
+  (matching the address-bar picker), not just its name.
+- **Tidier Intruder throttle.** The **Rate** and **Max requests** inputs are now the same size and colour-coded by
+  role — blue for Rate (how fast), amber for Max requests (the hard cap) — with matching labels.
 - **Wyrm light wallpaper (white).** Customize → Background adds **Wyrm light** — the same hexagon grid and WYRM
   wordmark as our Wyrm wallpaper, on a clean white backdrop. The start-page text (title, clock, chips, status
   pills, weather card and shortcuts) switches to dark so nothing is white-on-white. The **Blue team / Red team**

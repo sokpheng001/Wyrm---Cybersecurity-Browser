@@ -61,6 +61,16 @@ def test_sunny_sky_lifts_the_legibility_scrim_for_brightness():
     assert "classList.toggle('bg-daylight'" not in other
 
 
+@pytest.mark.parametrize("scene", list(pages.ANIM_SCENES))
+def test_scene_frame_loop_survives_a_late_canvas_size(scene):
+    # Regression: a frame loop that returns WITHOUT rescheduling while the canvas isn't ready yet (W/H still 0,
+    # so the offscreen 'base' hasn't been built) dies permanently — when the start page lays out after the script
+    # runs, ResizeObserver builds the canvas but nothing restarts the loop. This broke Circuit board and CRT
+    # glitch. Every scene must keep polling (requestAnimationFrame) on the not-ready path, never a bare return.
+    js = pages._anim_js(scene)
+    assert "!run||!base)return" not in js, f"{scene}: frame() dies if base isn't ready — reschedule instead"
+
+
 def test_wyrm_light_wallpaper_is_offered_with_dark_text_for_a_white_backdrop():
     # the white Wyrm wallpaper lifts the dark scrim (.bg-light) and must flip the start-page text to dark,
     # or white-on-white text would be invisible

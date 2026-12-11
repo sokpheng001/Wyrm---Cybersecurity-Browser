@@ -144,6 +144,9 @@ screen for a big working view — press `Esc` or the button again to restore its
   engagement's isolated session. *Add this site to engagement scope* adds the current host — or, with no engagement
   yet, opens New engagement with it filled in.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
+  **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
+  Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
+  then CVSS — so the components actually exploited in the wild surface at the top.
 - **Traffic** — every request, filterable, with per-site focus; route through **Burp/ZAP** (Settings → Network).
 - **Site map** — host/path tree built from observed traffic.
 - **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
