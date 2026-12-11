@@ -6,6 +6,9 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **No more false "checksum mismatch" when updating.** If a newer build was released between Wyrm finding an
+  update and downloading it, the download failed as "damaged or altered". Wyrm now re-reads the release right
+  before downloading and fetches the newest build; a genuinely damaged download is still refused.
 - **The Update button shows up sooner.** Wyrm now checks for a new version every 30 minutes and whenever you
   switch back to it (instead of every 6 hours), so a new release appears within minutes, not hours.
 - **Scanners can't be stalled by hostile pages.** The secret finder, JS endpoint finder, passive audit checks and a

@@ -449,7 +449,8 @@ def verify_sha256(path: Path, expected: str | None) -> None:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     if h.hexdigest() != expected:
-        _reject(path, "The downloaded update is damaged or was altered (checksum mismatch); it was not installed.")
+        _reject(path, "The downloaded update is damaged or was altered (checksum mismatch); it was not installed.",
+                ChecksumMismatch)
 
 
 # SEC-9: Authenticode authenticity. Once the installer is code-signed, set REQUIRE_SIGNATURE=True so an unsigned
@@ -459,12 +460,12 @@ REQUIRE_SIGNATURE = False
 EXPECTED_PUBLISHER = ""   # e.g. "ByKh R&D Group" — the Authenticode certificate subject to require
 
 
-def _reject(path: Path, msg: str) -> None:
+def _reject(path: Path, msg: str, exc=ValueError) -> None:
     try:
         path.unlink()
     except OSError:
         pass
-    raise ValueError(msg)
+    raise exc(msg)
 
 
 def verify_authenticode(path: Path) -> None:
@@ -512,6 +513,41 @@ def download(url: str, dest: Path, proxies=None, verify=True, progress=None) -> 
                 if progress:
                     progress(int(got * 100 / total), got, total)
     return dest
+
+
+class ChecksumMismatch(ValueError):
+    """The downloaded file doesn't match the checksum we expected for it."""
+
+
+def download_verified(info: dict, dest: Path, proxies=None, verify=True, progress=None, refresh=None) -> dict:
+    """Download the update in `info` and check its SHA-256. Every build is published under the same download
+    address (the version tag moves to the newest build), so if a newer build is released between finding the
+    update and downloading it, the file no longer matches the checksum we remembered. So: refresh the release
+    info right before downloading (`refresh()` -> fresh check() result), and if the checksum still doesn't match,
+    refresh once more and retry — only when the release really changed. A mismatch against the CURRENT release's
+    own checksum is still refused (damaged or tampered download). Returns the info that was installed."""
+    def fresh(cur):
+        if refresh is None:
+            return cur
+        try:
+            new = refresh()
+        except Exception:  # noqa: BLE001  # NOSONAR - offline etc.: keep what we have
+            return cur
+        return new if new.get("asset_url") and new.get("asset_sha256") else cur
+
+    info = fresh(info)
+    for attempt in (1, 2):
+        download(info["asset_url"], dest, proxies, verify, progress=progress)
+        try:
+            verify_sha256(dest, info.get("asset_sha256"))
+            return info
+        except ChecksumMismatch:
+            newer = fresh(info) if attempt == 1 else info
+            if newer.get("asset_sha256") == info.get("asset_sha256"):
+                raise   # same release, still wrong: genuinely damaged or altered
+            info = newer  # a newer build replaced it while we were downloading: fetch that one instead
+    raise ChecksumMismatch("The downloaded update is damaged or was altered (checksum mismatch); "
+                           "it was not installed.")
 
 
 def _ps_quote(s: str) -> str:

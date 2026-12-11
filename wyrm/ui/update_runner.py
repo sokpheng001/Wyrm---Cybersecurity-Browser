@@ -33,9 +33,14 @@ class Updater(QObject):
         dest = tmp / (self.info.get("asset_name") or "wyrm-update.bin")
         px, verify = self.win.proxies(), self.win.verify_tls()
 
+        from .. import __build__, __version__
+
         def work():
-            updater.download(url, dest, px, verify, progress=lambda pct, *_: self.progress.emit(pct))
-            updater.verify_sha256(dest, self.info.get("asset_sha256"))  # mandatory checksum — no silent fallback
+            # mandatory checksum — no silent fallback. Re-reads the release right before downloading, so a newer
+            # build published since the check can't cause a false "checksum mismatch".
+            updater.download_verified(self.info, dest, px, verify,
+                                      progress=lambda pct, *_: self.progress.emit(pct),
+                                      refresh=lambda: updater.check(__version__, px, verify, __build__))
             updater.verify_authenticode(dest)                           # reject a tampered/forged signature (SEC-9)
             return str(dest)
         self.win.runner.run(work, lambda ok, res: self.finished.emit(bool(ok), str(res)))
