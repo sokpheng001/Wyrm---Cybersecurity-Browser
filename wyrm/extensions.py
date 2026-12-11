@@ -37,6 +37,11 @@ class ExtensionError(Exception):
     """A user-facing reason an extension could not be added."""
 
 
+# Tidy a match pattern for display: drop a leading "*://" (or ":", "/"…) and a trailing "/*".
+_PAT_HEAD = re.compile(r"^\*?:?/*")
+_PAT_TAIL = re.compile(r"/\*$")
+
+
 def store_id(text: str) -> str | None:
     """Extension ID from a Chrome Web Store link (chromewebstore.google.com/detail/name/<id>) or a bare ID."""
     m = ID_RE.search((text or "").strip().lower())
@@ -226,7 +231,7 @@ def assess(manifest: dict) -> tuple[str, list[str]]:
     if all_sites:
         risks.append("Read and change all your data on every website you visit")
     elif hosts:
-        shown = sorted({re.sub(r"(?:^\*?:?/*|/\*$)", "", h) for h in hosts})[:5]
+        shown = sorted({_PAT_TAIL.sub("", _PAT_HEAD.sub("", h, count=1), count=1) for h in hosts})[:5]
         risks.append("Read and change your data on: " + ", ".join(shown) + (" ..." if len(hosts) > 5 else ""))
     seen = set()
     for p in perms:
