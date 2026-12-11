@@ -31,7 +31,9 @@ def _p(**kw):
 
 def test_valid_rows_pass_and_page_comes_from_qt():
     r = _p(k="fetch", url="http://127.0.0.1/a", method="GET", status=200, req="", res="ok", page="https://evil/")
-    assert r["page"] == "http://127.0.0.1:8777/" and r["source"] == "page-reported" and r["status"] == 200
+    assert r["page"] == "http://127.0.0.1:8777/"
+    assert r["source"] == "page-reported"
+    assert r["status"] == 200
     assert _p(k="ws", url="ws://127.0.0.1/s", ev="recv", res="hi")["ev"] == "recv"
 
 
@@ -53,7 +55,8 @@ def test_invalid_rows_are_rejected(bad):
 
 def test_unknown_keys_are_dropped():
     r = _p(k="xhr", url="u", method="GET", status=200, html="<script>", evil=1)
-    assert "html" not in r and "evil" not in r
+    assert "html" not in r
+    assert "evil" not in r
 
 
 def test_garbage_is_rejected():
@@ -77,9 +80,13 @@ def _browser_rows(page):
 def test_page_cannot_forge_rows():
     rows = _browser_rows("forge.html")
     blob = json.dumps(rows)
-    assert "FORGED" not in blob and "injected by page" not in blob and "bank.example" not in blob
+    assert "FORGED" not in blob
+    assert "injected by page" not in blob
+    assert "bank.example" not in blob
     real = [r for r in rows if r["url"].endswith("/api/v1/users")]
-    assert len(real) == 1 and real[0]["status"] == 200 and '"admin"' in real[0]["res"]
+    assert len(real) == 1
+    assert real[0]["status"] == 200
+    assert '"admin"' in real[0]["res"]
     assert real[0]["t"] != 42                                   # Date.now was replaced by the page
 
 
@@ -89,17 +96,24 @@ def test_genuine_rows_and_b1_cases():
     for r in rows:
         by.setdefault(r["url"].split("/")[-1], []).append(r)
     plain = by["users"][0]
-    assert plain["k"] == "fetch" and plain["status"] == 200 and plain["headers"].get("X-Test") == "1"
+    assert plain["k"] == "fetch"
+    assert plain["status"] == 200
+    assert plain["headers"].get("X-Test") == "1"
     assert by["users?via=url"][0]["url"].startswith("http://127.0.0.1:")      # URL object no longer ""
     req = by["users?via=req"][0]
-    assert req["method"] == "POST" and req["req"] == "reqbody=1"               # Request body read via clone
+    assert req["method"] == "POST"
+    assert req["req"] == "reqbody=1"               # Request body read via clone
     bad = by["unreachable"][0]
-    assert bad["status"] == 0 and bad.get("error")                            # rejected fetch is logged
+    assert bad["status"] == 0
+    assert bad.get("error")                            # rejected fetch is logged
     xj = by["users?via=xhr"][0]
-    assert xj["k"] == "xhr" and '"admin"' in xj["res"] and xj["headers"].get("X-Xhr") == "yes"
+    assert xj["k"] == "xhr"
+    assert '"admin"' in xj["res"]
+    assert xj["headers"].get("X-Xhr") == "yes"
     assert by["users?via=bin"][0]["res"].startswith("[binary ")               # size, not "[arraybuffer]"
     ws = by["sock"]
-    assert ws[0]["k"] == "ws" and ws[0]["ev"] == "open"
+    assert ws[0]["k"] == "ws"
+    assert ws[0]["ev"] == "open"
 
 
 if __name__ == "__main__":

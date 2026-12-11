@@ -56,6 +56,9 @@ def test_legacy_settings_list_migrates_once(tmp_path):
     s = FakeSettings(**{"history/entries": legacy})
     got = _chrome(h, s)._load_typed_history()
     assert "history/entries" not in s.d                         # QSettings key deleted
-    assert got[0] == "already.com" and got[1] == "old0.com"     # DB entries rank first, legacy order kept
-    assert len(got) == 500 and got.count("already.com") == 1 and len(h.typed(10_000)) == 500
+    assert got[0] == "already.com"
+    assert got[1] == "old0.com"     # DB entries rank first, legacy order kept
+    assert len(got) == 500
+    assert got.count("already.com") == 1
+    assert len(h.typed(10_000)) == 500
     assert _chrome(h, s)._load_typed_history() == got           # second launch: nothing re-imported

@@ -70,13 +70,15 @@ def test_saved_key_goes_to_keyring_not_settings(kr):
     assert kr.store[("Wyrm", "ai_api_key")] == "sk-ant-test-123"
     assert secretstore.get(s, "ai/api_key") == "sk-ant-test-123"
     secretstore.set(s, "ai/api_key", "")             # clearing deletes it
-    assert ("Wyrm", "ai_api_key") not in kr.store and secretstore.get(s, "ai/api_key") == ""
+    assert ("Wyrm", "ai_api_key") not in kr.store
+    assert secretstore.get(s, "ai/api_key") == ""
 
 
 def test_plaintext_setting_is_migrated_and_deleted(kr):
     s = FakeSettings(**{"ai/api_key": "sk-ant-legacy", "other": 1})
     assert secretstore.migrate(s) == ["ai/api_key"]
-    assert "ai/api_key" not in s.d and s.d["other"] == 1
+    assert "ai/api_key" not in s.d
+    assert s.d["other"] == 1
     assert kr.store[("Wyrm", "ai_api_key")] == "sk-ant-legacy"
     assert secretstore.migrate(s) == []              # idempotent
 
@@ -108,7 +110,8 @@ def test_keychain_read_at_most_once_per_run_and_marked(monkeypatch):
     assert s.d[secretstore.SAVED_PREFIX + "ai/api_key"] is True   # a marker, never the value
     assert "sk-saved" not in json.dumps(s.d)
     secretstore.set(s, "ai/api_key", "")
-    assert secretstore.is_saved(s, "ai/api_key") is False and secretstore.SAVED_PREFIX + "ai/api_key" not in s.d
+    assert secretstore.is_saved(s, "ai/api_key") is False
+    assert secretstore.SAVED_PREFIX + "ai/api_key" not in s.d
 
 
 def test_marker_survives_restart_without_reading(monkeypatch):
@@ -119,7 +122,8 @@ def test_marker_survives_restart_without_reading(monkeypatch):
     s = FakeSettings()
     secretstore.set(s, "ai/api_key_openai", "sk-x")
     monkeypatch.setattr(secretstore, "_cache", {})             # a new run
-    assert secretstore.is_saved(s, "ai/api_key_openai") is True and k.reads == 0
+    assert secretstore.is_saved(s, "ai/api_key_openai") is True
+    assert k.reads == 0
 
 
 def test_no_keyring_never_writes_plaintext(no_kr):
@@ -128,16 +132,20 @@ def test_no_keyring_never_writes_plaintext(no_kr):
     assert "ai/api_key" not in s.d                   # plain copy removed from disk…
     assert secretstore.get(s, "ai/api_key") == "sk-ant-legacy"   # …but usable this session
     secretstore.set(s, "ai/api_key", "sk-new")
-    assert "ai/api_key" not in s.d and secretstore.get(s, "ai/api_key") == "sk-new"
+    assert "ai/api_key" not in s.d
+    assert secretstore.get(s, "ai/api_key") == "sk-new"
     ok, text = secretstore.keyring_status()
-    assert ok is False and "until Wyrm quits" in text
+    assert ok is False
+    assert "until Wyrm quits" in text
 
 
 def test_placeholder_model_is_reset():
     s = FakeSettings(**{"ai/model": "kim-modeling-sp-001"})
-    assert triage.migrate_model_setting(s) is True and s.d["ai/model"] == ""
+    assert triage.migrate_model_setting(s) is True
+    assert s.d["ai/model"] == ""
     s = FakeSettings(**{"ai/model": "claude-opus-5-5"})
-    assert triage.migrate_model_setting(s) is False and s.d["ai/model"] == "claude-opus-5-5"
+    assert triage.migrate_model_setting(s) is False
+    assert s.d["ai/model"] == "claude-opus-5-5"
     assert triage.model_looks_valid(triage.DEFAULT_MODEL)
     assert not triage.model_looks_valid("kim-modeling-sp-001")
 
@@ -164,7 +172,9 @@ def test_http_errors_are_clear(monkeypatch, status, etype, needle):
     monkeypatch.setattr(triage.requests, "post", lambda *a, **k: FakeResp(status, body))
     with pytest.raises(triage.TriageError) as ei:
         triage.triage("GET / HTTP/1.1", "127.0.0.1", "k")
-    assert ei.value.status == status and needle in str(ei.value) and etype in str(ei.value)
+    assert ei.value.status == status
+    assert needle in str(ei.value)
+    assert etype in str(ei.value)
 
 
 def test_unreachable_endpoint(monkeypatch):
@@ -173,7 +183,8 @@ def test_unreachable_endpoint(monkeypatch):
     monkeypatch.setattr(triage.requests, "post", boom)
     with pytest.raises(triage.TriageError) as ei:
         triage.test_connection("k")
-    assert ei.value.status == 0 and "can't reach" in str(ei.value)
+    assert ei.value.status == 0
+    assert "can't reach" in str(ei.value)
 
 
 def test_bad_model_rejected_before_network(monkeypatch):

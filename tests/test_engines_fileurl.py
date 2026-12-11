@@ -18,12 +18,16 @@ def test_windows_path_round_trips_through_qurl():
     from PySide6.QtCore import QUrl
     p = r"C:\Program Files\My App\index.html"
     u = QUrl(engines.resolve(p))
-    assert u.isValid() and u.toLocalFile() == "C:/Program Files/My App/index.html"
+    assert u.isValid()
+    assert u.toLocalFile() == "C:/Program Files/My App/index.html"
 
 
 def test_special_characters_are_percent_encoded():
     out = engines.resolve(r"C:\tmp\a#b&c d.txt")
-    assert "%23" in out and "%26" in out and "%20" in out and out.startswith("file:///C:/tmp/")
+    assert "%23" in out
+    assert "%26" in out
+    assert "%20" in out
+    assert out.startswith("file:///C:/tmp/")
 
 
 def test_forward_slash_drive_path_also_works():

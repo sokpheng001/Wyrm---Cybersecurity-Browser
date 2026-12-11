@@ -39,7 +39,8 @@ def test_windows_update_later_does_not_relaunch(monkeypatch):
     calls = _capture(monkeypatch)
     updater.run_installer_windows(Path("C:/tmp/wyrm-setup.exe"), relaunch=False)
     cmd = calls[0][0][0][-1]
-    assert "Wait-Process -Id" in cmd and "wyrm-setup.exe" in cmd
+    assert "Wait-Process -Id" in cmd
+    assert "wyrm-setup.exe" in cmd
     assert cmd.count("Start-Process") == 1         # only the installer; the app is NOT restarted
 
 

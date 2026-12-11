@@ -14,7 +14,9 @@ from wyrm.security import tools as t
 
 def test_urlsafe_base64_roundtrip_no_padding():
     enc = t.transform("Base64 URL-safe encode", "hi>there?&x")
-    assert "=" not in enc and "+" not in enc and "/" not in enc
+    assert "=" not in enc
+    assert "+" not in enc
+    assert "/" not in enc
     assert t.transform("Base64 decode", enc) == "hi>there?&x"
 
 
@@ -36,11 +38,13 @@ def test_decompression_bomb_is_refused():
     # ~80 MB of zeros compresses to a few KB; it exceeds the 64 MiB cap, so it must be refused, not expanded.
     bomb_zlib = base64.b64encode(zlib.compress(b"\x00" * (80 * 1024 * 1024), 9)).decode()
     out = t.transform("Zlib/Deflate decompress (base64 in)", bomb_zlib)
-    assert out.startswith("[error]") and "bomb" in out.lower()
+    assert out.startswith("[error]")
+    assert "bomb" in out.lower()
 
     bomb_gzip = base64.b64encode(gzip.compress(b"\x00" * (80 * 1024 * 1024))).decode()
     out2 = t.transform("Gzip decompress (base64 in)", bomb_gzip)
-    assert out2.startswith("[error]") and "bomb" in out2.lower()
+    assert out2.startswith("[error]")
+    assert "bomb" in out2.lower()
 
     # a normal small payload still round-trips fine
     small = base64.b64encode(gzip.compress(b"hello wyrm")).decode()
@@ -85,7 +89,8 @@ def test_jwt_decode_shows_claims_and_alg_none_warning():
         return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
     tok = seg({"alg": "none", "typ": "JWT"}) + "." + seg({"sub": "1", "role": "admin"}) + "."
     out = t.transform("JWT decode", tok)
-    assert '"role": "admin"' in out and '"alg": "none"' in out
+    assert '"role": "admin"' in out
+    assert '"alg": "none"' in out
     assert "signatures aren't checked" in out
 
 
@@ -103,7 +108,8 @@ def _jwt(header, payload):
 def test_smart_decode_recognizes_a_jwt():
     tok = _jwt({"alg": "HS256", "typ": "JWT"}, {"sub": "42", "role": "admin"})
     steps = t.smart_decode(tok)
-    assert steps and steps[0][0] == "JWT decode"
+    assert steps
+    assert steps[0][0] == "JWT decode"
     assert '"role": "admin"' in steps[0][1]
     assert len(steps) == 1   # terminal: the decoded JSON isn't fed back through another decoder
 
@@ -125,7 +131,8 @@ def test_smart_decode_chains_base64_then_json_pretty():
     blob = base64.b64encode(b'{"user":"admin","role":1}').decode()
     steps = t.smart_decode(blob)
     ops = [op for op, _ in steps]
-    assert "Base64 decode" in ops and "JSON pretty-print" in ops
+    assert "Base64 decode" in ops
+    assert "JSON pretty-print" in ops
     assert '"user": "admin"' in steps[-1][1]            # final step is the formatted JSON
 
 
@@ -134,7 +141,8 @@ def test_smart_decode_still_chains_url_then_base64():
     inner = base64.b64encode(b"hello").decode()      # aGVsbG8=
     steps = t.smart_decode(quote(inner, safe=""))     # URL-encoded base64 → URL decode, then Base64 decode
     ops = [op for op, _ in steps]
-    assert "URL decode" in ops and "Base64 decode" in ops
+    assert "URL decode" in ops
+    assert "Base64 decode" in ops
     assert steps[-1][1] == "hello"
 
 
@@ -143,14 +151,16 @@ def test_url_parse_breaks_out_components_and_params():
     assert "host:     host.test" in out
     assert "port:     8443" in out
     assert "path:     /a/b" in out
-    assert "x = 1" in out and "y = two words" in out      # query split + percent-decoded
+    assert "x = 1" in out
+    assert "y = two words" in out      # query split + percent-decoded
     assert "fragment: frag" in out
 
 
 def test_json_pretty_and_minify_roundtrip():
     minified = '{"b":1,"a":[1,2,{"x":"y"}]}'
     pretty = t.transform("JSON pretty-print", minified)
-    assert "\n" in pretty and '  "b": 1' in pretty          # indented, key order preserved
+    assert "\n" in pretty
+    assert '  "b": 1' in pretty          # indented, key order preserved
     assert json.loads(pretty) == json.loads(minified)       # same data
     assert t.transform("JSON minify", pretty) == minified    # minify is the inverse (no spaces)
 
@@ -231,7 +241,8 @@ def test_jwt_forge_none_keeps_payload_and_strips_signature():
     assert sig == ""                                   # empty signature
     hdr = _json.loads(_b64.urlsafe_b64decode(h + "=" * (-len(h) % 4)))
     pay = _json.loads(_b64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
-    assert hdr["alg"] == "none" and pay["role"] == "user"   # alg downgraded, payload preserved
+    assert hdr["alg"] == "none"
+    assert pay["role"] == "user"   # alg downgraded, payload preserved
 
 
 def test_jwt_forge_none_errors_on_junk():

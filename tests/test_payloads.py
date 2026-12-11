@@ -35,7 +35,8 @@ def test_ai_llm_category_present_with_injection_sets():
     cats = dict(p.CATEGORIES)
     assert "AI / LLM (OWASP LLM Top 10)" in cats
     names = cats["AI / LLM (OWASP LLM Top 10)"]
-    assert "Prompt injection" in names and "System-prompt leak" in names
+    assert "Prompt injection" in names
+    assert "System-prompt leak" in names
     # the prompt-injection set carries a detectable confirmation marker
     assert any("WYRM_PINJ_OK" in x for x in p.LISTS["Prompt injection"])
     # the agentic/MCP tool-call-injection set is present (LLM08 excessive agency)
@@ -43,14 +44,16 @@ def test_ai_llm_category_present_with_injection_sets():
     assert any("tool" in x.lower() for x in p.LISTS["Agent tool-call injection"])
     # every AI/LLM set is non-empty and described
     for n in names:
-        assert p.LISTS[n] and p.META[n].strip()
+        assert p.LISTS[n]
+        assert p.META[n].strip()
 
 
 def test_graphql_payload_set_is_present_and_valid_json():
     import json
     assert "GraphQL" in p.LISTS
     items = p.LISTS["GraphQL"]
-    assert items and p.META["GraphQL"].strip()
+    assert items
+    assert p.META["GraphQL"].strip()
     assert any("__schema" in x for x in items)          # introspection probe
     assert any(x.strip().startswith("[") for x in items)  # a batched-query probe
     for x in items:                                      # every payload is well-formed JSON
@@ -70,7 +73,9 @@ def test_ssrf_cloud_metadata_and_bypass_sets():
 def test_api_cloud_discovery_list_present():
     assert "API & cloud paths" in p.LISTS
     items = p.LISTS["API & cloud paths"]
-    assert "graphql" in items and "openapi.json" in items and "mcp" in items
+    assert "graphql" in items
+    assert "openapi.json" in items
+    assert "mcp" in items
     assert any(".well-known" in x for x in items)
     assert p.META["API & cloud paths"].strip()
 
@@ -92,13 +97,15 @@ def test_waf_evasion_category_present():
     cats = dict(p.CATEGORIES)
     assert "Evasion / WAF bypass" in cats
     names = cats["Evasion / WAF bypass"]
-    assert "WAF bypass — XSS" in names and "WAF bypass — SQLi" in names
+    assert "WAF bypass — XSS" in names
+    assert "WAF bypass — SQLi" in names
     # the XSS set carries at least one case-obfuscated <script>
     assert any("ScRiPt" in x for x in p.LISTS["WAF bypass — XSS"])
     # the SQLi set uses inline-comment evasion
     assert any("/**/" in x or "/*!" in x for x in p.LISTS["WAF bypass — SQLi"])
     for n in names:
-        assert p.LISTS[n] and p.META[n].strip()
+        assert p.LISTS[n]
+        assert p.META[n].strip()
 
 
 def test_numbers_ranges():

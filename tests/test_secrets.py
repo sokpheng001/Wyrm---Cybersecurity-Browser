@@ -26,7 +26,8 @@ def test_shared_detector_finds_each_snippet():
     for snip in SNIPPETS:
         hits = secrets.find_secrets(snip)
         assert hits, f"missed: {snip}"
-        assert hits[0][0] == "Hard-coded secret" and hits[0][2] == "medium"
+        assert hits[0][0] == "Hard-coded secret"
+        assert hits[0][2] == "medium"
 
 
 def test_jsrecon_finds_each_snippet():
@@ -109,7 +110,9 @@ def test_crypto_wallet_secrets_detected():
     assert secrets.find_secrets(xprv)[0][0] == "Extended private key (xprv)"
     # Ethereum private key only with a nearby label
     hit = secrets.find_secrets('private_key = "0x' + "a" * 64 + '"')
-    assert hit and hit[0][0] == "Ethereum private key" and hit[0][2] == "high"
+    assert hit
+    assert hit[0][0] == "Ethereum private key"
+    assert hit[0][2] == "high"
 
 
 def test_bare_64_hex_is_not_an_eth_key():

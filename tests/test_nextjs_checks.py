@@ -80,7 +80,8 @@ def test_middleware_bypass_fires_when_gate_is_skipped():
         return {"status": 307, "headers": {"location": "/login"}, "text": "", "url": url}
 
     f = c.run_request("GET", "https://t/admin", {}, "", send, _baseline_nextjs_gated(), "r1")
-    assert f and f["check"] == "nextjs-middleware-bypass"
+    assert f
+    assert f["check"] == "nextjs-middleware-bypass"
     assert f["param"] == "x-middleware-subrequest"
     assert f["severity"] == "high"
 

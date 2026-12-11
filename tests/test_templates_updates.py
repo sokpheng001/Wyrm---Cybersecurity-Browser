@@ -48,7 +48,8 @@ def test_extract_merges_lookalike_folder(tmp_path):
     data = _tarball({"http/cves/a.yaml": "a", LRM + "http/technologies/luaniaoagent-detect.yaml": "b",
                      "http/evilа.yaml": "c"})
     n, skipped = fetch_pdtools.extract_templates(data, tmp_path)
-    assert n == 2 and skipped == ["http/evilа.yaml"]
+    assert n == 2
+    assert skipped == ["http/evilа.yaml"]
     assert (tmp_path / "http" / "technologies" / "luaniaoagent-detect.yaml").is_file()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["http"]            # one http folder only
 
@@ -82,13 +83,20 @@ def test_fast_presets():
     k = pdtools.TOOLS_BY_KEY["katana"].args
     for flag in ("-jsl", "-c", "-p", "-timeout"):
         assert flag in k
-    assert k[k.index("-c") + 1] == "10" and k[k.index("-p") + 1] == "10" and k[k.index("-timeout") + 1] == "5"
+    assert k[k.index("-c") + 1] == "10"
+    assert k[k.index("-p") + 1] == "10"
+    assert k[k.index("-timeout") + 1] == "5"
     default = pdtools.TOOLS_BY_KEY["nuclei"].args                               # fast preset, same lab findings
-    assert "-tags" in default and "exposure" in default[default.index("-tags") + 1]
+    assert "-tags" in default
+    assert "exposure" in default[default.index("-tags") + 1]
     auto = pdtools.TOOLS_BY_KEY["nuclei-auto"]
-    assert "-as" in auto.args and auto.binary == "nuclei" and auto.active
+    assert "-as" in auto.args
+    assert auto.binary == "nuclei"
+    assert auto.active
     full = pdtools.TOOLS_BY_KEY["nuclei-full"]
-    assert "-as" not in full.args and full.binary == "nuclei" and full.active
+    assert "-as" not in full.args
+    assert full.binary == "nuclei"
+    assert full.active
 
 
 def test_freeze_updates(monkeypatch):
@@ -99,6 +107,8 @@ def test_freeze_updates(monkeypatch):
         def value(self, k, d=None, type=None):  # noqa: A002
             return self.v if k == "updates/freeze" else d
     monkeypatch.delenv("WYRM_NO_UPDATE", raising=False)
-    assert not updater.updates_frozen(S(False)) and updater.updates_frozen(S("true"))
+    assert not updater.updates_frozen(S(False))
+    assert updater.updates_frozen(S("true"))
     monkeypatch.setenv("WYRM_NO_UPDATE", "1")
-    assert updater.updates_frozen(S(False)) and updater.updates_frozen(None)
+    assert updater.updates_frozen(S(False))
+    assert updater.updates_frozen(None)

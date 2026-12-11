@@ -47,7 +47,8 @@ def test_documented_ctx_api_surface_exists():
 def test_add_scan_check_is_stored_on_the_window():
     ctx, win = _ctx()
     ctx.add_scan_check(_MyCheck())
-    assert getattr(win, "_addon_scan_checks", None) and len(win._addon_scan_checks) == 1
+    assert getattr(win, "_addon_scan_checks", None)
+    assert len(win._addon_scan_checks) == 1
 
 
 def test_addon_check_runs_in_the_engine():
@@ -70,7 +71,8 @@ def test_flows_snapshot_is_read_only_copy():
     mitm.ACTIVE = fake
     try:
         snap = ctx.flows()
-        assert len(snap) == 2 and snap[0]["url"] == "https://a/"
+        assert len(snap) == 2
+        assert snap[0]["url"] == "https://a/"
         snap.append({"url": "x"})                  # mutating the copy must not affect the proxy
         assert len(fake.flows) == 2
     finally:
@@ -164,6 +166,7 @@ def test_example_endpoint_tracker_addon():
         observe({"url": "https://shop.test/login"})
         eps = ctx.storage["endpoints"]["shop.test"]
         assert sorted(eps) == ["/api/cart", "/login"]
-        assert ctx._tabs and ctx._tabs[0][0] == "Endpoints"     # it added a tab
+        assert ctx._tabs
+        assert ctx._tabs[0][0] == "Endpoints"     # it added a tab
     finally:
         mitm.ACTIVE = old

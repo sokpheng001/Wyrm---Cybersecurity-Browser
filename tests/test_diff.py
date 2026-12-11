@@ -10,12 +10,14 @@ from wyrm.security import tools as t
 def test_word_diff_marks_insert_and_delete():
     ops = t.word_diff("the quick fox", "the slow fox")
     assert ("equal", "the ") in ops
-    assert ("delete", "quick") in ops and ("insert", "slow") in ops
+    assert ("delete", "quick") in ops
+    assert ("insert", "slow") in ops
 
 
 def test_diff_stats_ratio_and_lengths():
     st = t.diff_stats("abcd", "abce")
-    assert st["len_a"] == 4 and st["len_b"] == 4
+    assert st["len_a"] == 4
+    assert st["len_b"] == 4
     assert 0 <= st["ratio"] <= 100
 
 

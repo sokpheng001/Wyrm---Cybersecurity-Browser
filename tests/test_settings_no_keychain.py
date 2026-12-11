@@ -16,7 +16,8 @@ def test_opening_and_saving_settings_reads_no_secrets(tmp_path):
            "WYRM_NO_UPDATE": "1"}
     r = subprocess.run([sys.executable, os.path.abspath(__file__), "--run"],
                        capture_output=True, text=True, timeout=120, env=env)
-    assert r.returncode == 0 and "OK" in r.stdout, (r.stdout or "") + "\n" + (r.stderr or "")[-2000:]
+    assert r.returncode == 0, (r.stdout or "") + "\n" + (r.stderr or "")[-2000:]
+    assert "OK" in r.stdout, (r.stdout or "") + "\n" + (r.stderr or "")[-2000:]
 
 
 def _run():
@@ -54,14 +55,17 @@ def _run():
     base = kr.reads
     d = SettingsDialog(w)
     assert kr.reads == base, f"opening Settings read the keychain {kr.reads - base}x"
-    assert d.ai_key.text() == "" and "saved" in d.ai_key.placeholderText()
+    assert d.ai_key.text() == ""
+    assert "saved" in d.ai_key.placeholderText()
     d._save()
-    assert kr.reads == base and kr.writes == 0, "saving untouched Settings touched the keychain"
+    assert kr.reads == base, "saving untouched Settings touched the keychain"
+    assert kr.writes == 0, "saving untouched Settings touched the keychain"
     assert kr.store[("Wyrm", "ai_api_key")] == "sk-saved"      # untouched key kept
     d2 = SettingsDialog(w)
     d2.ai_key.textEdited.emit("sk-new")                        # typing a new key → written on Save
     d2._save()
-    assert kr.store[("Wyrm", "ai_api_key")] == "sk-new" and kr.reads == base
+    assert kr.store[("Wyrm", "ai_api_key")] == "sk-new"
+    assert kr.reads == base
     d3 = SettingsDialog(w)
     d3._mcp_copy("json")                                       # the token is read only when you ask for it
     assert "tok-saved" in QApplication.clipboard().text() or kr.reads == base + 1

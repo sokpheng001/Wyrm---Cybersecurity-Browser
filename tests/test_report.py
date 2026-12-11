@@ -23,20 +23,26 @@ FINDINGS = [
 def test_text_exports_do_not_crash_and_mention_findings():
     for fn in (report.to_html, report.to_markdown, report.to_csv, report.to_json):
         out = fn(ENG, FINDINGS)
-        assert isinstance(out, str) and "Reflected XSS" in out
+        assert isinstance(out, str)
+        assert "Reflected XSS" in out
 
 
 def test_remediation_included_when_finding_has_check_key():
     scan = [{"title": "Reflected XSS", "severity": "high", "url": "https://acme.test/s?q=x",
              "created": "2026-12-01", "description": "", "evidence": "", "check": "xss"}]
     md = report.to_markdown(ENG, scan)
-    assert "**Remediation**" in md and "output-encode" in md
-    assert "**References**" in md and "owasp.org" in md
+    assert "**Remediation**" in md
+    assert "output-encode" in md
+    assert "**References**" in md
+    assert "owasp.org" in md
     html = report.to_html(ENG, scan)
-    assert "Remediation" in html and "owasp.org" in html
+    assert "Remediation" in html
+    assert "owasp.org" in html
     data = json.loads(report.to_json(ENG, scan))
     f0 = data["findings"][0]
-    assert f0.get("remediation") and isinstance(f0.get("references"), list) and f0["references"]
+    assert f0.get("remediation")
+    assert isinstance(f0.get("references"), list)
+    assert f0["references"]
 
 
 def test_remediation_absent_for_manual_finding():
@@ -48,7 +54,8 @@ def test_remediation_absent_for_manual_finding():
 
 def test_sarif_is_valid_json_and_well_formed():
     doc = json.loads(report.to_sarif(ENG, FINDINGS))
-    assert doc["version"] == "2.1.0" and "$schema" in doc
+    assert doc["version"] == "2.1.0"
+    assert "$schema" in doc
     run = doc["runs"][0]
     assert run["tool"]["driver"]["name"] == "Wyrm"
     assert len(run["results"]) == len(FINDINGS)
@@ -58,7 +65,8 @@ def test_sarif_is_valid_json_and_well_formed():
 def test_sarif_severity_maps_to_levels():
     run = json.loads(report.to_sarif(ENG, FINDINGS))["runs"][0]
     levels = [r["level"] for r in run["results"]]
-    assert levels[0] == "error" and levels[1] == "note"   # high -> error, low -> note
+    assert levels[0] == "error"
+    assert levels[1] == "note"   # high -> error, low -> note
 
 
 def test_sarif_dedupes_rules_but_keeps_all_results():
@@ -80,4 +88,5 @@ def test_sarif_location_and_message_carry_url_and_evidence():
 
 def test_sarif_empty_findings_is_still_valid():
     doc = json.loads(report.to_sarif(ENG, []))
-    assert doc["runs"][0]["results"] == [] and doc["runs"][0]["tool"]["driver"]["rules"] == []
+    assert doc["runs"][0]["results"] == []
+    assert doc["runs"][0]["tool"]["driver"]["rules"] == []

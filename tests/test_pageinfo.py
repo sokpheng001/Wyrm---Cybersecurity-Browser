@@ -37,8 +37,11 @@ def test_listener_count_and_untampered_snapshot():
     snap, msgs = _snapshot([("wyrm-pagehook", PAGEHOOK_JS)])
     assert isinstance(snap, dict), snap
     assert snap["url"].startswith("http://127.0.0.1:")              # not the page's forged JSON / toJSON
-    assert "inline" in snap and "globals" in snap and snap.get("url") not in ("FORGED", "FORGED2")
-    assert snap["postMessageListeners"] == 3 and snap["postMessage"] is True
+    assert "inline" in snap
+    assert "globals" in snap
+    assert snap.get("url") not in ("FORGED", "FORGED2")
+    assert snap["postMessageListeners"] == 3
+    assert snap["postMessage"] is True
     assert "NATIVE true" in msgs                    # the hook doesn't stand out to the page
 
 
@@ -47,7 +50,8 @@ def test_domscan_reports_runtime_listeners():
     snap["inline"], snap["scripts"] = [], []
     issues = domscan.analyze_dom(snap)["issues"]
     hit = [i for i in issues if i["title"] == "postMessage listener (runtime)"]
-    assert hit and "3 postMessage handlers" in hit[0]["detail"]
+    assert hit
+    assert "3 postMessage handlers" in hit[0]["detail"]
 
 
 def test_without_hook_degrades_gracefully():

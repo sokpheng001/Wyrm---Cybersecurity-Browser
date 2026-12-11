@@ -12,7 +12,8 @@ def test_conventional_commit_becomes_kind_area_title(tmp_path, monkeypatch):
     monkeypatch.setattr(updater.sys, "_MEIPASS", str(tmp_path), raising=False)
     got = updater.rich_changes()
     assert [c["kind"] for c in got] == ["new", "fixed", "improved"]
-    assert got[0]["area"] == "Scanner" and got[1]["area"] == "Interface"
+    assert got[0]["area"] == "Scanner"
+    assert got[1]["area"] == "Interface"
     assert got[0]["title"] == "Active check for JWTs signed with a weak secret"
     assert got[0]["body"] == "Offline key check"
     assert all("skip release" not in (c["title"] + c["body"]).lower() for c in got)
@@ -104,7 +105,8 @@ def test_dialog_hugs_a_short_list_without_empty_space(monkeypatch):
     many = short * 12
     monkeypatch.setattr(updater, "rich_changes", lambda: many)
     Win()._show_whats_new()
-    assert seen["sa"] == 470 and seen["need"] > 470           # long lists stop at 470px and scroll
+    assert seen["sa"] == 470
+    assert seen["need"] > 470           # long lists stop at 470px and scroll
 
 
 class _Resp:
@@ -142,7 +144,10 @@ def test_update_check_falls_back_to_the_api_and_explains_rate_limits_plainly(mon
     with pytest.raises(updater.UpdateCheckError) as e:
         updater._latest_release()
     msg = updater.friendly_error(e.value)
-    assert "busy" in msg and "github" not in msg.lower() and "http" not in msg and "403" not in msg
+    assert "busy" in msg
+    assert "github" not in msg.lower()
+    assert "http" not in msg
+    assert "403" not in msg
 
 
 def test_update_errors_never_show_urls_or_raw_errors():
@@ -151,7 +156,9 @@ def test_update_errors_never_show_urls_or_raw_errors():
     for err in (raw, updater.requests.exceptions.ConnectionError("Max retries https://api.github.com"),
                 RuntimeError("boom https://github.com/x")):
         msg = updater.friendly_error(err)
-        assert "http" not in msg and "github" not in msg.lower() and "403" not in msg
+        assert "http" not in msg
+        assert "github" not in msg.lower()
+        assert "403" not in msg
 
 
 def test_latest_json_redirect_must_stay_on_github(monkeypatch):

@@ -41,7 +41,9 @@ def test_picks_nearest_fresh_station(monkeypatch):
         _metar("RKTH", "Far away", 36.0, 129.4, 2, 10),                        # ~100 km: ignored
     ])
     o = homeinfo.nearest_observation(*BUSAN, now=NOW)
-    assert o["icao"] == "RKPK" and o["temp_c"] == 9 and o["station"] == "Busan/Gimhae Intl"
+    assert o["icao"] == "RKPK"
+    assert o["temp_c"] == 9
+    assert o["station"] == "Busan/Gimhae Intl"
     assert 10 < o["km"] < 20
 
 
@@ -74,11 +76,14 @@ def test_fetch_prefers_measured_temperature(monkeypatch):
     monkeypatch.setattr(time, "time", lambda: NOW)
     info = homeinfo.fetch(place={"city": "Busan", "country": "South Korea", "lat": BUSAN[0], "lon": BUSAN[1],
                                  "source": "device"})
-    assert info["temp_c"] == 9 and info["model_temp_c"] == 3.2 and info["station"] == "Busan/Gimhae Intl"
+    assert info["temp_c"] == 9
+    assert info["model_temp_c"] == 3.2
+    assert info["station"] == "Busan/Gimhae Intl"
     assert info["loc_source"] == "device"
     assert info["observed"] == time.strftime("%Y-%m-%dT%H:%M", time.gmtime(NOW - 20 * 60 + 9 * 3600))
     tip = pages._wx_tip(info)
-    assert "measured at Busan/Gimhae Intl" in tip and "not 'feels like'" in tip
+    assert "measured at Busan/Gimhae Intl" in tip
+    assert "not 'feels like'" in tip
 
 
 def test_fetch_falls_back_to_model_without_station(monkeypatch):
@@ -90,7 +95,9 @@ def test_fetch_falls_back_to_model_without_station(monkeypatch):
         return _Resp([])
     monkeypatch.setattr(requests, "get", get)
     info = homeinfo.fetch(place={"city": "X", "lat": 1.0, "lon": 2.0})
-    assert info["temp_c"] == 3.2 and "station" not in info and info["loc_source"] == "manual"
+    assert info["temp_c"] == 3.2
+    assert "station" not in info
+    assert info["loc_source"] == "manual"
     assert "forecast-model estimate" in pages._wx_tip(info)
 
 
@@ -102,10 +109,12 @@ def test_location_tooltip_explains_the_source(src, needle):
 
 def test_ip_location_is_marked_approximate():
     html = pages.render_home({"weather": {"city": "Seoul", "country": "South Korea", "temp_c": 5, "loc_source": "ip"}})
-    assert "class='approx'>≈</span>Seoul" in html and "internet connection" in html
+    assert "class='approx'>≈</span>Seoul" in html
+    assert "internet connection" in html
     html = pages.render_home({"weather": {"city": "Busan", "country": "South Korea", "temp_c": 9,
                                           "loc_source": "device"}})
-    assert "≈" not in html and "Busan" in html
+    assert "≈" not in html
+    assert "Busan" in html
 
 
 # ------------------------------------------------------------------ device location (home.py)
@@ -161,7 +170,8 @@ def _win(monkeypatch, platform="darwin", usable=True, status=4):
 
 def test_mac_uses_core_location_not_qt(monkeypatch):
     w = _win(monkeypatch)
-    assert w._start_oslocation() is True and w.qt == 0
+    assert w._start_oslocation() is True
+    assert w.qt == 0
     assert w.fetched == 0                                    # already allowed: wait for the precise fix
     _FakeLocator.last.located.emit(35.13, 129.10, 40.0)
     assert w.fixes == [(35.13, 129.10)]
@@ -171,19 +181,22 @@ def test_mac_first_time_asks_and_shows_ip_weather_meanwhile(monkeypatch):
     from wyrm import maclocation
     w = _win(monkeypatch, status=maclocation.NOT_DETERMINED)
     assert w._start_oslocation() is True
-    assert w.fetched == 1 and _FakeLocator.last.timeout_ms >= 60000   # time to answer the macOS prompt
+    assert w.fetched == 1
+    assert _FakeLocator.last.timeout_ms >= 60000   # time to answer the macOS prompt
     _FakeLocator.last.failed.emit("denied")
     assert w.fetched == 2                                    # falls back cleanly
 
 
 def test_mac_denied_or_off_falls_back(monkeypatch):
     w = _win(monkeypatch, usable=False)
-    assert w._start_oslocation() is False and w.qt == 0
+    assert w._start_oslocation() is False
+    assert w.qt == 0
 
 
 def test_other_platforms_use_qt_positioning(monkeypatch):
     w = _win(monkeypatch, platform="win32")
-    assert w._start_oslocation() is True and w.qt == 1
+    assert w._start_oslocation() is True
+    assert w.qt == 1
 
 
 @pytest.mark.skipif(__import__("sys").platform != "darwin", reason="Core Location is macOS-only")
@@ -208,4 +221,5 @@ def test_feels_like_follows_measurement_and_high_low_bracket_it(monkeypatch):
     info = homeinfo.fetch(place={"city": "Busan", "lat": BUSAN[0], "lon": BUSAN[1], "source": "device"})
     assert info["temp_c"] == 11
     assert abs(info["feels_c"] - (7.7 + 11 - 9.6)) < 1e-9      # shifted with the measured temperature
-    assert info["high_c"] == 11 and info["low_c"] == 7.4         # the high never below "now"
+    assert info["high_c"] == 11
+    assert info["low_c"] == 7.4         # the high never below "now"

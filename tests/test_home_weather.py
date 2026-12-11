@@ -35,7 +35,8 @@ def _html():
 
 def test_markup_has_a_space():
     html = _html()
-    assert ">4°</span>" in html and "<span class='wxicon' aria-hidden='true'>☀️</span>" in html
+    assert ">4°</span>" in html
+    assert "<span class='wxicon' aria-hidden='true'>☀️</span>" in html
     assert ">Busan</a> <span class='dot'>·</span> <span class='wxcond desc'>Clear</span>" in html
     assert "<span class='feels'>Feels like 2°</span>" in html
 
@@ -44,11 +45,14 @@ def test_apple_style_feels_like_high_low_and_location_arrow():
     html = pages.render_home({"weather": {"temp_c": 11.2, "feels_c": 5.4, "high_c": 12.1, "low_c": 8.6, "desc": "Rain",
                                           "emoji": "🌧️", "city": "Busan", "country": "South Korea",
                                           "loc_source": "device"}, "weather_on": True, "location_on": True})
-    assert ">11°</span>" in html and "Feels like 5°" in html
+    assert ">11°</span>" in html
+    assert "Feels like 5°" in html
     assert "L:9° <span class='range'><i style='left:74%'></i></span> H:12°" in html   # (11.2-8.6)/(12.1-8.6)
-    assert "class='here'" in html and ">Busan</a>" in html          # ➤ current-location arrow, city only
+    assert "class='here'" in html
+    assert ">Busan</a>" in html          # ➤ current-location arrow, city only
     ip = pages.render_home({"weather": {"temp_c": 3, "city": "Seoul", "loc_source": "ip"}, "location_on": True})
-    assert "class='approx'>≈</span>Seoul" in ip and "class='here'" not in ip
+    assert "class='approx'>≈</span>Seoul" in ip
+    assert "class='here'" not in ip
 
 
 def test_temperature_rounds_half_up_not_bankers():
@@ -59,11 +63,13 @@ def test_temperature_rounds_half_up_not_bankers():
     assert pages._round_temp(2.5) == 3
     assert pages._round_temp(23.5) == 24
     assert pages._round_temp(-0.5) == 0
-    assert pages._round_temp(4.2) == 4 and pages._round_temp(4.8) == 5
+    assert pages._round_temp(4.2) == 4
+    assert pages._round_temp(4.8) == 5
     # and it shows up in the rendered markup
     html = pages.render_home({"weather": {"temp_c": 20.5, "desc": "Clear", "emoji": "☀️", "city": "Busan",
                                           "country": "KR"}, "weather_on": True, "location_on": True})
-    assert ">21°</span>" in html and ">20°</span>" not in html
+    assert ">21°</span>" in html
+    assert ">20°</span>" not in html
 
 
 def test_rendered_gap():

@@ -25,13 +25,16 @@ from wyrm.browser import scripts  # noqa: E402
 def test_renderer_matches_platform(plat, needle, forbidden):
     for seed in range(1, 20):
         cfg = scripts.fingerprint_config(plat, seed)
-        assert needle in cfg["renderer"] and forbidden not in cfg["renderer"]
+        assert needle in cfg["renderer"]
+        assert forbidden not in cfg["renderer"]
         assert cfg["seed"] == seed
 
 
 def test_session_seed_is_baked_in_once():
     a, b = scripts.fingerprint_js(), scripts.fingerprint_js()
-    assert a == b and str(scripts.FP_SEED) in a and "__WYRM_FP_CONFIG__" not in a
+    assert a == b
+    assert str(scripts.FP_SEED) in a
+    assert "__WYRM_FP_CONFIG__" not in a
 
 
 def test_fp_page_in_browser():

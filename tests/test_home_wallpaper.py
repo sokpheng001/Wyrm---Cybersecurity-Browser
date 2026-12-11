@@ -23,17 +23,21 @@ def _home(anim):
 
 
 def test_wyrm_wallpaper_is_offered_first_with_its_own_thumbnail():
-    assert list(pages.ANIM_SCENES)[0] == "wyrm" and pages.ANIM_SCENES["wyrm"] == "Wyrm"
+    assert list(pages.ANIM_SCENES)[0] == "wyrm"
+    assert pages.ANIM_SCENES["wyrm"] == "Wyrm"
     assert "wyrm" in pages.SCENE_THUMBS
     html = _home("wyrm")
-    assert "id='bgcanvas'" in html and "'WYRM'" in html and "--btn" in html   # wordmark, team-colour accent
+    assert "id='bgcanvas'" in html
+    assert "'WYRM'" in html
+    assert "--btn" in html   # wordmark, team-colour accent
 
 
 def test_scrolling_does_not_force_full_repaints():
     html = _home("aurora")
     assert "background-attachment:fixed" not in html            # repaints the whole screen on every scroll step
     assert "will-change:transform" in html                       # fixed layers composited on the GPU
-    assert "_scr=Date.now()" in html and "passive:true" in html  # animation holds still while scrolling
+    assert "_scr=Date.now()" in html
+    assert "passive:true" in html  # animation holds still while scrolling
 
 
 PROBE = """<script>setTimeout(function(){var c=document.getElementById('bgcanvas'),x=c.getContext('2d'),lit=0;

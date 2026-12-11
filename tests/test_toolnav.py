@@ -17,7 +17,9 @@ def test_every_tool_is_grouped_once_and_described():
 
 def test_search_finds_nested_subtools():
     hits = toolnav.search(toolnav.base_entries(ALL), "repeater")
-    assert hits[0]["label"] == "Repeater" and hits[0]["tab"] == "Tools" and hits[0]["sub"] == "Repeater"
+    assert hits[0]["label"] == "Repeater"
+    assert hits[0]["tab"] == "Tools"
+    assert hits[0]["sub"] == "Repeater"
 
 
 def test_search_ranks_label_prefix_before_keyword_matches():

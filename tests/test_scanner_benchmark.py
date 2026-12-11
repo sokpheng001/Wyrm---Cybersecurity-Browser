@@ -15,4 +15,6 @@ def test_scanner_benchmark_no_false_negatives_or_positives():
     false_pos = [label for label, key, got, clean, fpv in rows if fpv]
     assert not missed, f"scanner missed (false negatives): {missed}"
     assert not false_pos, f"scanner fired on safe routes (false positives): {false_pos}"
-    assert tp == len(rows) and fn == 0 and fp == 0
+    assert tp == len(rows)
+    assert fn == 0
+    assert fp == 0

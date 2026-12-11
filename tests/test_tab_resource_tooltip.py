@@ -13,7 +13,8 @@ from wyrm import sysres
 
 def test_rss_bytes_reads_own_process():
     rss = sysres.rss_bytes(os.getpid())
-    assert isinstance(rss, int) and rss > 0
+    assert isinstance(rss, int)
+    assert rss > 0
 
 
 def test_rss_bytes_is_safe_for_bad_pids():

@@ -24,7 +24,8 @@ class _Win(EngagementMixin):
 def test_new_engagement_keeps_tabs_without_reload():
     w = _Win()
     w.set_engagement(SimpleNamespace(id=7, name="ACME"))
-    assert w.removed == 0 and w.opened == []          # nothing closed, nothing reopened
+    assert w.removed == 0
+    assert w.opened == []          # nothing closed, nothing reopened
     assert w.profile == "profile-7"                   # new tabs use the engagement's isolated profile
     assert "kept" in w.toasts[-1]
 
@@ -36,4 +37,6 @@ def test_switching_and_leaving_keep_tabs():
     assert w.profile == "profile-9"
     w._profile_for = lambda eng: "personal" if eng is None else f"profile-{eng.id}"
     w.set_engagement(None)
-    assert w.removed == 0 and w.opened == [] and w.profile == "personal"
+    assert w.removed == 0
+    assert w.opened == []
+    assert w.profile == "personal"

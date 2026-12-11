@@ -38,7 +38,9 @@ def test_json_writer_is_private_and_atomic(tmp_path):
     os.umask(0o022)
     f = tmp_path / "sessions.json"
     fileperms.write_text(f, '{"a": 1}')
-    assert mode(f) == 0o600 and f.read_text() == '{"a": 1}' and not (tmp_path / "sessions.json.tmp").exists()
+    assert mode(f) == 0o600
+    assert f.read_text() == '{"a": 1}'
+    assert not (tmp_path / "sessions.json.tmp").exists()
 
 
 def test_harden_fixes_existing_install(tmp_path):

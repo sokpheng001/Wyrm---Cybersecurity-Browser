@@ -66,7 +66,7 @@ class _H(http.server.BaseHTTPRequestHandler):
 
 
 def test_auto_analysis_is_passive(monkeypatch):
-    _H.methods = []
+    monkeypatch.setattr(_H, "methods", [])
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
@@ -78,7 +78,8 @@ def test_auto_analysis_is_passive(monkeypatch):
     finally:
         srv.shutdown()
     assert "issues" in res
-    assert _H.methods and set(_H.methods) == {"GET"}, _H.methods       # the page + its own script, GET only
+    assert _H.methods, _H.methods
+    assert set(_H.methods) == {"GET"}, _H.methods       # the page + its own script, GET only
     assert len(_H.methods) <= 3
 
 

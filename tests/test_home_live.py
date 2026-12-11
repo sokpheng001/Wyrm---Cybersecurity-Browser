@@ -51,10 +51,16 @@ def test_live_regions_exist():
 def test_patch_updates_in_place():
     js = (HomeMixin._LIVE_PATCH_JS % json.dumps(pages.render_home(dict(NEW)))).replace(GUARD, "(function(h){")
     res = _run(js)
-    assert res["r"] >= 2 and res["kev"] and "4°" in res["wx"] and "☀️" in res["wx"] and "Clear" in res["wx"]
-    assert res["marker"] and res["typed"] == "typed"      # same document: nothing reloaded, input kept
+    assert res["r"] >= 2
+    assert res["kev"]
+    assert "4°" in res["wx"]
+    assert "☀️" in res["wx"]
+    assert "Clear" in res["wx"]
+    assert res["marker"]
+    assert res["typed"] == "typed"      # same document: nothing reloaded, input kept
 
 
 def test_patch_refuses_foreign_pages():
     res = _run(HomeMixin._LIVE_PATCH_JS % json.dumps(pages.render_home(dict(NEW))))
-    assert res["r"] == -2 and not res["kev"]              # served over http, not wyrm://home
+    assert res["r"] == -2
+    assert not res["kev"]              # served over http, not wyrm://home

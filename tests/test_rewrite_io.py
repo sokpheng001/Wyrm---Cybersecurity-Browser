@@ -17,12 +17,15 @@ def _sample():
 def test_export_then_import_round_trip():
     rules = RuleSet.parse_rules(_sample().export_text())
     assert [r.name for r in rules] == ["UA", "XFF"]
-    assert rules[1].host_glob == "api.*" and rules[1].enabled is False and rules[1].remove is True
+    assert rules[1].host_glob == "api.*"
+    assert rules[1].enabled is False
+    assert rules[1].remove is True
 
 
 def test_export_has_format_marker_and_is_pretty():
     txt = _sample().export_text()
-    assert '"format": "wyrm-match-replace"' in txt and "\n" in txt
+    assert '"format": "wyrm-match-replace"' in txt
+    assert "\n" in txt
 
 
 def test_import_accepts_bare_dump_list():
@@ -31,7 +34,9 @@ def test_import_accepts_bare_dump_list():
 
 def test_import_fills_defaults_for_missing_fields():
     rules = RuleSet.parse_rules('[{"header": "Authorization", "replace": "Bearer x"}]')
-    assert rules[0].header == "Authorization" and rules[0].enabled is True and rules[0].host_glob == "*"
+    assert rules[0].header == "Authorization"
+    assert rules[0].enabled is True
+    assert rules[0].host_glob == "*"
 
 
 @pytest.mark.parametrize("bad", [

@@ -37,7 +37,8 @@ def test_per_engagement_overrides_global():
     assert proxycfg.upstream_unverified(s, 3) is True            # an engagement without its own value: global
     proxycfg.set_insecure(s, 0, False)
     proxycfg.set_insecure(s, 3, True)
-    assert proxycfg.upstream_unverified(s, 0) is False and proxycfg.upstream_unverified(s, 3) is True
+    assert proxycfg.upstream_unverified(s, 0) is False
+    assert proxycfg.upstream_unverified(s, 3) is True
 
 
 def test_qsettings_string_values():

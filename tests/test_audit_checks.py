@@ -49,7 +49,8 @@ def test_blind_sqli_detected_when_time_scales():
     c = chk.SqlBlindTime(time_based=True, probe_secs=FAST)
     f = c.run(_point(), _build, _make_send(sleeps=True), baseline=None, rand="abc")
     assert f is not None, "a sleepable parameter should be flagged"
-    assert f["check"] == "sqli" and f["severity"] == "high"
+    assert f["check"] == "sqli"
+    assert f["severity"] == "high"
     assert f["confidence"] == "firm"
 
 
@@ -78,7 +79,8 @@ def test_blind_sqli_is_in_the_standard_thorough_set_only():
     fast = chk.standard(time_based=False)
     # present in Fast too, but inert (its run() returns None when time_based is off)
     sb = [c for c in fast if type(c).__name__ == "SqlBlindTime"]
-    assert sb and sb[0].time_based is False
+    assert sb
+    assert sb[0].time_based is False
 
 
 def _bool_send(injectable=True):
@@ -103,7 +105,9 @@ def test_boolean_blind_sqli_detected():
     send = _bool_send(injectable=True)
     baseline = send("http://target/items?id=1", {}, None)   # the original (TRUE-like) page
     f = c.run(_point(), _build, send, baseline=baseline, rand="abc")
-    assert f is not None and f["check"] == "sqli" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "sqli"
+    assert f["severity"] == "high"
     assert "boolean" in f["title"].lower()
 
 
@@ -136,20 +140,24 @@ def _cors_send(acao_mode):
 def test_cors_reflected_origin_with_credentials_is_high():
     c = chk.CorsMisconfig()
     f = c.run_request("GET", "https://api.test/me", {}, "", _cors_send("reflect-creds"), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "cors" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "cors"
+    assert f["severity"] == "high"
     assert "credential" in f["evidence"].lower()
 
 
 def test_cors_reflected_origin_without_credentials_is_medium():
     c = chk.CorsMisconfig()
     f = c.run_request("GET", "https://api.test/data", {}, "", _cors_send("reflect"), baseline=None, rand="abc")
-    assert f is not None and f["severity"] == "medium"
+    assert f is not None
+    assert f["severity"] == "medium"
 
 
 def test_cors_null_origin_flagged():
     c = chk.CorsMisconfig()
     f = c.run_request("GET", "https://api.test/x", {}, "", _cors_send("null"), baseline=None, rand="abc")
-    assert f is not None and "null" in f["evidence"].lower()
+    assert f is not None
+    assert "null" in f["evidence"].lower()
 
 
 def test_cors_fixed_allowlist_is_clean():
@@ -179,8 +187,11 @@ def _cache_send(reflect=True, cache_control="public, max-age=60", extra_headers=
 def test_web_cache_poisoning_reflected_into_cacheable_is_high():
     c = chk.WebCachePoisoning()
     f = c.run_request("GET", "https://cdn.test/page", {}, "", _cache_send(reflect=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "web-cache-poisoning" and f["severity"] == "high"
-    assert f["param"] in c._UNKEYED and "poison" in f["evidence"].lower()
+    assert f is not None
+    assert f["check"] == "web-cache-poisoning"
+    assert f["severity"] == "high"
+    assert f["param"] in c._UNKEYED
+    assert "poison" in f["evidence"].lower()
 
 
 def test_web_cache_poisoning_requires_cacheability():
@@ -197,7 +208,8 @@ def test_web_cache_poisoning_detects_cache_via_age_header():
     f = c.run_request("GET", "https://cdn.test/page", {}, "",
                       _cache_send(reflect=True, cache_control=None, extra_headers={"age": "12"}),
                       baseline=None, rand="abc")
-    assert f is not None and f["severity"] == "high"
+    assert f is not None
+    assert f["severity"] == "high"
 
 
 def test_web_cache_poisoning_clean_when_not_reflected():
@@ -224,8 +236,11 @@ def test_cors_suffix_bypass_detected():
     # naive endswith("api.test") check: attacker host wyrm...api.test slips through
     send = _cors_bypass_send(lambda o: o.endswith("api.test"), creds=True)
     f = c.run_request("GET", "https://api.test/me", {}, "", send, baseline=None, rand="abc")
-    assert f is not None and f["check"] == "cors" and f["severity"] == "high"
-    assert "allow-list" in f["title"].lower() and "credential" not in f["title"].lower()
+    assert f is not None
+    assert f["check"] == "cors"
+    assert f["severity"] == "high"
+    assert "allow-list" in f["title"].lower()
+    assert "credential" not in f["title"].lower()
 
 
 def test_cors_prefix_bypass_detected_medium_without_creds():
@@ -233,7 +248,8 @@ def test_cors_prefix_bypass_detected_medium_without_creds():
     # naive startswith("https://api.test") check: https://api.test.wyrmabc.com slips through
     send = _cors_bypass_send(lambda o: o.startswith("https://api.test"), creds=False)
     f = c.run_request("GET", "https://api.test/data", {}, "", send, baseline=None, rand="abc")
-    assert f is not None and f["severity"] == "medium"
+    assert f is not None
+    assert f["severity"] == "medium"
 
 
 def test_cors_bypass_skips_when_any_origin_reflected():
@@ -278,7 +294,9 @@ def test_xxe_file_disclosure_detected():
     c = chk.Xxe()
     f = c.run_request("POST", "https://api.test/orders", {"Content-Type": "application/xml"}, _XML_BODY,
                       _xxe_send(vulnerable=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "xxe" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "xxe"
+    assert f["severity"] == "high"
     assert "entity" in f["evidence"].lower()
 
 
@@ -300,8 +318,10 @@ def test_xxe_payload_references_entity_in_first_text_node():
     # the builder must both define the entity (DOCTYPE) and reference it, or the probe proves nothing
     out = chk._xml_with_entity(_XML_BODY, '<!ENTITY xxe SYSTEM "file:///etc/passwd">', "&xxe;")
     assert out is not None
-    assert "<!DOCTYPE" in out and "file:///etc/passwd" in out
-    assert "&xxe;" in out and "<item>&xxe;</item>" in out
+    assert "<!DOCTYPE" in out
+    assert "file:///etc/passwd" in out
+    assert "&xxe;" in out
+    assert "<item>&xxe;</item>" in out
 
 
 def _host_send(mode):
@@ -320,14 +340,17 @@ def test_host_header_poisoned_redirect_is_high():
     c = chk.HostHeaderInjection()
     f = c.run_request("GET", "https://app.test/login", {"Host": "app.test"}, "",
                       _host_send("redirect"), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "host-header" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "host-header"
+    assert f["severity"] == "high"
 
 
 def test_host_header_reflected_in_body_is_medium():
     c = chk.HostHeaderInjection()
     f = c.run_request("GET", "https://app.test/", {"Host": "app.test"}, "",
                       _host_send("reflect"), baseline=None, rand="abc")
-    assert f is not None and f["severity"] == "medium"
+    assert f is not None
+    assert f["severity"] == "medium"
 
 
 def test_host_header_clean_app_no_finding():
@@ -352,7 +375,8 @@ def test_graphql_introspection_enabled_detected():
     c = chk.GraphqlIntrospection()
     f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
                       _gql_send(enabled=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "graphql-introspection"
+    assert f is not None
+    assert f["check"] == "graphql-introspection"
 
 
 def test_graphql_introspection_disabled_no_finding():
@@ -386,14 +410,18 @@ def test_graphql_batching_detected():
     c = chk.GraphqlBatching()
     f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
                       _gql_batch_send(batching=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "graphql-batching" and "batching" in f["evidence"]
+    assert f is not None
+    assert f["check"] == "graphql-batching"
+    assert "batching" in f["evidence"]
 
 
 def test_graphql_alias_amplification_detected():
     c = chk.GraphqlBatching()
     f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
                       _gql_batch_send(batching=False, aliasing=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "graphql-batching" and "alias" in f["evidence"]
+    assert f is not None
+    assert f["check"] == "graphql-batching"
+    assert "alias" in f["evidence"]
 
 
 def test_graphql_batching_clean_when_both_disabled():
@@ -429,7 +457,8 @@ def test_graphql_suggestions_detected():
     c = chk.GraphqlSuggestions()
     f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}',
                       _gql_suggest_send(suggests=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "graphql-suggestions"
+    assert f is not None
+    assert f["check"] == "graphql-suggestions"
 
 
 def test_graphql_suggestions_clean_when_disabled():
@@ -465,7 +494,8 @@ def test_mcp_tool_exposure_detected():
     c = chk.McpToolExposure()
     f = c.run_request("POST", "https://api.test/mcp", {}, '{"jsonrpc":"2.0","method":"initialize"}',
                       _mcp_send(exposed=True), baseline=None, rand="abc")
-    assert f is not None and f["check"] == "mcp-tools-exposed"
+    assert f is not None
+    assert f["check"] == "mcp-tools-exposed"
 
 
 def test_mcp_tool_exposure_authed_no_finding():
@@ -513,7 +543,9 @@ def test_ssrf_cloud_metadata_no_oob_detected():
     point = {"loc": "query", "name": "url", "value": "https://example.com/img.png"}
     build = lambda p: ("https://t.test/fetch?url=" + p, {}, None)
     f = c.run(point, build, _ssrf_meta_send(vulnerable=True), baseline=None, rand="abc", oob=None)
-    assert f is not None and f["check"] == "ssrf" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "ssrf"
+    assert f["severity"] == "high"
     assert "metadata" in f["evidence"].lower()
 
 
@@ -550,9 +582,11 @@ def test_passive_detects_cardholder_data_luhn_valid_masked():
     out = passive.check_response("https://shop.test/account",
                                  {"headers": {"content-type": "application/json"}, "status": 200, "text": body})
     pan = [f for f in out if "Cardholder data" in f["title"]]
-    assert pan and pan[0]["severity"] == "high"
+    assert pan
+    assert pan[0]["severity"] == "high"
     assert "4111111111111111" not in pan[0]["evidence"]          # masked
-    assert "411111" in pan[0]["evidence"] and "1111" in pan[0]["evidence"]
+    assert "411111" in pan[0]["evidence"]
+    assert "1111" in pan[0]["evidence"]
 
 
 def test_passive_ignores_non_card_digit_runs():
@@ -606,7 +640,8 @@ def test_passive_flags_unsafe_url_referrer_policy():
                                   {"headers": {"content-type": "text/html", "referrer-policy": "unsafe-url"},
                                    "status": 200, "text": "<h1>hi</h1>"})
     rp = [f for f in weak if "Weak Referrer-Policy" in f["title"]]
-    assert rp and rp[0]["severity"] == "low"
+    assert rp
+    assert rp[0]["severity"] == "low"
     # a safe policy is neither missing nor weak
     safe = passive.check_response("https://app.test/",
                                   {"headers": {"content-type": "text/html", "referrer-policy": "no-referrer"},
@@ -623,7 +658,8 @@ def test_passive_flags_bypassable_csp_gadget_host():
                      "content-security-policy": "script-src 'nonce-abc' https://ajax.googleapis.com; object-src 'none'; base-uri 'none'"},
          "status": 200, "text": "<h1>hi</h1>"})
     hit = [f for f in out if "gadget host" in f["title"]]
-    assert hit and hit[0]["severity"] == "medium"
+    assert hit
+    assert hit[0]["severity"] == "medium"
     assert "ajax.googleapis.com" in hit[0]["evidence"]
 
 
@@ -656,7 +692,8 @@ def test_passive_flags_missing_object_src():
                      "content-security-policy": "script-src 'nonce-abc'; base-uri 'none'"},
          "status": 200, "text": "<h1>hi</h1>"})
     obj = [f for f in out if "object-src" in f["title"]]
-    assert obj and obj[0]["severity"] == "low"
+    assert obj
+    assert obj[0]["severity"] == "low"
     # default-src 'none' covers object-src, so no finding
     ok = passive.check_response(
         "https://app.test/",
@@ -672,9 +709,12 @@ def test_passive_flags_private_ip_disclosure():
                                  {"headers": {"content-type": "text/html", "x-backend": "10.0.0.5"},
                                   "status": 200, "text": "upstream 192.168.1.20 and 172.16.5.9 responded"})
     ip = [f for f in out if "Private IP address disclosure" in f["title"]]
-    assert ip and ip[0]["severity"] == "low"
+    assert ip
+    assert ip[0]["severity"] == "low"
     ev = ip[0]["evidence"]
-    assert "10.0.0.5" in ev and "192.168.1.20" in ev and "172.16.5.9" in ev
+    assert "10.0.0.5" in ev
+    assert "192.168.1.20" in ev
+    assert "172.16.5.9" in ev
 
 
 def test_passive_private_ip_ignores_version_strings_and_public_ips():
@@ -708,7 +748,8 @@ def test_passive_flags_graphql_introspection_response():
     titles = [f["title"] for f in out]
     assert any("GraphQL endpoint detected" in t for t in titles)
     intro = [f for f in out if "introspection enabled" in f["title"].lower()]
-    assert intro and intro[0]["severity"] == "medium"
+    assert intro
+    assert intro[0]["severity"] == "medium"
 
 
 def test_passive_graphql_data_response_is_not_introspection():
@@ -728,7 +769,9 @@ def test_passive_flags_java_serialized_cookie():
                                  {"headers": {"content-type": "text/html"}, "status": 200, "text": "ok",
                                   "set_cookie": ["state=rO0ABXNyABptZXNzYWdl; Path=/"]})
     f = [x for x in out if "deserialization" in x["title"].lower()]
-    assert f and f[0]["severity"] == "high" and "Java" in f[0]["title"]
+    assert f
+    assert f[0]["severity"] == "high"
+    assert "Java" in f[0]["title"]
 
 
 def test_passive_flags_php_serialized_object_in_body():
@@ -737,7 +780,8 @@ def test_passive_flags_php_serialized_object_in_body():
                                  {"headers": {"content-type": "text/html"}, "status": 200,
                                   "text": 'data = O:8:"stdClass":1:{s:4:"name";s:3:"bob";}'})
     f = [x for x in out if "deserialization" in x["title"].lower()]
-    assert f and "PHP" in f[0]["title"]
+    assert f
+    assert "PHP" in f[0]["title"]
 
 
 def test_passive_deserialization_no_false_positive_on_plain_json():
@@ -908,7 +952,8 @@ def test_passive_detects_baas_backends():
 
     fb = scan('var cfg={databaseURL:"https://demo-app.firebaseio.com"};')
     hit = [f for f in fb if f["title"] == "Firebase backend detected"]
-    assert hit and "/.json" in hit[0]["evidence"]
+    assert hit
+    assert "/.json" in hit[0]["evidence"]
     assert any(f["title"] == "Supabase backend detected"
                for f in scan('const url="https://abcdefgh12345678.supabase.co";'))
     bucket = scan('<?xml version="1.0"?><ListBucketResult><Name>loot</Name></ListBucketResult>', ct="application/xml")
@@ -967,7 +1012,8 @@ def test_passive_flags_password_field_over_http():
                                  {"headers": {"content-type": "text/html"}, "status": 200,
                                   "text": '<form><input type="password" name="p"></form>'})
     hit = [f for f in bad if f["title"] == "Password field on a non-HTTPS page"]
-    assert hit and hit[0]["severity"] == "high"
+    assert hit
+    assert hit[0]["severity"] == "high"
     # same page over https → not flagged
     ok = passive.check_response("https://t/login",
                                 {"headers": {"content-type": "text/html"}, "status": 200,
@@ -986,11 +1032,14 @@ def test_passive_flags_insecure_form_action():
     hit = [f for f in forms('<form action="http://t/login" method="post">'
                             '<input type="password" name="p"></form>')
            if f["title"] == "Form submits over plaintext HTTP"]
-    assert hit and hit[0]["severity"] == "high" and "password" in hit[0]["evidence"]
+    assert hit
+    assert hit[0]["severity"] == "high"
+    assert "password" in hit[0]["evidence"]
     # non-password http form → medium
     med = [f for f in forms('<form action="http://t/search"><input name="q"></form>')
            if f["title"] == "Form submits over plaintext HTTP"]
-    assert med and med[0]["severity"] == "medium"
+    assert med
+    assert med[0]["severity"] == "medium"
     # https action → not flagged
     assert not any(f["title"] == "Form submits over plaintext HTTP"
                    for f in forms('<form action="https://t/login"><input type="password"></form>'))
@@ -1010,7 +1059,9 @@ def test_passive_flags_weak_csp():
     # unsafe-inline with no nonce/hash → weak
     hit = [f for f in chk_csp("default-src 'self'; script-src 'self' 'unsafe-inline'")
            if f["title"] == "Weak Content-Security-Policy"]
-    assert hit and hit[0]["severity"] == "medium" and "unsafe-inline" in hit[0]["evidence"]
+    assert hit
+    assert hit[0]["severity"] == "medium"
+    assert "unsafe-inline" in hit[0]["evidence"]
     # unsafe-eval and a wildcard scheme source → weak
     assert any("unsafe-eval" in f["evidence"] for f in chk_csp("script-src 'self' 'unsafe-eval'")
                if f["title"] == "Weak Content-Security-Policy")
@@ -1033,7 +1084,8 @@ def test_passive_flags_samesite_none_without_secure():
                                  {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
                                   "set_cookie": ["sid=1; Path=/; SameSite=None"]})
     hit = [f for f in bad if "SameSite=None without Secure" in f["title"]]
-    assert hit and hit[0]["severity"] == "medium"
+    assert hit
+    assert hit[0]["severity"] == "medium"
     # SameSite=None WITH Secure → no such finding
     ok = passive.check_response("https://app.test/",
                                 {"headers": {"content-type": "text/html"}, "status": 200, "text": "x",
@@ -1071,8 +1123,10 @@ def test_passive_flags_sensitive_url_parameters():
     out = passive.check_response("https://app.test/",
                                  {"headers": {"content-type": "text/html"}, "status": 200, "text": body})
     sp = [f for f in out if "Sensitive data in URL parameter" in f["title"]]
-    assert sp and sp[0]["severity"] == "low"
-    assert "password" in sp[0]["evidence"] and "api_key" in sp[0]["evidence"]
+    assert sp
+    assert sp[0]["severity"] == "low"
+    assert "password" in sp[0]["evidence"]
+    assert "api_key" in sp[0]["evidence"]
     # a benign query parameter is not flagged
     ok = passive.check_response("https://app.test/",
                                 {"headers": {"content-type": "text/html"}, "status": 200,
@@ -1089,7 +1143,8 @@ def test_passive_flags_sql_error_messages():
         out = passive.check_response("https://app.test/q",
                                      {"headers": {"content-type": "text/html"}, "status": 500, "text": body})
         sql = [f for f in out if "SQL error message disclosed" in f["title"]]
-        assert sql and sql[0]["severity"] == "medium", body
+        assert sql, body
+        assert sql[0]["severity"] == "medium", body
     # ordinary prose mentioning 'sql' is not flagged
     ok = passive.check_response("https://app.test/",
                                 {"headers": {"content-type": "text/html"}, "status": 200,
@@ -1104,9 +1159,11 @@ def test_passive_flags_server_path_disclosure():
     out = passive.check_response("https://app.test/",
                                  {"headers": {"content-type": "text/html"}, "status": 500, "text": body})
     pd = [f for f in out if "Server path disclosure" in f["title"]]
-    assert pd and pd[0]["severity"] == "low"
+    assert pd
+    assert pd[0]["severity"] == "low"
     ev = pd[0]["evidence"]
-    assert "inetpub" in ev and "/var/www/html" in ev
+    assert "inetpub" in ev
+    assert "/var/www/html" in ev
 
 
 def test_passive_path_disclosure_ignores_web_urls_and_plain_paths():
@@ -1123,7 +1180,8 @@ def test_passive_flags_generator_meta_version():
                                  {"headers": {"content-type": "text/html"}, "status": 200,
                                   "text": '<html><head><meta name="generator" content="WordPress 6.2.1"></head></html>'})
     gen = [f for f in out if "CMS/generator version disclosure" in f["title"]]
-    assert gen and "WordPress 6.2.1" in gen[0]["evidence"]
+    assert gen
+    assert "WordPress 6.2.1" in gen[0]["evidence"]
     # a generator with no version (and a non-HTML response) is not flagged
     nover = passive.check_response("https://blog.test/",
                                    {"headers": {"content-type": "text/html"}, "status": 200,
@@ -1137,7 +1195,9 @@ def test_passive_flags_source_map_reference():
                                  {"headers": {"content-type": "application/javascript"}, "status": 200,
                                   "text": "console.log(1);\n//# sourceMappingURL=app.min.js.map"})
     sm = [f for f in out if "Source map reference exposed" in f["title"]]
-    assert sm and sm[0]["severity"] == "low" and "app.min.js.map" in sm[0]["evidence"]
+    assert sm
+    assert sm[0]["severity"] == "low"
+    assert "app.min.js.map" in sm[0]["evidence"]
     # an HTML page that merely mentions the string is not JS → not flagged
     html = passive.check_response("https://app.test/",
                                   {"headers": {"content-type": "text/html"}, "status": 200,
@@ -1152,7 +1212,8 @@ def test_passive_flags_symfony_debug_profiler():
                                               "x-debug-token-link": "/_profiler/abc123"},
                                   "status": 200, "text": "<h1>hi</h1>"})
     dbg = [f for f in out if "Debug profiler exposed" in f["title"]]
-    assert dbg and dbg[0]["severity"] == "medium"
+    assert dbg
+    assert dbg[0]["severity"] == "medium"
     assert "/_profiler/abc123" in dbg[0]["evidence"]
 
 
@@ -1167,7 +1228,8 @@ def test_passive_flags_framework_version_headers():
     assert any("X-AspNet-Version" in t for t in titles)
     assert any("X-Generator" in t for t in titles)
     aspnet = [f for f in out if "X-AspNet-Version" in f["title"]]
-    assert "4.0.30319" in aspnet[0]["evidence"] and aspnet[0]["severity"] == "info"
+    assert "4.0.30319" in aspnet[0]["evidence"]
+    assert aspnet[0]["severity"] == "info"
 
 
 def test_passive_flags_null_origin_cors_with_credentials_high():
@@ -1178,7 +1240,8 @@ def test_passive_flags_null_origin_cors_with_credentials_high():
                                               "access-control-allow-credentials": "true"},
                                   "status": 200, "text": "{}"})
     cors = [f for f in out if "'null' origin allowed with credentials" in f["title"]]
-    assert cors and cors[0]["severity"] == "high"
+    assert cors
+    assert cors[0]["severity"] == "high"
 
 
 def test_passive_flags_wildcard_cors_with_credentials_medium():
@@ -1189,7 +1252,8 @@ def test_passive_flags_wildcard_cors_with_credentials_medium():
                                               "access-control-allow-credentials": "true"},
                                   "status": 200, "text": "{}"})
     cors = [f for f in out if "wildcard origin with credentials" in f["title"]]
-    assert cors and cors[0]["severity"] == "medium"
+    assert cors
+    assert cors[0]["severity"] == "medium"
 
 
 def test_passive_cors_quiet_when_safe_or_absent():
@@ -1212,7 +1276,8 @@ def test_passive_flags_missing_coop_on_html_only():
     # HTML page without COOP → flagged (info)
     out = passive.check_response("https://app.test/", {"headers": html, "status": 200, "text": "<h1>hi</h1>"})
     coop = [f for f in out if "Cross-Origin-Opener-Policy" in f["title"]]
-    assert coop and coop[0]["severity"] == "info"
+    assert coop
+    assert coop[0]["severity"] == "info"
     # COOP present → not flagged
     ok = passive.check_response("https://app.test/",
                                 {"headers": {**html, "cross-origin-opener-policy": "same-origin"},
@@ -1273,7 +1338,8 @@ def test_passive_flags_werkzeug_debugger():
     out = passive.check_response("https://app.test/boom",
                                  {"headers": {"content-type": "text/html"}, "status": 500, "text": body})
     dbg = [f for f in out if "debugger" in f["title"].lower()]
-    assert dbg and dbg[0]["severity"] == "high"
+    assert dbg
+    assert dbg[0]["severity"] == "high"
 
 
 def test_passive_flags_phpinfo():
@@ -1298,7 +1364,8 @@ def test_passive_detects_active_mixed_content():
     out = passive.check_response("https://secure.test/",
                                  {"headers": {"content-type": "text/html"}, "status": 200, "text": body})
     mc = [f for f in out if "Mixed content" in f["title"]]
-    assert mc and mc[0]["severity"] == "medium"
+    assert mc
+    assert mc[0]["severity"] == "medium"
 
 
 def test_passive_https_only_resources_no_mixed_content():
@@ -1405,7 +1472,9 @@ def test_nosql_error_based_detected():
     base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?q=1"}
     f = c.run({"loc": "query", "name": "q", "value": "1"}, lambda p: ("http://t/?q=" + p, {}, None),
               send, baseline=base, rand="abc")
-    assert f is not None and f["check"] == "nosqli" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "nosqli"
+    assert f["severity"] == "high"
 
 
 def test_nosql_boolean_based_detected():
@@ -1425,7 +1494,8 @@ def test_nosql_boolean_based_detected():
     base = {"status": 200, "headers": {}, "text": base_text, "location": "", "url": "http://t/?q=x"}
     f = c.run({"loc": "query", "name": "q", "value": "x"}, lambda p: ("http://t/?q=" + p, {}, None),
               send, baseline=base, rand="abc")
-    assert f is not None and f["check"] == "nosqli"
+    assert f is not None
+    assert f["check"] == "nosqli"
 
 
 def test_nosql_no_false_positive_on_stable_page():
@@ -1450,7 +1520,9 @@ def test_ldap_injection_error_based_detected():
     base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?u=a"}
     f = c.run({"loc": "query", "name": "u", "value": "a"}, lambda p: ("http://t/?u=" + p, {}, None),
               send, baseline=base, rand="abc")
-    assert f is not None and f["check"] == "ldapi" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "ldapi"
+    assert f["severity"] == "high"
 
 
 def test_ldap_no_finding_without_error():
@@ -1474,7 +1546,9 @@ def test_xpath_injection_error_based_detected():
     base = {"status": 200, "headers": {}, "text": "ok", "location": "", "url": "http://t/?u=a"}
     f = c.run({"loc": "query", "name": "u", "value": "a"}, lambda p: ("http://t/?u=" + p, {}, None),
               send, baseline=base, rand="abc")
-    assert f is not None and f["check"] == "xpathi" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "xpathi"
+    assert f["severity"] == "high"
 
 
 def test_xpathi_registered_in_standard_set():
@@ -1500,7 +1574,9 @@ def test_trace_xst_detected():
                                 "text": "TRACE / HTTP/1.1\n" + next(k for k in h if k.lower().startswith("x-wyrm")) + ": 1",
                                 "url": "http://t/"}}
     f = c.run_request("GET", "http://t/", {}, "", _method_send(resp), {}, "abc123")
-    assert f is not None and f["check"] == "http-methods" and f["severity"] == "medium"
+    assert f is not None
+    assert f["check"] == "http-methods"
+    assert f["severity"] == "medium"
 
 
 def test_options_reports_risky_methods():
@@ -1509,7 +1585,9 @@ def test_options_reports_risky_methods():
             "TRACE": {"status": 405, "headers": {}, "text": "", "url": "http://t/"},
             "OPTIONS": {"status": 200, "headers": {"allow": "GET, POST, PUT, DELETE"}, "text": "", "url": "http://t/"}}
     f = c.run_request("GET", "http://t/", {}, "", _method_send(resp), {}, "abc123")
-    assert f is not None and "PUT" in f["evidence"] and "DELETE" in f["evidence"]
+    assert f is not None
+    assert "PUT" in f["evidence"]
+    assert "DELETE" in f["evidence"]
 
 
 def test_http_methods_quiet_when_safe():
@@ -1533,7 +1611,9 @@ def test_csrf_not_enforced_detected():
         return {"status": 200, "headers": {}, "text": "Saved! " * 40, "url": u}
     f = c.run_request("POST", "http://t/save", {"content-type": "application/x-www-form-urlencoded"},
                       "name=bob&csrf_token=abc123", send, base, "r")
-    assert f is not None and f["check"] == "csrf" and f["severity"] == "medium"
+    assert f is not None
+    assert f["check"] == "csrf"
+    assert f["severity"] == "medium"
 
 
 def test_csrf_enforced_no_finding():
@@ -1574,25 +1654,31 @@ def test_exposed_git_detected():
     c = chk.SensitiveFiles()
     f = c.run_request("GET", "https://t/app", {}, "", _file_send({"/.git/HEAD": "ref: refs/heads/main\n"}),
                       {}, "r")
-    assert f is not None and f["check"] == "exposed-file" and f["param"] == "/.git/HEAD"
+    assert f is not None
+    assert f["check"] == "exposed-file"
+    assert f["param"] == "/.git/HEAD"
 
 
 def test_exposed_env_detected():
     c = chk.SensitiveFiles()
     f = c.run_request("GET", "https://t/", {}, "", _file_send({"/.env": "SECRET_KEY=abc\nDB_PASS=x\n"}), {}, "r")
-    assert f is not None and f["severity"] == "high"
+    assert f is not None
+    assert f["severity"] == "high"
 
 
 def test_exposed_modern_iac_files_detected():
     c = chk.SensitiveFiles()
     f = c.run_request("GET", "https://t/", {}, "",
                       _file_send({"/terraform.tfstate": '{"terraform_version":"1.6.0","resources":[]}'}), {}, "r")
-    assert f is not None and f["severity"] == "high" and f["param"] == "/terraform.tfstate"
+    assert f is not None
+    assert f["severity"] == "high"
+    assert f["param"] == "/terraform.tfstate"
 
     c2 = chk.SensitiveFiles()
     f2 = c2.run_request("GET", "https://t2/", {}, "",
                         _file_send({"/.npmrc": "//registry.npmjs.org/:_authToken=abc123"}), {}, "r")
-    assert f2 is not None and f2["param"] == "/.npmrc"
+    assert f2 is not None
+    assert f2["param"] == "/.npmrc"
 
 
 def test_no_false_positive_on_spa_catchall():
@@ -1617,9 +1703,12 @@ def test_exposed_file_registered():
 
 def test_catalog_lists_distinct_checks():
     cat = chk.catalog()
-    assert "NoSQL injection" in cat and "XPath injection" in cat and "Sensitive file exposed" in cat
+    assert "NoSQL injection" in cat
+    assert "XPath injection" in cat
+    assert "Sensitive file exposed" in cat
     assert cat.count("SQL injection") == 1          # error/blind variants collapse to one entry
-    assert len(cat) == len(set(cat)) and len(cat) >= 15
+    assert len(cat) == len(set(cat))
+    assert len(cat) >= 15
 
 
 # ---------------------------------------------------------------- passive: subdomain takeover
@@ -1654,7 +1743,9 @@ def test_jwt_none_accepted_flagged():
         # server accepts the forged alg:none token → same success page
         return {"status": 200, "headers": {}, "text": "Welcome admin " * 30, "url": u}
     f = c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", send, base, "r")
-    assert f is not None and f["check"] == "jwt-none" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "jwt-none"
+    assert f["severity"] == "high"
 
 
 def test_jwt_none_rejected_no_finding():
@@ -1691,7 +1782,9 @@ def test_jwt_weak_secret_detected():
     c = chk.JwtWeakSecret()
     jwt = _hs_jwt({"sub": "admin"}, "secret")   # a secret in the known list
     f = c.run_request("GET", "http://t/me", {"Authorization": "Bearer " + jwt}, "", lambda *a: None, None, "r")
-    assert f is not None and f["check"] == "jwt-weak-secret" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "jwt-weak-secret"
+    assert f["severity"] == "high"
     assert "secret" in f["payload"]
 
 
@@ -1699,7 +1792,8 @@ def test_jwt_weak_secret_in_cookie_detected():
     c = chk.JwtWeakSecret()
     jwt = _hs_jwt({"sub": "u1"}, "changeme", alg="HS512")
     f = c.run_request("GET", "http://t/", {"Cookie": "session=" + jwt}, "", lambda *a: None, None, "r")
-    assert f is not None and f["check"] == "jwt-weak-secret"
+    assert f is not None
+    assert f["check"] == "jwt-weak-secret"
 
 
 def test_jwt_strong_secret_no_finding():
@@ -1743,7 +1837,9 @@ def test_web_cache_deception_detected():
     css = {"status": 200, "headers": {"cache-control": "public, max-age=600"}, "text": _WCD_PAGE, "url": "https://t/account/x.css"}
     plain = {"status": 404, "headers": {}, "text": "Not found", "url": "https://t/account/x"}
     f = c.run_request("GET", "https://t/account", {}, "", _wcd_send(css, plain), base, "r1")
-    assert f is not None and f["check"] == "cache-deception" and f["severity"] == "medium"
+    assert f is not None
+    assert f["check"] == "cache-deception"
+    assert f["severity"] == "medium"
     assert ".css" in f["payload"]
 
 
@@ -1792,7 +1888,8 @@ def test_every_check_is_well_formed():
         assert getattr(c, "severity", None) in ("critical", "high", "medium", "low", "info"), type(c).__name__
         assert hasattr(c, "run") or hasattr(c, "run_request"), f"{type(c).__name__} has no run/run_request"
         tip, refs = _advice.advice(c.key)
-        assert tip and isinstance(refs, list), f"no remediation advice for check key {c.key!r}"
+        assert tip, f"no remediation advice for check key {c.key!r}"
+        assert isinstance(refs, list), f"no remediation advice for check key {c.key!r}"
 
 
 # ================================================================ advanced batch (10 features)
@@ -1803,7 +1900,8 @@ def test_cookie_injection_detected():
         return {"status": 200, "headers": {"set-cookie": f"pref={u.split('=')[-1]}; Path=/"}, "text": "", "url": u}
     build = lambda v: (f"http://t/p?x={v}", {}, None)
     f = c.run({"loc": "query", "name": "x", "value": "1"}, build, send, None, "abc")
-    assert f is not None and f["check"] == "cookie-injection"
+    assert f is not None
+    assert f["check"] == "cookie-injection"
 
 def test_cookie_injection_clean_when_not_reflected():
     c = chk.CookieInjection()
@@ -1822,7 +1920,8 @@ def test_induced_error_detected():
     build = lambda v: (f"http://t/p?x={v}", {}, None)
     base = {"status": 200, "headers": {}, "text": "ok", "url": "http://t/p?x=1"}
     f = c.run({"loc": "query", "name": "x", "value": "1"}, build, send, base, "abc")
-    assert f is not None and f["check"] == "verbose-error"
+    assert f is not None
+    assert f["check"] == "verbose-error"
 
 def test_induced_error_skips_when_baseline_already_errors():
     c = chk.InducedError()
@@ -1840,7 +1939,9 @@ def test_ip_auth_bypass_detected():
         return {"status": 200 if any(k.lower() == "x-forwarded-for" for k in h) else 403,
                 "headers": {}, "text": "ok", "url": u}
     f = c.run_request("GET", "http://t/admin", {}, "", send, base, "abc")
-    assert f is not None and f["check"] == "ip-auth-bypass" and f["severity"] == "high"
+    assert f is not None
+    assert f["check"] == "ip-auth-bypass"
+    assert f["severity"] == "high"
 
 def test_ip_auth_bypass_skips_when_not_denied():
     c = chk.ForwardedIpAuthBypass()
@@ -1856,7 +1957,8 @@ def test_graphql_csrf_detected():
     bound = lambda u, h, b: send("GET", u, h, b)
     bound.send_method = send
     f = c.run_request("POST", "https://api.test/graphql", {}, '{"query":"{me{id}}"}', bound, None, "abc")
-    assert f is not None and f["check"] == "graphql-csrf"
+    assert f is not None
+    assert f["check"] == "graphql-csrf"
 
 def test_graphql_csrf_clean_when_get_rejected():
     c = chk.GraphqlCsrf()
@@ -1879,7 +1981,8 @@ def test_jsonp_xssi_detected():
     bound = lambda u, h, b: send("GET", u, h, b)
     bound.send_method = send
     f = c.run_request("GET", "https://api.test/data", {}, "", bound, None, "abc")
-    assert f is not None and f["check"] == "jsonp-xssi"
+    assert f is not None
+    assert f["check"] == "jsonp-xssi"
 
 def test_jsonp_xssi_clean_plain_json():
     c = chk.JsonpXssi()

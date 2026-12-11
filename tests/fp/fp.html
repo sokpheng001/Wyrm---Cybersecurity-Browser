@@ -30,7 +30,6 @@
     var x = c.getContext("2d");
     x.fillStyle = "#f60"; x.fillRect(0, 0, 220, 60);
     x.fillStyle = "#069"; x.font = "18px Arial"; x.fillText("Wyrm fp test ☺", 4, 30);
-    var orig = CanvasRenderingContext2D.prototype.getImageData;
     var before = Array.from(x.getImageData(0, 0, 220, 60).data).join(",");
     var a = c.toDataURL(), b = c.toDataURL(), d = c.toDataURL();
     check("toDataURL is stable", a === b && b === d, new Set([a, b, d]).size + " distinct of 3");
@@ -51,9 +50,9 @@
       var ext = gl.getExtension("WEBGL_debug_renderer_info");
       ren = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(0x9246);
       var ua = navigator.userAgent;
-      ok = /Mac OS X/.test(ua) ? /Apple/.test(ren) && !/Direct3D|D3D/.test(ren)
-         : /Windows/.test(ua) ? /Direct3D|D3D/.test(ren)
-         : /OpenGL|Mesa|Vulkan/.test(ren) && !/Direct3D|D3D/.test(ren);
+      if (/Mac OS X/.test(ua)) ok = /Apple/.test(ren) && !/Direct3D|D3D/.test(ren);
+      else if (/Windows/.test(ua)) ok = /Direct3D|D3D/.test(ren);
+      else ok = /OpenGL|Mesa|Vulkan/.test(ren) && !/Direct3D|D3D/.test(ren);
     }
     check("WebGL renderer matches UA platform", ok, ren);
 
@@ -65,7 +64,7 @@
                 "Function.prototype.toString": Function.prototype.toString,
                 "hardwareConcurrency getter": Object.getOwnPropertyDescriptor(Navigator.prototype, "hardwareConcurrency").get };
     var bad = Object.keys(fns).filter(function (k) {
-      return Function.prototype.toString.call(fns[k]).indexOf("[native code]") < 0; });
+      return !Function.prototype.toString.call(fns[k]).includes("[native code]"); });
     check("patched functions look native", bad.length === 0, bad.length ? "not native: " + bad.join(", ") : "all native");
     var nl = HTMLCanvasElement.prototype.toDataURL.name === "toDataURL" &&
              CanvasRenderingContext2D.prototype.getImageData.length === 4 &&

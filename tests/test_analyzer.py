@@ -17,7 +17,8 @@ def test_secret_in_html_comment_is_high():
     page = {"comments": ["<!-- TODO remove: api_key=AKIAIOSFODNN7EXAMPLE password=hunter2 -->"]}
     out = check_page(page)
     aws = [i for i in out if "AWS access key id" in i["title"] and "HTML comment" in i["title"]]
-    assert aws and aws[0]["severity"] == "high"
+    assert aws
+    assert aws[0]["severity"] == "high"
     # the raw key must not be stored in full
     assert all("AKIAIOSFODNN7EXAMPLE" not in i["evidence"] for i in aws)
 
@@ -26,7 +27,8 @@ def test_plain_interesting_comment_still_info():
     page = {"comments": ["<!-- TODO: refactor the admin dashboard -->"]}
     out = check_page(page)
     info = [i for i in out if i["title"] == "Interesting HTML comment"]
-    assert info and info[0]["severity"] == "info"
+    assert info
+    assert info[0]["severity"] == "info"
 
 
 def test_boring_comment_is_silent():

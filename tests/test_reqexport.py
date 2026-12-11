@@ -36,9 +36,11 @@ def test_parse_raw_needs_a_request_line():
 def test_node_axios_export():
     out = reqexport.to_code(REQ, "Node.js (axios)")
     assert "require('axios')" in out
-    assert 'method: "POST"' in out and 'url: "https://api.test/login"' in out
+    assert 'method: "POST"' in out
+    assert 'url: "https://api.test/login"' in out
     assert '"X-Api": "k"' in out
-    assert "data: " in out and "Content-Length" not in out   # body present; computed headers dropped
+    assert "data: " in out
+    assert "Content-Length" not in out   # body present; computed headers dropped
     # body is a valid JS/JSON string literal
     assert json.loads(out.split("data: ", 1)[1].split(",\n", 1)[0]) == REQ["body"]
 
@@ -46,10 +48,12 @@ def test_node_axios_export():
 def test_go_nethttp_export():
     out = reqexport.to_code(REQ, "Go (net/http)")
     assert out.startswith("package main")
-    assert '"net/http"' in out and '"strings"' in out          # body present → strings imported
+    assert '"net/http"' in out
+    assert '"strings"' in out          # body present → strings imported
     assert 'http.NewRequest("POST", "https://api.test/login", body)' in out
     assert 'req.Header.Set("X-Api", "k")' in out
-    assert "Content-Length" not in out and "Host:" not in out   # computed headers dropped
+    assert "Content-Length" not in out
+    assert "Host:" not in out   # computed headers dropped
 
 
 def test_go_export_no_body_uses_nil_and_no_strings():
@@ -64,8 +68,10 @@ def test_rust_reqwest_export():
     assert "reqwest::blocking::Client::new()" in out
     assert '.request("POST".parse()?, "https://api.test/login")' in out
     assert '.header("X-Api", "k")' in out
-    assert ".body(" in out and "Content-Length" not in out      # body present; computed headers dropped
-    assert "resp.status()" in out and "resp.text()?" in out
+    assert ".body(" in out
+    assert "Content-Length" not in out      # body present; computed headers dropped
+    assert "resp.status()" in out
+    assert "resp.text()?" in out
 
 
 def test_rust_export_no_body_omits_body_call():
@@ -75,9 +81,11 @@ def test_rust_export_no_body_omits_body_call():
 
 
 def test_new_langs_registered():
-    assert "Node.js (axios)" in reqexport.LANGS and "Go (net/http)" in reqexport.LANGS
+    assert "Node.js (axios)" in reqexport.LANGS
+    assert "Go (net/http)" in reqexport.LANGS
     assert "Rust (reqwest)" in reqexport.LANGS
-    assert "PHP (cURL)" in reqexport.LANGS and "HTTPie" in reqexport.LANGS
+    assert "PHP (cURL)" in reqexport.LANGS
+    assert "HTTPie" in reqexport.LANGS
 
 
 def test_php_curl_export():
@@ -89,7 +97,8 @@ def test_php_curl_export():
     assert "CURLOPT_POSTFIELDS," in out
     # the single quote inside the body is backslash-escaped for a PHP single-quoted string
     assert "{\"u\":\"a\\'b\"}" in out
-    assert "Content-Length" not in out and "Host:" not in out   # client-computed headers dropped
+    assert "Content-Length" not in out
+    assert "Host:" not in out   # client-computed headers dropped
 
 
 def test_php_export_omits_body_for_get():
@@ -103,14 +112,16 @@ def test_httpie_export():
     assert out.startswith("http POST 'https://api.test/login'")
     assert "'Content-Type:application/json'" in out      # HTTPie Name:Value header syntax
     assert "--raw" in out
-    assert "Content-Length" not in out and "Host:" not in out
+    assert "Content-Length" not in out
+    assert "Host:" not in out
 
 
 def test_curl_and_skip_computed_headers():
     out = reqexport.to_code(REQ, "cURL")
     assert out.startswith("curl -i -X POST")
     assert "'X-Api: k'" in out
-    assert "Content-Length" not in out and "Host:" not in out   # client-computed headers are dropped
+    assert "Content-Length" not in out
+    assert "Host:" not in out   # client-computed headers are dropped
 
 
 def test_python_is_valid_and_quotes_body():

@@ -85,13 +85,15 @@ def test_enter_and_exit_pip_moves_the_live_view_and_back(tmp_path):
     win.enter_pip(view)
     _wait(300)
     host = view._media_host
-    assert isinstance(host, media.MediaWindow) and host.mode == "pip"
+    assert isinstance(host, media.MediaWindow)
+    assert host.mode == "pip"
     assert view.window() is host                            # the tab's own view now lives in the floating window
     assert win.stack.currentWidget() is view._media_ph      # the tab shows a placeholder meanwhile
     assert win._pip_view() is view
     _wait(300)
     assert _js(view, "document.querySelector('video[data-wyrm-pip]')?.id") == "v"
-    assert host.play_btn.isVisibleTo(host) and host.play_btn.text() == "▶"   # found the (paused) video
+    assert host.play_btn.isVisibleTo(host)
+    assert host.play_btn.text() == "▶"   # found the (paused) video
     assert not win.toasts
     assert _js(view, "getComputedStyle(document.getElementById('v')).position") == "fixed"
     win.exit_pip(view, back_to_tab=True)
@@ -113,7 +115,8 @@ def test_toggle_and_release(tmp_path):
     win.toggle_pip(view)
     _wait(300)
     win._release_media(view)                                # closing the tab brings it home first
-    assert getattr(view, "_media_host", None) is None and win.stack.indexOf(view) >= 0
+    assert getattr(view, "_media_host", None) is None
+    assert win.stack.indexOf(view) >= 0
 
 
 def test_page_without_video_floats_whole_page(tmp_path):
@@ -140,10 +143,12 @@ def test_page_full_screen_request_is_accepted_and_hosted(tmp_path):
     win, view = _setup(tmp_path, VIDEO_PAGE)
     r = _Req(True)
     win._on_fullscreen_request(view, r)
-    assert r.accepted and view._media_host.mode == "full"
+    assert r.accepted
+    assert view._media_host.mode == "full"
     r2 = _Req(False)
     win._on_fullscreen_request(view, r2)
-    assert r2.accepted and getattr(view, "_media_host", None) is None
+    assert r2.accepted
+    assert getattr(view, "_media_host", None) is None
     assert win.stack.currentWidget() is view
 
 
@@ -202,7 +207,8 @@ def test_toolbar_button_appears_when_media_plays(tmp_path):
     win._update_pip_button()
     assert win.b_pip.isHidden()                       # nothing played yet: no button
     win._on_audible(view, True)                       # the page starts playing sound
-    assert not win.b_pip.isHidden() and "Picture in picture" in win.b_pip.toolTip()
+    assert not win.b_pip.isHidden()
+    assert "Picture in picture" in win.b_pip.toolTip()
     win._on_audible(view, False)                      # paused: stays, so you can still pop it out
     assert not win.b_pip.isHidden()
     win.enter_pip(view)
@@ -260,17 +266,21 @@ def test_video_with_an_address_plays_in_its_own_player_and_the_tab_stays_browsab
     win.enter_pip(view)
     _wait(600)
     host = view._pip_detached
-    assert isinstance(host, media.MediaWindow) and host.view is not view     # a separate small player
+    assert isinstance(host, media.MediaWindow)
+    assert host.view is not view     # a separate small player
     assert getattr(view, "_media_host", None) is None
-    assert win.stack.currentWidget() is view and view.window() is not host   # the tab keeps its page
-    assert win._pip_view() is view and win._pip_host(view) is host
+    assert win.stack.currentWidget() is view
+    assert view.window() is not host   # the tab keeps its page
+    assert win._pip_view() is view
+    assert win._pip_host(view) is host
     _js(view, "scrollTo(0,800)")                                             # and can be scrolled
     _wait(100)
     assert _js(view, "scrollY") == 800
     assert _js(host.view, "document.querySelector('video').getAttribute('src')") == "data:video/mp4;base64,AAAA"
     assert host.view.page().profile() is view.page().profile()               # same sign-in / shields
     win.toggle_pip(view)                                                     # Back to tab closes the player
-    assert getattr(view, "_pip_detached", None) is None and not host.isVisible()
+    assert getattr(view, "_pip_detached", None) is None
+    assert not host.isVisible()
     assert host.view.page().isAudioMuted()                                   # silent at once
     assert win.stack.currentWidget() is view
 
@@ -304,10 +314,13 @@ def test_youtube_id(url, vid):
 def test_pip_source_choice():
     kind, url = media.pip_source(QUrl("https://www.youtube.com/watch?v=YQHsXMglC9A"),
                                  {"t": 83.7, "src": "blob:https://www.youtube.com/1", "paused": False})
-    assert kind == "youtube" and url.toString() == "https://www.youtube.com/watch?v=YQHsXMglC9A&t=83s"
+    assert kind == "youtube"
+    assert url.toString() == "https://www.youtube.com/watch?v=YQHsXMglC9A&t=83s"
     assert media.pip_source(QUrl("https://x.test/p"), {"t": 1, "src": "https://cdn.x.test/a.mp4"}) == \
         ("video", "https://cdn.x.test/a.mp4")
     assert media.pip_source(QUrl("https://x.test/p"), {"t": 1, "src": "blob:https://x.test/1"}) == ("", "")
     assert media.pip_source(QUrl("https://x.test/p"), None) == ("", "")
     html = media.player_html("https://cdn.x.test/a'b.mp4", 12.5, "T<1>")
-    assert "src='https://cdn.x.test/a&#x27;b.mp4'" in html and "T=12.500" in html and "T&lt;1&gt;" in html
+    assert "src='https://cdn.x.test/a&#x27;b.mp4'" in html
+    assert "T=12.500" in html
+    assert "T&lt;1&gt;" in html

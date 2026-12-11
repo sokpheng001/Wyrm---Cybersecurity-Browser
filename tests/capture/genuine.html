@@ -16,7 +16,7 @@
     const x = new XMLHttpRequest(); x.open("GET", "/api/v1/users?via=bin"); x.responseType = "arraybuffer";
     x.onloadend = res; x.send();
   });
-  try { const ws = new WebSocket("ws://127.0.0.1:1/sock"); ws.onerror = () => {}; } catch (e) {}
+  try { const ws = new WebSocket("ws://127.0.0.1:1/sock"); ws.onerror = () => {}; } catch (e) { /* expected: unreachable socket, nothing to report */ }
   await wait(800);
   console.log("WYRM_TEST_DONE");
 })();

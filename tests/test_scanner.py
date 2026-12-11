@@ -55,5 +55,6 @@ def test_pd_summary_says_input_and_whether_target_is_contacted():
     active = next(t for t in pdtools.TOOLS if t.active)
     passive = next(t for t in pdtools.TOOLS if not t.active)
     assert "Contacts the target" in pd_summary(active)
-    assert "Passive" in pd_summary(passive) and "Contacts" not in pd_summary(passive)
+    assert "Passive" in pd_summary(passive)
+    assert "Contacts" not in pd_summary(passive)
     assert "Enter " in pd_summary(active)

@@ -31,7 +31,8 @@ def test_netsh_parsing_and_privacy_filters():
     assert macs == ["9c:3d:cf:11:22:33", "9c:3d:cf:11:22:34"]       # lower-cased
     assert "00:1a:2b:3c:4d:5e" not in macs                            # "_nomap" opt-out respected
     assert "06:aa:bb:cc:dd:ee" not in macs                            # randomised / hotspot address skipped
-    assert aps[0]["signalStrength"] == -60 and aps[1]["signalStrength"] == -80   # % → dBm
+    assert aps[0]["signalStrength"] == -60
+    assert aps[1]["signalStrength"] == -80   # % → dBm
 
 
 def test_nmcli_parsing():
@@ -59,8 +60,9 @@ def test_locate_needs_two_aps_and_never_sends_ssids_or_ip(monkeypatch):
     aps = wifiloc.parse_netsh(NETSH)
     fix = wifiloc.locate(aps)
     assert fix == {"lat": 35.13, "lon": 129.10, "accuracy": 40.0}
-    assert sent["considerIp"] is False and all(set(a) == {"macAddress", "signalStrength"} for a in
-                                               sent["wifiAccessPoints"])
+    assert sent["considerIp"] is False
+    assert all(set(a) == {"macAddress", "signalStrength"}
+               for a in sent["wifiAccessPoints"])
 
 
 def test_locate_rejects_coarse_or_missing_results(monkeypatch):
@@ -116,12 +118,15 @@ def test_fallback_order_wifi_before_ip(monkeypatch):
     monkeypatch.setattr(wifiloc, "detect", lambda *a: {"lat": 35.1, "lon": 129.0, "accuracy": 30})
     w = W()
     w._auto_fallback()
-    assert w.fixes == [(35.1, 129.0, "wifi")] and w.fetched == 0
+    assert w.fixes == [(35.1, 129.0, "wifi")]
+    assert w.fetched == 0
     monkeypatch.setattr(wifiloc, "detect", lambda *a: None)          # no Wi-Fi fix → IP
     w = W()
     w._auto_fallback()
-    assert w.fixes == [] and w.fetched == 1
+    assert w.fixes == []
+    assert w.fetched == 1
     w = W()
     w._geo_place = {"lat": 1, "lon": 2, "source": "device"}          # keep the last precise fix
     w._auto_fallback()
-    assert w.fetched == 1 and w.fixes == []
+    assert w.fetched == 1
+    assert w.fixes == []

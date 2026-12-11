@@ -10,8 +10,10 @@ from wyrm.security import jslibs
 def test_flags_old_jquery_filename():
     hits = jslibs.scan('<script src="/assets/jquery-3.4.1.min.js"></script>')
     assert len(hits) == 1
-    assert hits[0]["library"] == "jQuery" and hits[0]["version"] == "3.4.1"
-    assert hits[0]["fixed"] == "3.5.0" and "CVE-2020-11022" in hits[0]["note"]
+    assert hits[0]["library"] == "jQuery"
+    assert hits[0]["version"] == "3.4.1"
+    assert hits[0]["fixed"] == "3.5.0"
+    assert "CVE-2020-11022" in hits[0]["note"]
 
 
 def test_does_not_flag_patched_jquery():
@@ -48,7 +50,8 @@ def test_no_false_positive_on_bare_numbers():
 def test_lowest_version_wins_per_library():
     hits = jslibs.scan("jquery-3.4.1.min.js later also jquery-3.2.1.min.js")
     jq = [h for h in hits if h["library"] == "jQuery"]
-    assert len(jq) == 1 and jq[0]["version"] == "3.2.1"   # worst (lowest) version reported
+    assert len(jq) == 1
+    assert jq[0]["version"] == "3.2.1"   # worst (lowest) version reported
 
 
 def test_passive_scanner_surfaces_vulnerable_library():
@@ -58,4 +61,6 @@ def test_passive_scanner_surfaces_vulnerable_library():
         {"headers": {"content-type": "text/html"}, "status": 200,
          "text": '<script src="/static/jquery-1.8.3.min.js"></script>'})
     hits = [f for f in out if "vulnerable JS library" in f["title"]]
-    assert hits and hits[0]["severity"] == "medium" and "jQuery 1.8.3" in hits[0]["title"]
+    assert hits
+    assert hits[0]["severity"] == "medium"
+    assert "jQuery 1.8.3" in hits[0]["title"]

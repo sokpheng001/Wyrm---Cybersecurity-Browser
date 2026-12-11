@@ -10,7 +10,8 @@ from wyrm.security import suggest
 def test_login_page_suggests_auth_and_intruder():
     page = {"forms": [{"method": "post", "password": True, "csrf": True, "action": "/login"}]}
     tools = {t["tool"] for t in suggest.suggest_tools(page, {})}
-    assert "Session / auth" in tools and "Intruder" in tools
+    assert "Session / auth" in tools
+    assert "Intruder" in tools
 
 
 def test_csrfless_password_form_suggests_scanner():
@@ -29,7 +30,8 @@ def test_js_endpoints_suggest_js_recon_and_sitemap():
 def test_post_form_suggests_repeater_as_a_tools_subtool():
     tips = suggest.suggest_tools({"forms": [{"method": "post"}]}, {})
     rep = [t for t in tips if t["sub"] == "Repeater"]
-    assert rep and rep[0]["tool"] == "Tools"   # Repeater lives inside the Tools tab
+    assert rep
+    assert rep[0]["tool"] == "Tools"   # Repeater lives inside the Tools tab
 
 
 def test_ranking_priority_and_limit_and_dedup():

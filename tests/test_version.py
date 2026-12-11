@@ -32,7 +32,8 @@ def test_version_label_contains_sha_when_buildinfo_present():
 def test_version_label_does_not_crash_without_buildinfo():
     sys.modules.pop("wyrm._buildinfo", None)
     label = wyrm.version_label()
-    assert isinstance(label, str) and wyrm.__version__ in label
+    assert isinstance(label, str)
+    assert wyrm.__version__ in label
     # from a source checkout it's a dev build (no CI build stamp)
     assert "dev" in label or "build" in label
 

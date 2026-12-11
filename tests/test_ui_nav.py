@@ -55,7 +55,8 @@ def _run_checks():
     w.resize(1500, 720)
     for _ in range(4):
         app.processEvents()
-    assert w.engine_box.isVisible() and not w.b_overflow.isVisible()
+    assert w.engine_box.isVisible()
+    assert not w.b_overflow.isVisible()
     print("QA-U1 OK")
 
     # 3) Security panel tool nav: search finds nested tools, groups collapse, pins go to the top
@@ -67,17 +68,20 @@ def _run_checks():
     app.processEvents()
     p.nav_search.setText("repeater")
     app.processEvents()
-    assert p._result_entries and p._result_entries[0]["sub"] == "Repeater", p._result_entries
+    assert p._result_entries, p._result_entries
+    assert p._result_entries[0]["sub"] == "Repeater", p._result_entries
     p._open_first_result()
     app.processEvents()
-    assert p.current_page() is p.tools_tab and p.tools_tab.current_tool() == "Repeater"
+    assert p.current_page() is p.tools_tab
+    assert p.tools_tab.current_tool() == "Repeater"
     assert p.tools_tab._chips["Repeater"].isChecked()
     assert p.nav_search.text() == "", "opening a result clears the search"
     p._toggle_group("SCANNING")
     assert not p._nav_buttons["Audit"][0].isVisibleTo(p)
     p.show_tab("Audit")           # selecting a tool inside a collapsed group expands it
     app.processEvents()
-    assert "SCANNING" not in p._collapsed and p._nav_buttons["Audit"][0].isChecked()
+    assert "SCANNING" not in p._collapsed
+    assert p._nav_buttons["Audit"][0].isChecked()
     p.set_pinned("Intruder", True)
     app.processEvents()
     assert p._nb.itemAt(0).widget() is p._captions["PINNED"]

@@ -38,21 +38,26 @@ def test_openai_compatible_shape_and_extras(sent):
     assert A.complete(cfg, "sys", "user") == "hi"
     c = calls[0]
     assert c["url"] == "https://openrouter.ai/api/v1/chat/completions"
-    assert c["headers"]["authorization"] == "Bearer k" and c["headers"]["X-Title"] == "Wyrm"
-    assert c["body"]["messages"][0] == {"role": "system", "content": "sys"} and c["body"]["temperature"] == 0.2
-    assert c["body"]["max_tokens"] == 4096 and "max_completion_tokens" not in c["body"]
+    assert c["headers"]["authorization"] == "Bearer k"
+    assert c["headers"]["X-Title"] == "Wyrm"
+    assert c["body"]["messages"][0] == {"role": "system", "content": "sys"}
+    assert c["body"]["temperature"] == 0.2
+    assert c["body"]["max_tokens"] == 4096
+    assert "max_completion_tokens" not in c["body"]
 
 
 def test_openai_official_uses_max_completion_tokens(sent):
     calls = sent({"choices": [{"message": {"content": "ok"}, "finish_reason": "length"}]})
     out = A.complete(A.AIConfig("openai", "k", "m"), "", "u", max_tokens=99)
-    assert calls[0]["body"]["max_completion_tokens"] == 99 and "truncated" in out
+    assert calls[0]["body"]["max_completion_tokens"] == 99
+    assert "truncated" in out
 
 
 def test_local_ollama_needs_no_key_and_custom_base_url(sent):
     calls = sent({"choices": [{"message": {"content": "local"}}]})
     assert A.complete(A.AIConfig("ollama", "", "llama3.1"), "", "u") == "local"
-    assert calls[0]["url"] == "http://localhost:11434/v1/chat/completions" and "authorization" not in calls[0]["headers"]
+    assert calls[0]["url"] == "http://localhost:11434/v1/chat/completions"
+    assert "authorization" not in calls[0]["headers"]
     A.complete(A.AIConfig("custom", "", "m", base_url="http://10.0.0.5:8000/v1/"), "", "u")
     assert calls[1]["url"] == "http://10.0.0.5:8000/v1/chat/completions"
 
@@ -61,7 +66,8 @@ def test_gemini_shape(sent):
     calls = sent({"candidates": [{"content": {"parts": [{"text": "gem"}]}, "finishReason": "STOP"}]})
     assert A.complete(A.AIConfig("gemini", "gk", "gemini-x"), "sys", "u") == "gem"
     c = calls[0]
-    assert c["url"].endswith("/models/gemini-x:generateContent") and c["headers"]["x-goog-api-key"] == "gk"
+    assert c["url"].endswith("/models/gemini-x:generateContent")
+    assert c["headers"]["x-goog-api-key"] == "gk"
     assert c["body"]["systemInstruction"]["parts"][0]["text"] == "sys"
     sent({"candidates": [{"content": {"parts": []}, "finishReason": "SAFETY"}]})
     assert "declined" in A.complete(A.AIConfig("gemini", "gk", "g"), "", "u")
@@ -70,7 +76,8 @@ def test_gemini_shape(sent):
 def test_anthropic_default_model_and_extras(sent):
     calls = sent({"content": [{"type": "text", "text": "claude"}], "stop_reason": "end_turn"})
     assert A.complete(A.AIConfig("anthropic", "ak", params={"top_k": 5}), "s", "u") == "claude"
-    assert calls[0]["body"]["model"] == A.ANTHROPIC_DEFAULT_MODEL and calls[0]["body"]["top_k"] == 5
+    assert calls[0]["body"]["model"] == A.ANTHROPIC_DEFAULT_MODEL
+    assert calls[0]["body"]["top_k"] == 5
     assert calls[0]["headers"]["x-api-key"] == "ak"
 
 
@@ -88,7 +95,8 @@ def test_errors_are_clear_for_any_provider(sent):
     sent({"error": {"message": "Incorrect API key provided", "type": "invalid_request_error"}}, status=401)
     with pytest.raises(A.AIError) as ei:
         A.complete(A.AIConfig("openai", "bad", "m"), "", "u")
-    assert ei.value.status == 401 and "Incorrect API key" in ei.value.reason
+    assert ei.value.status == 401
+    assert "Incorrect API key" in ei.value.reason
 
 
 def test_connection_ok_when_test_budget_is_used_up(sent):
@@ -97,7 +105,8 @@ def test_connection_ok_when_test_budget_is_used_up(sent):
 
 
 def test_json_fields():
-    assert A.parse_json_object("", "x") == {} and A.parse_json_object('{"a": 1}', "x") == {"a": 1}
+    assert A.parse_json_object("", "x") == {}
+    assert A.parse_json_object('{"a": 1}', "x") == {"a": 1}
     for bad in ("[1]", "{nope"):
         with pytest.raises(A.AIError):
             A.parse_json_object(bad, "Extra parameters")
@@ -122,7 +131,9 @@ def test_explain_finding_in_scope_sends_the_finding(sent):
     body = calls[0]["body"]["messages"]
     # the finding fields are rendered into the user message
     user_msg = body[-1]["content"]
-    assert "Web cache poisoning" in user_msg and "X-Forwarded-Scheme" in user_msg and "https://shop.example.com/page" in user_msg
+    assert "Web cache poisoning" in user_msg
+    assert "X-Forwarded-Scheme" in user_msg
+    assert "https://shop.example.com/page" in user_msg
 
 
 def test_explain_finding_out_of_scope_refuses_without_network(monkeypatch):
@@ -140,7 +151,9 @@ def test_explain_finding_requires_a_finding(monkeypatch):
 
 def test_finding_to_prompt_lists_fields_and_skips_empties():
     text = triage.finding_to_prompt({"title": "X", "severity": "low", "param": "", "evidence": "because"})
-    assert "Title: X" in text and "Severity: low" in text and "Evidence: because" in text
+    assert "Title: X" in text
+    assert "Severity: low" in text
+    assert "Evidence: because" in text
     assert "Parameter:" not in text   # empty field omitted
 
 
@@ -162,7 +175,10 @@ def test_config_from_settings_keeps_keys_per_provider(monkeypatch):
     store["ai/headers"] = "bad json"
     s = FakeSettings({"ai/provider": "gemini", "ai/model": "g", "ai/params": '{"x": 1}', "ai/headers": "bad json"})
     cfg = A.config_from_settings(s)
-    assert cfg.provider == "gemini" and cfg.api_key == "gemini-key" and cfg.params == {} and cfg.headers == {}
+    assert cfg.provider == "gemini"
+    assert cfg.api_key == "gemini-key"
+    assert cfg.params == {}
+    assert cfg.headers == {}
     s.d.update(provider="x", **{"ai/provider": "anthropic", "ai/headers": ""})
     assert A.config_from_settings(s).api_key == "anthropic-key"
 
@@ -172,7 +188,9 @@ def test_errors_never_show_the_key(sent):
     sent({"error": {"message": f"Incorrect API key provided: {key[:8]}****{key[-4:]} ({key})"}}, status=401)
     with pytest.raises(A.AIError) as ei:
         A.complete(A.AIConfig("openai", key, "m"), "", "u")
-    assert key not in ei.value.reason and key[:8] not in ei.value.reason and "•••" in ei.value.reason
+    assert key not in ei.value.reason
+    assert key[:8] not in ei.value.reason
+    assert "•••" in ei.value.reason
 
 
 def test_header_secrets_are_redacted_too(sent):
