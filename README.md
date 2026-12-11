@@ -165,7 +165,10 @@ Installers: `./build_windows.ps1` (Windows, needs [Inno Setup](https://jrsoftwar
 ### Releases are automatic
 
 Every push to `wyrm-browser` is built on GitHub Actions for Windows, macOS (Apple Silicon + Intel) and
-Linux. **Only if all four builds succeed** is it released. The version comes from `__version__` in
+Linux. It is released only when the Windows, Linux and macOS installers are built. If GitHub has no Apple Silicon
+Mac runner free (a GitHub capacity outage), the release goes out without the Apple Silicon `.dmg` (Apple Silicon
+Macs can run the Intel build meanwhile) and the **Retry Apple Silicon build** workflow re-runs that build
+automatically (up to 2 times, newest commit only), adding the `.dmg` to the same build. The version comes from `__version__` in
 `wyrm/__init__.py` (bump it yourself for a new version, e.g. 0.6.0); every release also gets a new, always
 increasing **build number**, so installed copies see a newer build of the same version and update. Installed
 copies show the **Update** button and update themselves in place (Windows: silent installer; macOS: the app is

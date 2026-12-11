@@ -1,0 +1,44 @@
+#------------------------------------------------------------------------------
+# Wyrm — .github/workflows/retry-arm64.yml
+# Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
+# Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+#------------------------------------------------------------------------------
+# GitHub's macOS Apple Silicon (arm64) hosted runners sometimes can't be acquired ("The job was not acquired by
+# Runner of type hosted even after multiple attempts", "Internal server error"). build.yml still releases the
+# other installers, but that release has no Apple Silicon .dmg. This workflow notices and re-runs the failed
+# leg (GitHub re-runs the dependent release job too), so the arm64 .dmg is added to the same build number.
+# Up to 2 retries, and only for the newest commit on the branch — an older build is never re-released over a
+# newer one.
+name: Retry Apple Silicon build
+on:
+  workflow_run:
+    workflows: [Build installers]
+    types: [completed]
+permissions:
+  actions: write    # re-run the workflow
+  contents: read
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.head_branch == 'wyrm-browser' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Re-run the Apple Silicon build if GitHub couldn't run it
+        run: |
+          arm=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=50" \
+                  -q '.jobs[] | select(.name == "build (macos-latest)") | .conclusion')
+          echo "Apple Silicon build: ${arm:-not found}"
+          case "$arm" in cancelled|failure|timed_out) ;; *) echo "Nothing to retry."; exit 0;; esac
+          head=$(gh api "repos/$GH_REPO/branches/wyrm-browser" -q .commit.sha)
+          if [ "$head" != "$RUN_SHA" ]; then
+            echo "A newer commit ($head) has its own build; not re-releasing this older one."; exit 0
+          fi
+          echo "::notice::Apple Silicon runner was unavailable; re-running the failed build (and its release)."
+          gh run rerun "$RUN_ID" --failed
