@@ -205,7 +205,9 @@ DOCS: dict[str, dict] = {
         "needs": "Port scan and CORS test need the host in your engagement scope. nmap and ProjectDiscovery "
                  "tools (subfinder, httpx, katana, nuclei, naabu, dnsx…) are used only if installed.",
         "steps": [
-            "Type a domain, URL, host:port, IP or CIDR range in <b>Target</b>, or click <b>Use current</b>.",
+            "Type a domain, URL, host:port, IP or CIDR range in <b>Target</b>, or click <b>Use current</b>. "
+            "Paste it any way you like — <i>https://www.example.com/login</i> works: each tool gets the form it "
+            "needs (subfinder and alterx search <i>example.com</i>, httpx and katana get the full URL).",
             "Click a check: <b>Technologies</b>, <b>JS recon</b>, <b>Port scan</b>, <b>CORS test</b>, "
             "<b>Clickjacking test</b> or <b>Framing proof-of-concept</b>.",
             "If nmap is installed, <b>Use nmap</b> is ticked; tick <b>Service versions (-sV)</b> to identify "
@@ -217,6 +219,9 @@ DOCS: dict[str, dict] = {
         "tips": [
             "Double-click a result to copy it.",
             "Without nmap, the port scan uses Wyrm's built-in scanner on the top 100 TCP ports.",
+            "The ProjectDiscovery tools update themselves: new tool versions are checked daily and nuclei "
+            "templates (new CVE and exposure checks) every 6 hours, while Wyrm is open. Every download is "
+            "SHA-256 verified. <b>Freeze updates</b> (Settings → General) pauses this for a demo or engagement.",
             "<b>Framing proof-of-concept</b> opens a local page that frames the target, handy as report evidence.",
         ],
         "safety": "Port scans, CORS tests and most ProjectDiscovery tools send traffic to the target. " + _AUTH,

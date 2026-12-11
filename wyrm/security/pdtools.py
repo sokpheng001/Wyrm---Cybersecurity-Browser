@@ -93,6 +93,7 @@ TOOLS_BY_KEY = {t.key: t for t in TOOLS}
 
 _PORT_AWARE = {"httpx", "tlsx", "naabu", "cdncheck"}  # host tools that accept host:port
 _CIDR_AWARE = {"naabu", "httpx", "tlsx"}               # host tools that scan a whole IP range
+_SUBDOMAIN_TOOLS = {"subfinder", "alterx"}             # look for subdomains OF the domain: www.x.com -> x.com
 
 
 def target_for(tool: Tool, text: str) -> str:
@@ -147,6 +148,8 @@ def target_for(tool: Tool, text: str) -> str:
     if tool.takes == "domain":
         if is_ip:
             raise ValueError(f"{tool.name} works on domain names; “{host}” is an IP address.")
+        if tool.key in _SUBDOMAIN_TOOLS and host.startswith("www.") and host.count(".") >= 2:
+            host = host[4:]   # subdomains of www.example.com are ~never what's wanted; search example.com
         return host
     if tool.takes == "host":
         if tool.key == "httpx" and has_scheme:  # httpx probes URLs too: keep the scheme and path the user typed

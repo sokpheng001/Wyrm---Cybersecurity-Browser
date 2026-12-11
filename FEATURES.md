@@ -146,7 +146,11 @@ screen for a big working view — press `Esc` or the button again to restore its
 - **Scanner** — port scan (top 100 TCP; nmap if installed, else built-in), **CORS misconfiguration test** and
   **clickjacking test** with a framing proof-of-concept — active checks on in-scope hosts only. If installed, run
   **subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, asnmap, cdncheck, uncover, mapcidr, alterx** with live
-  results (only installed tools are shown).
+  results (only installed tools are shown). Type the target any way (`https://www.example.com/login`, a domain,
+  host:port, IP, CIDR): each tool gets the form it needs — subfinder/alterx search the main domain (`www.` dropped).
+  The tools **update themselves**: new versions checked daily and **nuclei templates every 6 hours** (new CVE and
+  exposure checks), also while Wyrm stays open; SHA-256 verified; read from GitHub's download servers so API rate
+  limits don't block them; paused by **Freeze updates**.
 
 ### Tools
 

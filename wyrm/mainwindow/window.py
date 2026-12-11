@@ -181,6 +181,10 @@ class MainWindow(
             # AI agents (MCP): one loopback server per process, started by the first window if enabled
             QTimer.singleShot(1500, self._start_mcp)
             QTimer.singleShot(6000, self._update_pd_tools)
+            # …and keep checking while Wyrm stays open (tools daily, nuclei templates every 6 h — pdupdate decides)
+            self._pd_update_timer = QTimer(self)
+            self._pd_update_timer.timeout.connect(self._update_pd_tools)
+            self._pd_update_timer.start(60 * 60 * 1000)
             QTimer.singleShot(2500, lambda: self.runner.run(secsearch.recent_kev, self._kev_ready))
             QTimer.singleShot(2500, self._fetch_news)
             self._weather: dict | None = None

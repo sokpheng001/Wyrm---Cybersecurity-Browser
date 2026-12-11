@@ -8,6 +8,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 - **Most visited is honest now.** A site appears there only after you've opened it on 3 different days in the
   last 90 days. Before, clicking a few pages of a site you'd visited twice was enough to list it.
+- **Security tools stay current.** The ProjectDiscovery tools check for new versions daily and the nuclei
+  templates (where new CVE checks arrive) every 6 hours — also while Wyrm stays open — without being blocked by
+  GitHub's rate limit; a failed check is retried within the hour instead of the next day.
+- **Paste targets any way.** subfinder and alterx now search the main domain when given `https://www.example.com/…`
+  (they used to look for subdomains of `www.example.com` and find almost nothing).
 - **No more false "checksum mismatch" when updating.** If a newer build was released between Wyrm finding an
   update and downloading it, the download failed as "damaged or altered". Wyrm now re-reads the release right
   before downloading and fetches the newest build; a genuinely damaged download is still refused.

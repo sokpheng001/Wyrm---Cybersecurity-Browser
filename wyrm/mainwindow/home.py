@@ -795,8 +795,9 @@ class HomeMixin:
         return f"{srv.url()}?v={int(p.stat().st_mtime)}-{p.name}"
 
     def _update_pd_tools(self):
-        """Daily, while online: update the ProjectDiscovery tools + nuclei templates if newer ones are released."""
-        if self.ephemeral or not self._is_online:
+        """While online: update the ProjectDiscovery tools (daily) and nuclei templates (every 6 h) if newer ones
+        are released. Called at startup and hourly; pdupdate's own timestamps decide what is actually due."""
+        if self.ephemeral or not self._is_online or getattr(self, "_pd_updating", False):
             return
         from .. import updater
         if updater.updates_frozen(self.settings):   # demo/engagement: tools + templates stay exactly as they are
@@ -809,7 +810,10 @@ class HomeMixin:
             n = pdupdate.check_and_update(pdtools.USER_DIR, px, verify, lambda m: msgs.append(m))
             return n, msgs
 
+        self._pd_updating = True
+
         def done(ok, res):
+            self._pd_updating = False
             if ok and res[0]:
                 self.toast(f"Updated {res[0]} security tool(s) to the latest ProjectDiscovery release", 6000)
         self.runner.run(work, done)
