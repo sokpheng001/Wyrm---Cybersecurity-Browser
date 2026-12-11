@@ -132,11 +132,49 @@ def geocode(query: str, proxies=None, verify=True) -> dict | None:
         return None
 
 
+def _link_tags(html: str):
+    """Yield the body of each `<link ...` tag (up to its '>' or the end of the text), in linear time. Every
+    '<link' before the same '>' shares that tag's end, so only the first of them is yielded (its body contains
+    the later ones') — the same text the old `<link[^>]+` regex scanned, without re-scanning it per '<link'."""
+    import re
+    open_rx, pos = re.compile(r"<link", re.I), 0
+    while m := open_rx.search(html, pos):
+        end = html.find(">", m.end())
+        yield html[m.end():end if end != -1 else len(html)]
+        if end == -1:
+            return
+        pos = end + 1
+
+
+def declared_icon_href(html: str) -> str | None:
+    """The href of the page's declared icon (`<link rel="...icon..." href="...">`, either attribute order), or None.
+    Attribute scanning is done per tag with simple, non-backtracking patterns (no ReDoS on hostile pages)."""
+    import re
+    rel_rx = re.compile(r"rel=[\"']([^\"']*)", re.I)
+    href_rx = re.compile(r"href=[\"']([^\"']+)[\"']", re.I)
+    tags = list(_link_tags(html or ""))
+
+    def icon_rels(tag, closed):
+        return [m for m in rel_rx.finditer(tag, 1) if "icon" in m.group(1).lower()
+                and (not closed or m.end() < len(tag) and tag[m.end()] in "\"'")]
+
+    for tag in tags:  # rel="…icon…" … href="…" (the last href after the first icon rel, as the old greedy regex)
+        rels = icon_rels(tag, True)
+        hrefs = [h for h in href_rx.finditer(tag, 1) if h.start() >= rels[0].end()] if rels else []
+        if hrefs:
+            return hrefs[-1].group(1)
+    for tag in tags:  # href="…" … rel="…icon" (the last href before the last icon rel)
+        rels = icon_rels(tag, False)
+        hrefs = [h for h in href_rx.finditer(tag, 1) if h.end() <= rels[-1].start()] if rels else []
+        if hrefs:
+            return hrefs[-1].group(1)
+    return None
+
+
 def fetch_favicon(domain: str, url: str, proxies=None, verify=True) -> bytes | None:
     """Fetch a site's favicon for the start-page shortcuts — directly from the site (privacy-respecting: it only
     contacts the sites you bookmarked, never a third-party icon service). Tries /favicon.ico, then the page's
     <link rel=icon>. Returns raw image bytes, or None."""
-    import re
     from urllib.parse import urljoin
     import requests
 
@@ -156,10 +194,9 @@ def fetch_favicon(domain: str, url: str, proxies=None, verify=True) -> bytes | N
     try:  # parse the homepage for a declared icon
         r = requests.get(url if "://" in url else "https://" + url, headers=UA, timeout=8,
                          proxies=proxies, verify=verify)
-        m = re.search(r"<link[^>]+rel=[\"'][^\"']*icon[^\"']*[\"'][^>]*href=[\"']([^\"']+)[\"']", r.text, re.I) \
-            or re.search(r"<link[^>]+href=[\"']([^\"']+)[\"'][^>]*rel=[\"'][^\"']*icon", r.text, re.I)
-        if m:
-            ir = requests.get(urljoin(r.url, m.group(1)), headers=UA, timeout=8, proxies=proxies, verify=verify)
+        href = declared_icon_href(r.text)
+        if href:
+            ir = requests.get(urljoin(r.url, href), headers=UA, timeout=8, proxies=proxies, verify=verify)
             return ok_image(ir)
     except requests.RequestException:
         pass

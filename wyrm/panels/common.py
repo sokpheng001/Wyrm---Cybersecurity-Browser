@@ -7,6 +7,7 @@
 """Shared helpers for the Security panel tabs (highlighting, badges, panes, sorting)."""
 from __future__ import annotations
 
+import functools
 import re
 from html import escape
 from pathlib import Path
@@ -124,9 +125,9 @@ def _highlight_body(body: str, ctype: str) -> str:
     if len(body) > 400_000:          # keep very large bodies responsive — skip highlighting
         return escape(body)
     b = body.lstrip()
-    if "json" in ctype or b[:1] in "{[":
+    if "json" in ctype or not b or b.startswith(("{", "[")):
         return _hl_json(body)
-    if "html" in ctype or "xml" in ctype or b[:1] == "<":
+    if "html" in ctype or "xml" in ctype or b.startswith("<"):
         return _hl_markup(body)
     return _hl_generic(body)
 
@@ -163,6 +164,7 @@ def sev_badge(sev: str) -> str:
             f"font-weight:600'>&nbsp;{sev.title()}&nbsp;</span>")
 
 
+@functools.total_ordering
 class _SortItem(QTreeWidgetItem):
     """Tree item that sorts numeric columns numerically (for the Intruder results table)."""
 

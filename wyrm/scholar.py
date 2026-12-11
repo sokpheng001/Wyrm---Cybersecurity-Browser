@@ -30,7 +30,7 @@ ARXIV_API = "https://export.arxiv.org/api/query"
 TIMEOUT = 12
 
 ARXIV_RE = re.compile(
-    r"arxiv\.org/(?:abs|pdf|html)/((?:\d{4}\.\d{4,5})|(?:[a-z\-]+(?:\.[A-Z]{2})?/\d{7}))(?:v\d+)?", re.I
+    r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?", re.I
 )
 DOI_RE = re.compile(r"(10\.\d{4,9}/[^\s\"'<>?#&]+)", re.I)
 

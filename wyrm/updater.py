@@ -165,8 +165,9 @@ def check(current: str, proxies=None, verify=True, build: int = 0) -> dict:
 def _clean_change(line: str) -> str:
     line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)        # [text](url) -> text
     line = re.sub(r"https?://\S+", "", line)                        # bare links
-    line = re.sub(r"\s+by @\S+.*$|\s+in\s*$", "", line)            # GitHub's "by @x in <url>" tails
-    line = re.sub(r"\s*(?:[—–\-·.]\s*)?Developers?:.*$", "", line, flags=re.I)  # never show developer credits
+    # (?<!\s) starts each match at the beginning of a whitespace run, so the leading \s+/\s* can't backtrack
+    line = re.sub(r"(?<!\s)\s+by @\S.*$|(?<!\s)\s+in\s*$", "", line)   # GitHub's "by @x in <url>" tails
+    line = re.sub(r"(?<!\s)\s*(?:[—–\-·.]\s*)?Developers?:.*$", "", line, flags=re.I)  # never show developer credits
     return re.sub(r"[*_`]", "", line).strip(" -–—:")
 
 
@@ -298,7 +299,8 @@ def _area_name(scope: str) -> str:
 
 def _split_title(text: str, max_title: int = 72) -> tuple[str, str]:
     """Short headline + the rest as detail: '**Title.** body' markdown, else the first clause/sentence."""
-    text = re.sub(r"\s*\[skip release\]", "", text, flags=re.I).strip()
+    parts = re.split(r"\[skip release\]", text, flags=re.I)   # drop the marker and the whitespace before it
+    text = ("".join(p.rstrip() for p in parts[:-1]) + parts[-1]).strip()
     m = re.match(r"\*\*(.+?)\*\*\s*(.*)$", text, re.S)
     if m:
         return _clean_change(m.group(1)).rstrip(".:"), _clean_change(m.group(2))

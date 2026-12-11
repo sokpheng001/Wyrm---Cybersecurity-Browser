@@ -21,20 +21,53 @@ from urllib.parse import urljoin, urlparse
 # Secret patterns (name, regex, severity). Shapes are specific so false positives stay low.
 # Secret detection lives in the shared wyrm/security/secrets.py (QA-H4); find_secrets() below delegates to it.
 
-# Endpoints: full URLs, and quoted paths / API routes. Deliberately close to LinkFinder's regex.
-_LINK_RE = re.compile(r"""
-  (?:"|')                              # opening quote
-  (
-    ((?:[a-zA-Z]{1,10}://|//)[^"'/]{1,}\.[a-zA-Z]{2,}[^"']{0,})   # absolute URL
-    |
-    ((?:/|\.\./|\./)[^"'><,;|*()%%$^\s]{1,}[^"'><,;|*()%%$^\s:]) # relative path
-    |
-    ([a-zA-Z0-9_\-/]{1,}/[a-zA-Z0-9_\-/]{1,}\.(?:php|asp|aspx|jsp|json|js|action|html|do|xml)(?:[?#][^"']*)?)
-    |
-    ([a-zA-Z0-9_\-/]{1,}/[a-zA-Z0-9_\-]{3,}(?:[?][^"']{0,}|))     # api/v1/users style
-  )
-  (?:"|')
-""", re.VERBOSE)
+# Endpoints: full URLs, and quoted paths / API routes. Deliberately close to LinkFinder's regex, but split into
+# a linear-time quoted-string scan plus simple per-string checks, so hostile JS can't trigger catastrophic regex
+# backtracking (ReDoS). A quoted string ("…" or '…', either quote may close it) is an endpoint when it is:
+#   - an absolute URL:  scheme:// or //, then a host (up to the first '/') with a '.' + 2 letters after 1+ chars
+#   - a relative path:  /, ../ or ./ then 2+ chars of _REL_BODY, not ending in ':'
+#   - a file path:      word/word.ext (php, asp, aspx, jsp, json, js, action, html, do, xml) [+ ?query or #frag]
+#   - an API route:     word/word with a last segment of 3+ chars [+ ?query]
+_QUOTED = re.compile(r"""["']([^"']*)(?=["'])""")
+_ABS_PREFIX = re.compile(r"(?:[a-zA-Z]{1,10}://|//)([^/]*)")
+_HOST_TLD = re.compile(r"(?s).\.[a-zA-Z]{2}")
+_REL_PREFIX = re.compile(r"/|\.\./|\./")
+_REL_BODY = re.compile(r"[^\"'><,;|*()%$^\s]+")
+_PATH_CHARS = re.compile(r"[a-zA-Z0-9_\-/]+")
+_FILE_EXT = re.compile(r"(?:php|asp|aspx|jsp|json|js|action|html|do|xml)(?:[?#].*)?", re.S)
+
+
+def _is_endpoint(seg: str) -> bool:
+    """Does one quoted string (without its quotes) look like a URL / path / API route? See the table above."""
+    m = _ABS_PREFIX.match(seg)
+    if m and _HOST_TLD.search(m.group(1)):
+        return True
+    m = _REL_PREFIX.match(seg)
+    if m:
+        rest = seg[m.end():]
+        if len(rest) >= 2 and rest[-1] != ":" and _REL_BODY.fullmatch(rest):
+            return True
+    dot = seg.find(".")
+    if dot > 0:
+        path = seg[:dot]
+        if "/" in path[1:-1] and _PATH_CHARS.fullmatch(path) and _FILE_EXT.fullmatch(seg, dot + 1):
+            return True
+    q = seg.find("?")
+    path = seg if q < 0 else seg[:q]
+    slash = path.rfind("/")
+    return slash >= 1 and len(path) - slash - 1 >= 3 and bool(_PATH_CHARS.fullmatch(path))
+
+
+def _quoted_endpoints(text: str):
+    """Yield each quoted string that is an endpoint, scanning quotes left to right like the old single regex did:
+    a matched string consumes its closing quote, an unmatched one leaves it to open the next string."""
+    skip_until = -1
+    for m in _QUOTED.finditer(text):
+        if m.start() < skip_until:
+            continue   # this quote closed the previous endpoint
+        if _is_endpoint(m.group(1)):
+            yield m.group(1)
+            skip_until = m.end() + 1
 
 # Words that make an endpoint worth a closer look (shown first).
 _INTERESTING = re.compile(r"(?i)\b(admin|internal|debug|token|secret|key|passwd|password|upload|delete|graphql|"
@@ -72,8 +105,7 @@ def find_secrets(text: str) -> list[tuple[str, str, str]]:
 def find_endpoints(text: str, base_url: str) -> list[str]:
     """Absolute + relative endpoints referenced in one blob of script text."""
     out = set()
-    for m in _LINK_RE.finditer(text):
-        ep = m.group(1)
+    for ep in _quoted_endpoints(text):
         if not ep or len(ep) > 400 or ep in ("//", "/"):
             continue
         low = ep.lower().split("?")[0]

@@ -53,10 +53,10 @@ def fetch_tls(host: str, port: int = 443) -> dict:
     except (ImportError, OSError):
         pass
     try:
-        with socket.create_connection((host, port), timeout=TIMEOUT) as sock:
-            with ctx.wrap_socket(sock, server_hostname=host) as s:
-                cert = s.getpeercert()
-                info.update(valid=True, version=s.version(), cipher=s.cipher()[0])
+        with socket.create_connection((host, port), timeout=TIMEOUT) as sock, \
+                ctx.wrap_socket(sock, server_hostname=host) as s:
+            cert = s.getpeercert()
+            info.update(valid=True, version=s.version(), cipher=s.cipher()[0])
     except ssl.SSLCertVerificationError as e:
         info.update(valid=False, error=e.verify_message or str(e))
         cert = None
@@ -64,7 +64,7 @@ def fetch_tls(host: str, port: int = 443) -> dict:
         info.update(valid=None, error=str(e))
         cert = None
     if cert:
-        get = lambda k: dict(x[0] for x in cert.get(k, ()))  # noqa: E731
+        get = lambda k: {x[0][0]: x[0][1] for x in cert.get(k, ())}  # noqa: E731
         info["subject"] = get("subject").get("commonName", "")
         info["issuer"] = get("issuer").get("organizationName") or get("issuer").get("commonName", "")
         info["not_after"] = cert.get("notAfter")
@@ -89,7 +89,7 @@ def parse_csp(value: str) -> dict[str, list[str]]:
     for part in value.split(";"):
         bits = part.strip().split()
         if bits:
-            out.setdefault(bits[0].lower(), [b for b in bits[1:]])
+            out.setdefault(bits[0].lower(), bits[1:])
     return out
 
 
@@ -182,7 +182,7 @@ def check_headers(resp: dict, https: bool) -> list[dict]:
     if acao == "*" and acac == "true":
         out.append(issue("CORS", "CORS wildcard with credentials", "medium", evidence=f"ACAO: {acao}; ACAC: {acac}"))
     elif acao == "*":
-        out.append(issue("CORS", "CORS allows any origin (*)", "info", "Fine for public data; check no private data is served.", f"ACAO: *"))
+        out.append(issue("CORS", "CORS allows any origin (*)", "info", "Fine for public data; check no private data is served.", "ACAO: *"))
     return out
 
 
@@ -305,7 +305,7 @@ def detect_tech(page: dict, headers: dict) -> list[dict]:
                 found[name] = m.group(2)
     gen = page.get("generator")
     if gen:
-        found[gen.split()[0].lower()] = (re.search(r"\d+(\.\d+)+", gen) or [""])[0]
+        found[gen.split()[0].lower()] = (re.search(r"(?<!\d)\d+(?:\.\d+)+", gen) or [""])[0]
     for hname in ("server", "x-powered-by"):
         for token in (headers.get(hname) or "").split():
             m = re.match(r"([A-Za-z][\w\-.]*)/(\d+(?:\.\d+)*)", token)

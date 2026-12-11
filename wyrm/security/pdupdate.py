@@ -39,7 +39,7 @@ def _platform_tag() -> str:
 
 
 def _ver_tuple(s: str):
-    m = re.search(r"(\d+)\.(\d+)\.(\d+)", s or "")
+    m = re.search(r"(?<!\d)(\d+)\.(\d+)\.(\d+)", s or "")
     return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
 
 

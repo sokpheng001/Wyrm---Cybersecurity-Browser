@@ -138,7 +138,11 @@ class EngagementMixin:
         """With 'Resist fingerprinting' on, drop the QtWebEngine token so the UA looks like plain Chrome 140."""
         import re
         default = getattr(prof, "_wyrm_default_ua", None) or prof.httpUserAgent()
-        ua = re.sub(r"\s*QtWebEngine/\S+", "", default) if self.shields.enabled("antifp") else default
+        ua = default
+        if self.shields.enabled("antifp"):
+            # drop every "QtWebEngine/<ver>" token plus the whitespace before it (split + rstrip: linear time)
+            parts = re.split(r"QtWebEngine/\S+", default)
+            ua = "".join(p.rstrip() for p in parts[:-1]) + parts[-1]
         if prof.httpUserAgent() != ua:
             prof.setHttpUserAgent(ua)
 

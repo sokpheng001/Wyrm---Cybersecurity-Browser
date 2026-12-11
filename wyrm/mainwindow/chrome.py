@@ -45,7 +45,7 @@ class ChromeMixin:
         b.setIconSize(b.iconSize().scaled(20, 20, Qt.AspectRatioMode.KeepAspectRatio))
         b.setToolTip(tip)
         import re as _re
-        b.setAccessibleName(_re.split(r"\s*\(|\s{2,}", tip)[0].strip())  # screen-reader name (tooltip minus shortcut)
+        b.setAccessibleName(_re.split(r"\(|\s\s", tip)[0].strip())  # screen-reader name (tooltip minus shortcut)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         self._icon_buttons.append((b, icon))
         if fn:
@@ -517,10 +517,9 @@ class ChromeMixin:
         ctx = ssl.create_default_context()  # NOSONAR - viewer only: must display invalid/self-signed certs, nothing is sent
         ctx.check_hostname = False  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
         ctx.verify_mode = ssl.CERT_NONE  # NOSONAR - certificate viewer must show invalid/self-signed certs; nothing is sent
-        with socket.create_connection((host, port), timeout=8) as s:
-            with ctx.wrap_socket(s, server_hostname=host) as ss:
-                der = ss.getpeercert(binary_form=True)
-                tlsver, cipher = ss.version(), ss.cipher()
+        with socket.create_connection((host, port), timeout=8) as s, ctx.wrap_socket(s, server_hostname=host) as ss:
+            der = ss.getpeercert(binary_form=True)
+            tlsver, cipher = ss.version(), ss.cipher()
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import ec, rsa

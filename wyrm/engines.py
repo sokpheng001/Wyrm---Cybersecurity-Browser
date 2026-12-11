@@ -60,7 +60,7 @@ DEFAULT_ENGINE = "sec"
 _KNOWN_SCHEMES = ("http", "https", "file", "wyrm", "about", "chrome", "view-source", "data")
 _ARXIV_ID = re.compile(r"^(?:arxiv:\s*)?(\d{4}\.\d{4,5}(?:v\d+)?|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})$", re.I)
 _DOI = re.compile(r"^(?:doi:\s*)?(10\.\d{4,9}/\S+)$", re.I)
-_BANG = re.compile(r"^!(\w+)(?:\s+(.*))?$|^(.*?)\s+!(\w+)$", re.S)
+_BANG = re.compile(r"^!(\w+)(?:\s(.*))?$|^(.*)\s!(\w+)$", re.S)  # queries are .strip()ped by the caller
 _HOSTLIKE = re.compile(r"^(localhost|\d{1,3}(\.\d{1,3}){3}|[\w-]+(\.[\w-]+)*\.[a-z]{2,})(:\d+)?([/?#].*)?$", re.I)
 
 

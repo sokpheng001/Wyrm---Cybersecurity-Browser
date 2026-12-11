@@ -20,7 +20,7 @@ import re
 # holding the secret itself (0 = the whole match), used for redaction and overlap de-duplication.
 PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "high", 0),
-    ("AWS secret access key", re.compile(r"(?i)aws.{0,20}['\"]([0-9a-zA-Z/+]{40})['\"]"), "high", 1),
+    ("AWS secret access key", re.compile(r"(?i)aws.{0,20}['\"]([0-9a-z/+]{40})['\"]"), "high", 1),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z\-_]{35}\b"), "high", 0),
     ("Google OAuth client secret", re.compile(r"\bGOCSPX-[0-9A-Za-z_\-]{20,}\b"), "high", 0),
     ("GitHub token", re.compile(r"\bgh[pousr]_[0-9A-Za-z]{36}\b"), "high", 0),
@@ -60,13 +60,27 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
 
 # Generic rule: an identifier that CONTAINS a secret keyword (with any prefix/suffix word chars — the bug that
 # QA-H4 fixes), then an optional quote, an assignment, and a quoted value of 8+ non-space chars.
+# To stay linear-time on hostile input (no ReDoS), the regex only takes the whole identifier-ish run (word chars
+# and '-', starting where the run starts) plus the assignment; _has_secret_keyword() then checks the run the way
+# the old `[A-Za-z0-9_]*KEYWORD[A-Za-z0-9_]*` prefix/suffix did. Only the value (group 2) is reported.
 _GENERIC = re.compile(
     r"""(?ix)
-    [A-Za-z0-9_]*                                   # optional prefix word chars (PREFIX_SECRET_SUFFIX)
-    (?:secret|token|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)
-    [A-Za-z0-9_]*                                   # optional suffix word chars
-    ["']?\s*[:=]\s*["']([^"'\s]{8,})["']            # = "value" (group 1)
+    (?<![a-z0-9_-])([a-z0-9_-]+)                    # identifier run (group 1), e.g. PREFIX_SECRET_SUFFIX
+    ["']?\s*[:=]\s*["']([^"'\s]{8,})["']            # = "value" (group 2)
     """)
+_KEYWORD = re.compile(r"(?i)secret|token|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret")
+_DASHED_KEYWORD = re.compile(r"(?i)(?:api|access|private)-key|client-secret")
+
+
+def _has_secret_keyword(ident: str) -> bool:
+    """True if `ident` ends in `KEYWORD[A-Za-z0-9_]*`, i.e. it holds a keyword with no '-' after it (word chars
+    may come before it: the old regex could start anywhere inside the run)."""
+    dash = ident.rfind("-")
+    if _KEYWORD.search(ident, dash + 1):
+        return True   # a keyword after the last '-' (or anywhere, when there is no '-')
+    # …or a dashed keyword ("api-key", "client-secret", …) whose '-' is that last one
+    return dash > 0 and any(k.start() < dash < k.end() for k in _DASHED_KEYWORD.finditer(ident, max(0, dash - 7)))
+
 
 # Obvious placeholders that aren't real secrets.
 _PLACEHOLDER = re.compile(
@@ -94,9 +108,14 @@ def find_secrets(text: str):
                 continue
             taken.append((s, e))
             out.append((name, m.group(grp), sev, s, e))
-    for m in _GENERIC.finditer(text):
-        s, e = m.span(1)
-        val = m.group(1)
+    pos = 0
+    while m := _GENERIC.search(text, pos):
+        if not _has_secret_keyword(m.group(1)):
+            pos = m.end(1)   # not a secret name; the next match can't start inside this identifier run
+            continue
+        pos = m.end()
+        s, e = m.span(2)
+        val = m.group(2)
         if overlaps(s, e) or _PLACEHOLDER.match(val):
             continue
         taken.append((s, e))

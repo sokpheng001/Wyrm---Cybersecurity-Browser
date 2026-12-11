@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Scanners can't be stalled by hostile pages.** The secret finder, JS endpoint finder, passive audit checks and a
+  few other text matchers were rewritten so a crafted page or script can't make them crawl (no more regex
+  "catastrophic backtracking"); they find exactly what they found before.
+
 - **Security tools have their own guide.** *How to use Wyrm* now covers everyday browsing and every keyboard
   shortcut, with a clear link to the separate *How to use the security tools* page (⋮ → Security tools guide) —
   the Security panel, engagements &amp; findings, and every tool step by step.

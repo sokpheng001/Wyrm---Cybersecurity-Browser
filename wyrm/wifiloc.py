@@ -41,9 +41,9 @@ def parse_netsh(text: str) -> list[dict]:
     out, ssid, bssid = [], "", None
     for raw in (text or "").splitlines():
         line = raw.strip()
-        m = re.match(r"^SSID \d+\s*:\s*(.*)$", line)
+        m = re.match(r"^SSID \d+\s*:(.*)$", line)
         if m:
-            ssid = m.group(1)
+            ssid = m.group(1).lstrip()
             continue
         m = re.match(r"^BSSID \d+\s*:\s*([0-9A-Fa-f:]{17})", line)
         if m:

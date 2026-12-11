@@ -8,6 +8,7 @@ version/technology disclosure and verbose errors. Safe to run on any response th
 from __future__ import annotations
 
 import base64
+import itertools
 import json
 import re
 
@@ -237,6 +238,31 @@ _LINK_TAG = re.compile(r"<link\b[^>]*>", re.I)
 _SRC_ATTR = re.compile(r"\bsrc\s*=\s*[\"']?(https?://[^\s\"'>]+)", re.I)
 _HREF_ATTR = re.compile(r"\bhref\s*=\s*[\"']?(https?://[^\s\"'>]+)", re.I)
 _ABS_HOST = re.compile(r"https?://([^/:\s\"'>]+)", re.I)
+# <input …> scanning without ReDoS: _input_tags() cuts the tags out in linear time and these simple patterns run
+# on one tag at a time. `\s*(?:['"]\s*)?` is the unambiguous form of `\s*['"]?\s*` (same matches).
+_INPUT_OPEN = re.compile(r"<input\b", re.I)
+_PW_TYPE = re.compile(r"type\s*=\s*(?:['\"]\s*)?password", re.I)
+_AUTOCOMPLETE_OFF = re.compile(r"\bautocomplete\s*=\s*(?:['\"]\s*)?(?:off|new-password)\b", re.I)
+_FORM_POST = re.compile(r"method\s*=\s*(?:['\"]\s*)?post", re.I)
+
+
+def _input_tags(text: str):
+    """Yield (tag, closed) for each `<input …` tag: the text from '<input' up to and including the next '>'
+    (closed=True), or to the end of the text when there is no '>' (closed=False). Every '<input' before the same
+    '>' shares that tag's end, so only the first is yielded — it contains the later ones — which matches what the
+    old `<input\b[^>]*…` regexes could see while scanning each character only once."""
+    pos = 0
+    while m := _INPUT_OPEN.search(text, pos):
+        end = text.find(">", m.end())
+        if end == -1:
+            yield text[m.start():], False
+            return
+        yield text[m.start():end + 1], True
+        pos = end + 1
+
+
+def _has_password_input(text: str) -> bool:
+    return any(_PW_TYPE.search(tag) for tag, _closed in _input_tags(text))
 
 # Brand-prefixed card patterns (Visa/Mastercard/Amex/Discover) keep false positives low; Luhn confirms.
 _CC_RE = re.compile(r"(?<!\d)(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13}|6(?:011|5\d{2})\d{12})(?!\d)")
@@ -391,7 +417,7 @@ def check_response(url: str, resp: dict) -> list[dict]:
             "If the origin is computed per-request, a shared cache/CDN may store one origin's CORS response and serve "
             "it to another. Add 'Vary: Origin' (and mark such responses uncacheable) when the ACAO is dynamic.")
     srv = str(H.get("server", ""))
-    if re.search(r"\d+\.\d+", srv):
+    if re.search(r"\d\.\d", srv):
         add("Server version disclosure", _sev.default("server-version"), f"Server: {srv}")
     if H.get("x-powered-by"):
         add("Technology disclosure (X-Powered-By)", _sev.default("powered-by"), f"X-Powered-By: {H.get('x-powered-by')}")
@@ -527,7 +553,7 @@ def check_response(url: str, resp: dict) -> list[dict]:
             break
     if html:
         for form in re.findall(r"<form\b[^>]*>.*?</form>", text, re.I | re.S)[:40]:
-            if not re.search(r"method\s*=\s*['\"]?\s*post", form, re.I):
+            if not _FORM_POST.search(form):
                 continue   # only state-changing (POST) forms matter for CSRF
             token = re.search(r"<input\b[^>]*\b(?:csrf|token|authenticity|nonce|__requestverification)[^>]*>", form, re.I)
             if not token:
@@ -540,7 +566,7 @@ def check_response(url: str, resp: dict) -> list[dict]:
             am = re.search(r"<form\b[^>]*\baction\s*=\s*['\"]?(http://[^'\"\s>]+)", form, re.I)
             if not am:
                 continue
-            has_pw = bool(re.search(r"<input\b[^>]*type\s*=\s*['\"]?\s*password", form, re.I))
+            has_pw = _has_password_input(form)
             add("Form submits over plaintext HTTP", "high" if has_pw else "medium",
                 f"A <form> posts to an http:// URL ({am.group(1)[:120]}) — submitted data"
                 + (" including a password" if has_pw else "") + " is sent unencrypted and can be intercepted in "
@@ -557,8 +583,9 @@ def check_response(url: str, resp: dict) -> list[dict]:
                     f"Evidence: {a[:120]}")
                 break
     if html:
-        for inp in re.findall(r"<input\b[^>]*type\s*=\s*['\"]?\s*password[^>]*>", text, re.I)[:20]:
-            if not re.search(r"\bautocomplete\s*=\s*['\"]?\s*(?:off|new-password)\b", inp, re.I):
+        pw_inputs = (tag for tag, closed in _input_tags(text) if closed and _PW_TYPE.search(tag))
+        for inp in itertools.islice(pw_inputs, 20):
+            if not _AUTOCOMPLETE_OFF.search(inp):
                 add("Password field with autocomplete enabled", _sev.default("password-autocomplete"),
                     "A password input does not set autocomplete=\"off\"/\"new-password\", so the credential may be "
                     "cached by the browser (a risk on shared machines). Set an explicit autocomplete on sensitive "
@@ -583,7 +610,7 @@ def check_response(url: str, resp: dict) -> list[dict]:
                         f"An HTML comment contains a sensitive developer note (…{_ctx}…). Comments are visible to "
                         "every visitor and can leak internal paths, known security gaps or credentials. Strip "
                         "comments from production HTML.")
-    if (not https) and html and re.search(r"<input\b[^>]*type\s*=\s*['\"]?\s*password", text, re.I):
+    if (not https) and html and _has_password_input(text):
         add("Password field on a non-HTTPS page", "high",
             "A password input is served over plaintext HTTP — credentials entered here can be read or altered by "
             "anyone on the network path. Serve the page over HTTPS.")
