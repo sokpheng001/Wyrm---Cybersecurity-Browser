@@ -566,8 +566,8 @@ DOCS: dict[str, dict] = {
     # ------------------------------------------------------------------ FINDINGS
     "Findings": {
         "slug": "findings",
-        "summary": "The issues recorded in the current engagement, with AI explanations and report export as "
-                   "HTML, Markdown, JSON, CSV or SARIF.",
+        "summary": "The issues recorded in the current engagement, with AI explanations and a client-ready report "
+                   "export as PDF, HTML, Markdown, JSON, CSV or SARIF.",
         "needs": "An engagement. Findings belong to the engagement selected left of the address bar.",
         "steps": [
             "Record issues with <b>Add to findings</b> in Overview, Scanner, Audit or DOM Analysis, or "
@@ -578,12 +578,17 @@ DOCS: dict[str, dict] = {
             "remove it.",
             "Select a finding and click <b>Explain with AI</b> for a write-up: what it is (with CWE), why it "
             "fired, how to verify it safely, and how to fix it. Uses the model set in Settings → General → AI model.",
-            "Click <b>Export report…</b> and choose the format: <b>HTML report</b>, <b>Markdown</b>, <b>JSON</b>, "
-            "<b>CSV</b> or <b>SARIF</b> (for GitHub code scanning and CI).",
+            "Click <b>Export report…</b> and choose the format: <b>PDF report</b> (a one-click, client-ready "
+            "deliverable), <b>HTML report</b>, <b>Markdown</b>, <b>JSON</b>, <b>CSV</b> or <b>SARIF</b> (for "
+            "GitHub code scanning and CI).",
         ],
         "tips": [
-            "An HTML report opens in a new tab after export so you can check it.",
-            "Scanner findings include remediation guidance and references (OWASP, PortSwigger) in the HTML, "
+            "The PDF, HTML and Markdown reports lead with a confidential cover (engagement, assessment window, "
+            "classification), an executive summary with a risk statement and severity counts, scope, methodology "
+            "and a severity-rating key, then the findings.",
+            "An HTML report opens in a new tab after export so you can check it; a PDF is written straight to the "
+            "file you chose.",
+            "Scanner findings include remediation guidance and references (OWASP, PortSwigger) in the PDF, HTML, "
             "Markdown and JSON reports.",
             "<b>Explain with AI</b> refuses findings whose host is outside the engagement scope, so out-of-scope "
             "data is never sent to the AI provider.",

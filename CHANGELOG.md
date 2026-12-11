@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Client-ready reports.** Findings → **Export report…** now produces a one-click **PDF** (rendered by Wyrm —
+  no "open the HTML and print" step), alongside HTML, Markdown, JSON, CSV and SARIF. The PDF/HTML/Markdown
+  reports now lead with a confidential cover (engagement, assessment window, classification), an **executive
+  summary** with a risk statement and severity counts, scope, **methodology** and a **severity-rating key**,
+  then each finding with remediation and a point-in-time disclaimer.
 - **New hacker wallpapers.** Customize → Background adds live scenes drawn by Wyrm: **Terminal** (scrolling
   commands with a blinking cursor), **Circuit board** (PCB traces with travelling data pulses) and **CRT glitch**
   (a broken-monitor look) — all follow your team colour. They run offline and hold still while you scroll.

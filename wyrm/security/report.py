@@ -15,15 +15,71 @@ from .store import SEVERITIES, Engagement
 
 COLORS = {"critical": "#7b1fa2", "high": "#d93025", "medium": "#e8710a", "low": "#f9ab00", "info": "#5f6368"}
 
+# Plain-language rating key — every client report should define what each severity means.
+SEVERITY_DEFS = {
+    "critical": "Allows full compromise of the system or data with little effort; fix immediately.",
+    "high": "A serious weakness an attacker can exploit for significant impact; fix promptly.",
+    "medium": "A meaningful weakness, usually needing another factor or some effort to exploit; plan a fix.",
+    "low": "Limited impact or hard to exploit; address as part of routine hardening.",
+    "info": "No direct risk — an observation or hardening opportunity for defence in depth.",
+}
+
+METHODOLOGY = (
+    "Testing combined automated checks with manual review against the agreed scope. Findings were validated to "
+    "reduce false positives and rated by exploitability and impact. Severity ratings follow the key below. This "
+    "report reflects the state of the targets during the assessment window; later changes are not covered.")
+
+DISCLAIMER = (
+    "CONFIDENTIAL. This report is prepared for the authorised recipient and describes security weaknesses that "
+    "could aid an attacker; handle and distribute it accordingly. Testing was performed only against the scope "
+    "listed above, with authorisation. A security assessment is point-in-time and cannot prove the absence of all "
+    "vulnerabilities.")
+
+
+def _window(findings: list[dict]) -> str:
+    """Human assessment window from the findings' dates: 'from–to', a single date, or '' when none are dated."""
+    dates = sorted(f.get("created", "") for f in findings if f.get("created"))
+    if not dates:
+        return ""
+    return dates[0] if dates[0] == dates[-1] else f"{dates[0]} – {dates[-1]}"
+
+
+def _risk_line(counts: dict[str, int]) -> str:
+    """One-sentence executive risk statement derived from the severity counts."""
+    total = sum(counts.values())
+    if not total:
+        return "No findings were recorded for this engagement."
+    sev = [f"{counts[s]} {s}" for s in SEVERITIES if counts.get(s)]
+    phrase = ", ".join(sev[:-1]) + (" and " + sev[-1] if len(sev) > 1 else sev[0])
+    if counts.get("critical") or counts.get("high"):
+        tail = "Critical and high-risk items should be remediated promptly."
+    elif counts.get("medium") or counts.get("low"):
+        tail = "No critical or high-risk issues were identified; address the items below as part of hardening."
+    else:
+        tail = "No material security issues were identified."
+    noun = "finding" if total == 1 else "findings"
+    return f"This assessment recorded {total} {noun} ({phrase}). {tail}"
+
 
 def to_markdown(e: Engagement, findings: list[dict]) -> str:
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
-    lines = [f"# Security assessment: {e.name}", "",
-             f"*Generated {datetime.now():%Y-%m-%d %H:%M} with Wyrm · ByKh R&D Group · HackPi — Ethical Hackers Group*", "",
-             "## Scope", ""] + [f"- `{s}`" for s in e.scope] + ["", "## Summary", "",
+    window = _window(findings)
+    lines = ["# Security Assessment Report", "",
+             "**CONFIDENTIAL**", "",
+             f"| | |", "|---|---|",
+             f"| Engagement | {e.name} |",
+             f"| Assessment window | {window or 'Not recorded'} |",
+             f"| Report date | {datetime.now():%Y-%m-%d %H:%M} |",
+             "| Prepared by | Wyrm · ByKh R&D Group · HackPi — Ethical Hackers Group |",
+             "| Classification | Confidential |", "",
+             "## Executive summary", "", _risk_line(counts), "",
              "| Severity | Count |", "|---|---|"] + [f"| {s.title()} | {counts[s]} |" for s in SEVERITIES]
+    lines += ["", "## Scope", ""] + [f"- `{s}`" for s in e.scope] + [""] if e.scope else ["", "## Scope", "", "- Not specified", ""]
     if e.notes:
-        lines += ["", "## Notes", "", e.notes]
+        lines += ["## Notes", "", e.notes, ""]
+    lines += ["## Methodology", "", METHODOLOGY, "",
+              "## Severity ratings", "", "| Rating | Meaning |", "|---|---|"]
+    lines += [f"| {s.title()} | {SEVERITY_DEFS[s]} |" for s in SEVERITIES]
     lines += ["", "## Findings", ""]
     for i, f in enumerate(findings, 1):
         lines += [f"### {i}. {f['title']}", "", f"**Severity:** {f['severity'].title()}  ",
@@ -39,6 +95,10 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
                 lines += ["**References**", ""] + [f"- {r}" for r in refs] + [""]
         if f.get("screenshot"):
             lines += ["*(screenshot included in the HTML report)*", ""]
+    if not findings:
+        lines += ["_No findings recorded._", ""]
+    lines += ["---", "", f"_{DISCLAIMER}_", "",
+              "_Generated with Wyrm — the privacy & security browser by ByKh R&D Group._"]
     return "\n".join(lines)
 
 
@@ -167,19 +227,43 @@ def to_html(e: Engagement, findings: list[dict]) -> str:
             f"<section id='f{i}'><h3>{i}. {escape(f['title'])} "
             f"<span class='sev' style='background:{COLORS.get(f['severity'], '#555')}'>{f['severity'].title()}</span></h3>"
             f"<p class='meta'>{escape(f['url'] or '')} · {escape(f['created'] or '')}</p>{desc}{ev}{rem}{img}</section>")
-    scope = "".join(f"<li><code>{escape(s)}</code></li>" for s in e.scope)
-    notes = f"<h2>Notes</h2><p>{escape(e.notes)}</p>" if e.notes else ""
+    scope = "".join(f"<li><code>{escape(s)}</code></li>" for s in e.scope) or "<li>Not specified</li>"
+    notes = f"<h2>Notes</h2><p>{escape(e.notes).replace(chr(10), '<br>')}</p>" if e.notes else ""
+    window = _window(findings)
+    key_rows = "".join(
+        f"<tr><td><span class='sev' style='background:{COLORS[s]}'>{s.title()}</span></td>"
+        f"<td>{escape(SEVERITY_DEFS[s])}</td></tr>" for s in SEVERITIES)
+    meta_rows = (
+        f"<tr><th>Engagement</th><td>{escape(e.name)}</td></tr>"
+        f"<tr><th>Assessment window</th><td>{escape(window) or 'Not recorded'}</td></tr>"
+        f"<tr><th>Report date</th><td>{datetime.now():%Y-%m-%d %H:%M}</td></tr>"
+        "<tr><th>Prepared by</th><td>Wyrm · ByKh R&amp;D Group · HackPi — Ethical Hackers Group</td></tr>"
+        "<tr><th>Classification</th><td>Confidential</td></tr>")
     return f"""<!doctype html><html><head><meta charset='utf-8'><title>{escape(e.name)}: security report</title>
 <style>
 body{{font:15px/1.55 system-ui,'Segoe UI',sans-serif;color:#202124;max-width:900px;margin:40px auto;padding:0 20px}}
-h1{{margin-bottom:4px}} .meta{{color:#5f6368;font-size:13px}} code,pre{{font-family:Consolas,ui-monospace,monospace}}
+h1{{margin:0 0 4px}} h2{{margin-top:34px;border-bottom:2px solid #eef0f3;padding-bottom:4px}}
+.meta{{color:#5f6368;font-size:13px}} code,pre{{font-family:Consolas,ui-monospace,monospace}}
 pre{{background:#f6f8fa;border:1px solid #e1e4e8;border-radius:8px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap}}
 .chip,.sev{{display:inline-block;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-right:6px}}
-table{{border-collapse:collapse;width:100%}} td,th{{border-bottom:1px solid #eee;padding:8px;text-align:left}}
-section{{border-top:1px solid #eee;margin-top:28px;padding-top:8px}} img{{max-width:100%;border:1px solid #ddd;border-radius:8px}}
+table{{border-collapse:collapse;width:100%}} td,th{{border-bottom:1px solid #eee;padding:8px;text-align:left;vertical-align:top}}
+.kv th{{width:170px;color:#5f6368;font-weight:600}}
+section{{border-top:1px solid #eee;margin-top:28px;padding-top:8px;page-break-inside:avoid}} img{{max-width:100%;border:1px solid #ddd;border-radius:8px}}
+.tag{{display:inline-block;background:#d93025;color:#fff;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.04em}}
+.lead{{font-size:16px;line-height:1.6}} .foot{{margin-top:40px;border-top:1px solid #eee;padding-top:12px;color:#5f6368;font-size:12px}}
+@media print{{body{{margin:0;max-width:none}} a{{color:inherit;text-decoration:none}}}}
 </style></head><body>
-<h1>Security assessment: {escape(e.name)}</h1>
-<p class='meta'>Generated {datetime.now():%Y-%m-%d %H:%M} with Wyrm · ByKh R&amp;D Group · HackPi — Ethical Hackers Group</p>
-<h2>Summary</h2><p>{chips}</p><table><tr><th>#</th><th>Finding</th><th>Severity</th></tr>{rows}</table>
-<h2>Scope</h2><ul>{scope}</ul>{notes}<h2>Findings</h2>{''.join(body) or '<p>No findings recorded.</p>'}
+<p><span class='tag'>CONFIDENTIAL</span></p>
+<h1>Security Assessment Report</h1>
+<p class='meta'>{escape(e.name)}</p>
+<table class='kv'>{meta_rows}</table>
+<h2>Executive summary</h2>
+<p class='lead'>{escape(_risk_line(counts))}</p>
+<p>{chips}</p>
+<h2>Scope</h2><ul>{scope}</ul>{notes}
+<h2>Methodology</h2><p>{escape(METHODOLOGY)}</p>
+<h2>Severity ratings</h2><table class='kv'><tr><th>Rating</th><th>Meaning</th></tr>{key_rows}</table>
+<h2>Findings overview</h2><table><tr><th>#</th><th>Finding</th><th>Severity</th></tr>{rows or "<tr><td colspan='3'>No findings recorded.</td></tr>"}</table>
+<h2>Findings detail</h2>{''.join(body) or '<p>No findings recorded.</p>'}
+<p class='foot'>{escape(DISCLAIMER)}<br>Generated with Wyrm — the privacy &amp; security browser by ByKh R&amp;D Group.</p>
 </body></html>"""

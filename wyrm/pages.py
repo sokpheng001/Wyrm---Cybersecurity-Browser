@@ -1687,7 +1687,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>API &amp; WebSocket</b></td><td>Opt-in capture of fetch/XHR calls and WebSocket messages from the pages you browse — no proxy needed (read-only).</td></tr>
 <tr><td><b>OOB Interactions</b></td><td>A Collaborator-style callback listener to confirm blind vulnerabilities (SSRF, blind XSS).</td></tr>
 <tr><td><b>Add-ons</b></td><td>Install Python plugins that extend Wyrm — rewrite traffic, add their own tab, file findings (see ADDONS.md).</td></tr>
-<tr><td><b>Findings</b></td><td>Your notes and issues; export a report as HTML or Markdown.</td></tr>
+<tr><td><b>Findings</b></td><td>Your notes and issues; export a client-ready report as PDF, HTML, Markdown, JSON, CSV or SARIF.</td></tr>
 </table>
 <p>Step-by-step instructions for every tool are below on this page (also the <b>?  How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
 <p><b>Proxy</b>, <b>WebSocket</b>, <b>Workflows</b> and <b>Session / auth</b> need the intercepting proxy turned on:
@@ -1703,8 +1703,10 @@ test, open the target in a new tab after switching. To add the site you're on to
 <i>Add this site to engagement scope</i> in the command palette ({k(mod, "K")}) — with no engagement yet, it opens
 <b>New engagement</b> with the site already filled in.</p>
 <p>Add a finding for the current page with the flag button ({k(mod, sh, "F")}). In <b>Findings</b>, select one and
-click <b>Explain with AI</b> for a what/why/verify/fix write-up, or <b>Export report…</b> as HTML, Markdown, JSON,
-CSV or SARIF. Switch back to <b>Personal</b> for normal browsing.</p>
+click <b>Explain with AI</b> for a what/why/verify/fix write-up, or <b>Export report…</b> as a client-ready
+<b>PDF</b> (one click) or as HTML, Markdown, JSON, CSV or SARIF. The PDF/HTML/Markdown reports open with a
+confidential cover, an executive summary, scope, methodology and a severity-rating key, then each finding with
+remediation. Switch back to <b>Personal</b> for normal browsing.</p>
 <div class='note warn'><b>Only test systems you own or have explicit written permission to test.</b> Wyrm deliberately has
 no unthrottled fuzzing, brute-forcing, credential stuffing or automated exploitation.</div>"""),
         ("modes", "Red team / Blue team, themes", """

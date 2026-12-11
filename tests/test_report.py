@@ -6,6 +6,8 @@
 """Engagement report export: HTML/Markdown/CSV smoke tests, and the SARIF 2.1.0 export in detail."""
 import json
 
+import pytest
+
 from wyrm.security import report
 from wyrm.security.store import Engagement
 
@@ -25,6 +27,35 @@ def test_text_exports_do_not_crash_and_mention_findings():
         out = fn(ENG, FINDINGS)
         assert isinstance(out, str)
         assert "Reflected XSS" in out
+
+
+def test_report_is_client_ready_with_cover_summary_and_rating_key():
+    for fn in (report.to_html, report.to_markdown):
+        out = fn(ENG, FINDINGS)
+        assert "CONFIDENTIAL" in out                       # classification on the cover
+        assert "Executive summary" in out
+        assert "Methodology" in out
+        assert "Severity rating" in out                     # the rating key (defines each level)
+        assert "point-in-time" in out                       # the disclaimer
+        # the executive risk line summarises the counts (2 high, 1 low here)
+        assert "2 high" in out and "1 low" in out
+        # the assessment window is derived from the findings' dates
+        assert "2026-12-01" in out
+
+
+def test_risk_line_handles_empty_and_clean_results():
+    assert "No findings" in report._risk_line({s: 0 for s in report.SEVERITIES})
+    clean = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 2}
+    line = report._risk_line(clean)
+    assert "2 info" in line and "No material security issues" in line
+    # singular grammar for a single finding
+    assert "1 finding (" in report._risk_line({"critical": 0, "high": 1, "medium": 0, "low": 0, "info": 0})
+
+
+def test_window_from_finding_dates():
+    assert report._window([]) == ""
+    assert report._window([{"created": "2026-12-05"}]) == "2026-12-05"
+    assert report._window(FINDINGS) == "2026-12-01"   # all three share the same date
 
 
 def test_remediation_included_when_finding_has_check_key():
@@ -90,3 +121,26 @@ def test_sarif_empty_findings_is_still_valid():
     doc = json.loads(report.to_sarif(ENG, []))
     assert doc["runs"][0]["results"] == []
     assert doc["runs"][0]["tool"]["driver"]["rules"] == []
+
+
+def test_pdf_export_writes_a_valid_pdf(tmp_path):
+    """The one-click PDF export renders the HTML report to a real PDF file off-screen."""
+    pytest.importorskip("PySide6.QtWebEngineCore")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    from wyrm.ui.pdfexport import html_to_pdf
+
+    app = QApplication.instance() or QApplication([])
+    out = tmp_path / "r.pdf"
+    result = {}
+
+    def done(ok, info):
+        result["ok"], result["info"] = ok, info
+        app.quit()
+
+    html_to_pdf(report.to_html(ENG, FINDINGS), str(out), done)
+    QTimer.singleShot(30000, app.quit)   # safety net so the test can't hang
+    app.exec()
+
+    assert result.get("ok") is True, result
+    assert out.exists() and out.read_bytes()[:5] == b"%PDF-"

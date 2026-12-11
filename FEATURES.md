@@ -279,9 +279,11 @@ Every finding carries severity, evidence, remediation guidance and references.
 
 ### Reporting
 
-- **Findings → report** — export **HTML, Markdown, JSON, CSV**, or **SARIF 2.1.0** (for GitHub code scanning / CI).
-  Scanner findings carry **remediation guidance &amp; references** (OWASP/PortSwigger) in the HTML, Markdown and JSON
-  reports.
+- **Findings → report** — export a **client-ready PDF** (one click, rendered by Wyrm), or **HTML, Markdown, JSON,
+  CSV**, or **SARIF 2.1.0** (for GitHub code scanning / CI). The PDF/HTML/Markdown reports lead with a
+  confidential cover (engagement, assessment window, classification), an **executive summary** with a risk
+  statement and severity counts, scope, **methodology**, a **severity-rating key**, then the findings — each with
+  **remediation guidance &amp; references** (OWASP/PortSwigger) and a point-in-time disclaimer.
 - **Security Search** (default engine) — CVE/CWE/IP/domain/hash intel, ranked by real-world risk
   (CISA KEV → EPSS → CVSS), with recon and bug-bounty pivots.
 

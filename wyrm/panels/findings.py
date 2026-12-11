@@ -145,11 +145,22 @@ class FindingsTab(QWidget):
         rows = self.win.store.findings(eng.id)
         safe = "".join(c if c.isalnum() else "_" for c in eng.name)
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.html",
-            "HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv);;SARIF (*.sarif)")
+            self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.pdf",
+            "PDF report (*.pdf);;HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv);;SARIF (*.sarif)")
         if not path:
             return
         low = path.lower()
+        if low.endswith(".pdf"):   # client-ready deliverable, rendered off-screen by QtWebEngine (async)
+            from ..ui.pdfexport import html_to_pdf
+            self.win.toast("Rendering PDF report…")
+
+            def done(ok, info):
+                if ok:
+                    self.win.toast(f"Report saved: {info}")
+                else:
+                    QMessageBox.warning(self, "Export report", f"Could not render the PDF: {info}")
+            html_to_pdf(report.to_html(eng, rows), path, done)
+            return
         if low.endswith(".md"):
             text = report.to_markdown(eng, rows)
         elif low.endswith(".sarif"):
