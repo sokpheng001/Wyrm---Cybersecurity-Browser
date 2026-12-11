@@ -35,7 +35,6 @@ def _get(url, headers=None, proxies=None, verify=True):
 
 def cors_test(url: str, proxies=None, verify=True) -> dict:
     host = urlparse(url).hostname or ""
-    scheme = urlparse(url).scheme or "https"
     probes = [  # (label, Origin, severity if trusted)
         ("Arbitrary origin reflected", "https://wyrm-cors-test.example", "high"),
         ("'null' origin trusted (sandboxed iframes, data: URLs)", "null", "high"),

@@ -464,7 +464,7 @@ def detect_from_page(html: str, headers: dict, page_url: str, should_stop=None) 
             self.wfile.write(body)
 
         def log_message(self, *a):
-            pass
+            pass  # silence http.server's per-request stderr logging
 
         def version_string(self):  # pass on the site's own Server header, not "BaseHTTP/... Python/3.x"
             return server_hdr

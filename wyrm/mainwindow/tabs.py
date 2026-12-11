@@ -419,7 +419,6 @@ class TabsMixin:
         'combine all my windows into one' gesture."""
         for other in self._merge_targets():
             for j in range(other.tabbar.count() - 1, -1, -1):   # high → low so indices stay valid
-                view = other.tabbar.tabData(j)
                 title = other.tabbar.tabText(j)
                 v = other._detach_tab(j)
                 if v is not None:
@@ -592,7 +591,7 @@ class TabsMixin:
         try:
             sm = self.security.sitemap
             sm.note_status(info.url().toString(), info.httpStatusCode())
-        except Exception:  # noqa: BLE001 - older Qt without httpStatusCode, or panel not built yet
+        except Exception:  # noqa: BLE001  # older Qt without httpStatusCode, or panel not built yet
             pass
 
     def _sitemap_links(self, view):
@@ -677,7 +676,7 @@ class TabsMixin:
             self._refresh_home_pages()  # offline: hide the news section
 
     def _retry_failed(self):
-        for view, url in list(self._failed.items()):
+        for view, url in list(self._failed.items()):  # NOSONAR - snapshot copy: the collection can change while we loop
             view.setUrl(url)
 
     def _on_load_finished(self, view, ok):

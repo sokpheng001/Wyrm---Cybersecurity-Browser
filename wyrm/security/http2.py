@@ -212,6 +212,6 @@ class Http2Handler:
         """Connection is closing: wake any blocked senders and let workers finish briefly."""
         with self._lock:
             self._win.notify_all()
-        for t in list(self._workers):
+        for t in list(self._workers):  # NOSONAR - snapshot copy: the collection can change while we loop
             if t is not threading.current_thread():
                 t.join(timeout=2)

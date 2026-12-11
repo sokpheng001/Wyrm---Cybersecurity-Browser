@@ -8,7 +8,7 @@
 // finds links to papers (arXiv / DOI), highlights the ones in the reader's history,
 // and returns the list of papers this page links to.
 (function (known) {
-  const AX = /arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z\-]+(?:\.[A-Z]{2})?\/\d{7}))/i;
+  const AX = /arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))/i;
   const DOI = /(10\.\d{4,9}\/[^\s"'<>?#&]+)/i;
 
   function keyOf(href) {
@@ -18,7 +18,7 @@
     if (m) return "arxiv:" + m[1];
     m = h.match(DOI);
     if (m) {
-      let d = m[1].toLowerCase().replace(/[.,;)\/]+$/, "").replace(/\/(full|pdf|abstract|epdf|meta)$/, "");
+      let d = m[1].toLowerCase().replace(/[.,;)/]+$/, "").replace(/\/(full|pdf|abstract|epdf|meta)$/, "");
       if (d.startsWith("10.48550/arxiv.")) return "arxiv:" + d.slice(15);
       return "doi:" + d;
     }

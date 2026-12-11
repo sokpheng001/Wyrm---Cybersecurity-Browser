@@ -130,7 +130,7 @@ class McpServer:
             return {"jsonrpc": "2.0", "id": mid, "result": fn(params)}
         except _ParamError as e:
             return _error(mid, INVALID_PARAMS, str(e))
-        except Exception as e:  # noqa: BLE001 - never kill the transport
+        except Exception as e:  # noqa: BLE001  # never kill the transport
             return _error(mid, INTERNAL_ERROR, f"{type(e).__name__}: {e}")
 
     def _initialize(self, p):
@@ -166,17 +166,16 @@ class McpServer:
             if not self.tier_allowed(tool.tier):
                 raise ToolError("Active testing tools are turned off. The tester can enable them in Wyrm → "
                                 "Settings → AI agents (MCP) → 'Allow active testing tools'.")
-            if tool.tier == "active":
-                if self.active_used >= self.active_budget:
-                    raise ToolError(f"The session budget of {self.active_budget} AI-composed requests is used up. "
-                                    "Restart Wyrm to reset it.")
+            if tool.tier == "active" and self.active_used >= self.active_budget:
+                raise ToolError(f"The session budget of {self.active_budget} AI-composed requests is used up. "
+                                "Restart Wyrm to reset it.")
             result = tool.handler(self, args)
             entry["outcome"] = "ok"
             return {"content": [{"type": "text", "text": _as_text(result)}], "isError": False}
         except ToolError as e:
             entry["outcome"] = f"refused: {e}"
             return {"content": [{"type": "text", "text": str(e)}], "isError": True}
-        except Exception as e:  # noqa: BLE001 - surface to the model, keep serving
+        except Exception as e:  # noqa: BLE001  # surface to the model, keep serving
             entry["outcome"] = f"error: {type(e).__name__}: {e}"
             entry["trace"] = traceback.format_exc(limit=3)[-600:]
             return {"content": [{"type": "text", "text": f"Tool failed: {type(e).__name__}: {e}"}], "isError": True}

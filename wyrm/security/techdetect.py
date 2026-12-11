@@ -322,7 +322,7 @@ def analyze(fp: Fingerprints, ev: dict, headers: dict | None = None) -> list[dic
     changed = True
     while changed:
         changed = False
-        for name in list(found):
+        for name in list(found):  # NOSONAR - snapshot copy: the collection can change while we loop
             for imp in _as_list((fp.apps.get(name) or {}).get("implies")):
                 target = imp.split("\\;")[0]
                 if target in fp.apps and target not in found:

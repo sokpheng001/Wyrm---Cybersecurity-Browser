@@ -381,7 +381,7 @@ def _req_from(srv, a) -> dict:
     if a.get("flow_id") is not None:
         fl = _flow(srv, a["flow_id"])
         req = {"method": fl.get("method", "GET"), "url": fl.get("url", ""),
-               "headers": {k: v for k, v in (fl.get("req_headers") or [])}, "body": _text(fl.get("req_body"))}
+               "headers": dict(fl.get("req_headers") or []), "body": _text(fl.get("req_body"))}
     else:
         req = {"method": "GET", "url": "", "headers": {}, "body": ""}
     for k in ("method", "url", "body"):

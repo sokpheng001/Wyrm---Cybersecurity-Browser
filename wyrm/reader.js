@@ -10,8 +10,8 @@
             || document.querySelector("[role=main]");
   if (!art) {                       // no semantic container: pick the densest block of paragraphs
     var best = null, bestScore = 0, cands = document.querySelectorAll("div,section");
-    for (var i = 0; i < cands.length; i++) {
-      var c = cands[i], ps = c.querySelectorAll("p").length;
+    for (var c of cands) {
+      var ps = c.querySelectorAll("p").length;
       if (ps < 2) continue;
       var score = textLen(c) * Math.min(ps, 30);
       if (score > bestScore) { bestScore = score; best = c; }
@@ -20,12 +20,12 @@
   }
   if (!art || textLen(art) < 200) return "none";
 
-  var title = ((document.querySelector("h1") || {}).innerText || document.title || "").trim();
+  var title = (document.querySelector("h1")?.innerText || document.title || "").trim();
   var clone = art.cloneNode(true);
   clone.querySelectorAll("script,style,noscript,iframe,form,button,input,select,textarea,nav,aside,"
     + "header,footer,svg,video,audio,[role=navigation],[aria-hidden=true]").forEach(function (n) { n.remove(); });
   clone.querySelectorAll("*").forEach(function (n) {
-    var s = (((n.className && n.className.toString ? n.className.toString() : "") + " " + (n.id || "")).toLowerCase());
+    var s = (((n.className?.toString ? n.className.toString() : "") + " " + (n.id || "")).toLowerCase());
     if (/\b(ad|ads|advert|share|social|comment|promo|sidebar|related|newsletter|cookie|popup|subscribe)\b/.test(s))
       n.remove();
   });
@@ -34,7 +34,7 @@
     im.removeAttribute("onerror"); im.removeAttribute("onload");
   });
 
-  var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  var dark = !!window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   var ov = document.createElement("div"); ov.id = ID;
   ov.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;overflow:auto;"
     + "background:" + (dark ? "#16161a" : "#faf9f7") + ";color:" + (dark ? "#e8e8ea" : "#1a1a1a")
@@ -51,7 +51,7 @@
 
   var wrap = document.createElement("div");
   function applyFs() { wrap.style.fontSize = fs + "px"; try { localStorage.setItem("wyrm.reader.fs", fs); } catch (e) {} }
-  try { var saved = parseInt(localStorage.getItem("wyrm.reader.fs"), 10); if (saved >= 13 && saved <= 30) fs = saved; } catch (e) {}
+  try { var saved = Number.parseInt(localStorage.getItem("wyrm.reader.fs"), 10); if (saved >= 13 && saved <= 30) fs = saved; } catch (e) { /* storage blocked (private mode / sandboxed page): keep the default size */ }
   smaller.onclick = function () { fs = Math.max(13, fs - 1); applyFs(); };
   bigger.onclick = function () { fs = Math.min(30, fs + 1); applyFs(); };
   bar.appendChild(smaller); bar.appendChild(bigger); bar.appendChild(close);

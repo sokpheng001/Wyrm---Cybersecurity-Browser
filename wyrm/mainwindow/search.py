@@ -40,7 +40,7 @@ class SearchMixin:
                     j = self.engine_box.findData(key)
                     if ic is not None and j >= 0:
                         self.engine_box.setItemIcon(j, ic)
-                self.runner.run(lambda h=e.home: favicons.fetch(h, px, verify), done)
+                self.runner.run(lambda h=e.home, px=px, verify=verify: favicons.fetch(h, px, verify), done)
 
     def _engine_changed(self):
         self.settings.setValue("search/engine", self.engine_box.currentData())

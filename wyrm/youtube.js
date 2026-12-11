@@ -33,12 +33,12 @@
   window.fetch = async function (...args) {
     const res = await origFetch.apply(this, args);
     try {
-      const u = (args[0] && args[0].url) || String(args[0]);
+      const u = args[0]?.url || String(args[0]);
       if (/\/youtubei\/v1\/(player|next|browse)/.test(u)) {
         const data = strip(await res.clone().json());
         return new Response(JSON.stringify(data), { status: res.status, statusText: res.statusText, headers: res.headers });
       }
-    } catch (e) {}
+    } catch (e) { /* not JSON or blocked: hand YouTube the original response */ }
     return res;
   };
   // fallback: if an ad still plays, mute it, jump to its end and press skip
@@ -46,7 +46,7 @@
     const p = document.querySelector(".html5-video-player");
     if (p && p.classList.contains("ad-showing")) {
       const v = p.querySelector("video");
-      if (v && isFinite(v.duration)) { v.muted = true; v.currentTime = v.duration; }
+      if (v && Number.isFinite(v.duration)) { v.muted = true; v.currentTime = v.duration; }
       document.querySelectorAll(".ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button").forEach((b) => b.click());
       window.__hbYtCount++;
     }

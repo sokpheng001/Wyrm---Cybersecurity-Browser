@@ -58,7 +58,7 @@ def main(argv=None) -> int:
         except urllib.error.HTTPError as e:
             body = _err(msg, f"Wyrm refused the request (HTTP {e.code})" +
                         (": wrong token — copy it from Settings → AI agents (MCP)" if e.code == 401 else ""))
-        except (urllib.error.URLError, OSError) as e:
+        except OSError as e:  # includes urllib.error.URLError
             body = _err(msg, f"Can't reach Wyrm at {url} ({e}). Is Wyrm open with Settings → AI agents (MCP) on?")
         if body:
             out.write(body.decode("utf-8") if isinstance(body, bytes) else body)

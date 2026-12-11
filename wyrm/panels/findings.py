@@ -144,7 +144,7 @@ class FindingsTab(QWidget):
         eng = self.win.engagement
         rows = self.win.store.findings(eng.id)
         safe = "".join(c if c.isalnum() else "_" for c in eng.name)
-        path, flt = QFileDialog.getSaveFileName(
+        path, _ = QFileDialog.getSaveFileName(
             self, "Export report", f"{safe}_report_{datetime.now():%Y%m%d}.html",
             "HTML report (*.html);;Markdown (*.md);;JSON (*.json);;CSV (*.csv);;SARIF (*.sarif)")
         if not path:

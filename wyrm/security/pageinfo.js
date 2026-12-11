@@ -49,12 +49,12 @@
   try { if (window.jQuery && jQuery.fn) g.jquery = jQuery.fn.jquery; } catch (e) {}
   try { if (window.React && React.version) g.react = React.version; } catch (e) {}
   try { if (window.angular && angular.version) g.angularjs = angular.version.full; } catch (e) {}
-  try { const ng = document.querySelector("[ng-version]"); if (ng) g.angular = ng.getAttribute("ng-version"); } catch (e) {}
+  try { const ng = document.querySelector("[ng-version]"); if (ng) g.angular = ng.getAttribute("ng-version"); } catch (e) { /* page globals can throw: skip */ }
   try { if (window.Vue && Vue.version) g.vue = Vue.version; } catch (e) {}
   try { if (window._ && _.VERSION) g.lodash = _.VERSION; } catch (e) {}
   try { if (window.moment && moment.version) g.moment = moment.version; } catch (e) {}
   try { if (window.bootstrap && bootstrap.Tooltip) g.bootstrap = bootstrap.Tooltip.VERSION; } catch (e) {}
-  try { if (window.jQuery && jQuery.fn && jQuery.fn.tooltip && jQuery.fn.tooltip.Constructor) g.bootstrap = g.bootstrap || jQuery.fn.tooltip.Constructor.VERSION; } catch (e) {}
+  try { const tc = window.jQuery?.fn?.tooltip?.Constructor; if (tc) g.bootstrap = g.bootstrap || tc.VERSION; } catch (e) { /* page globals can throw: skip */ }
   try { if (window.DOMPurify && DOMPurify.version) g.dompurify = DOMPurify.version; } catch (e) {}
   try { if (window.Handlebars && Handlebars.VERSION) g.handlebars = Handlebars.VERSION; } catch (e) {}
   if (window.__NEXT_DATA__) g["next.js"] = "";
@@ -75,9 +75,9 @@
   r.postMessageListeners = pm;
   r.postMessageOnmessage = typeof window.onmessage === "function";
   r.postMessage = r.postMessageOnmessage || (pm || 0) > 0;
-  const enc = (tools && tools.stringify) || JSON.stringify;
-  const keys = (tools && tools.keys) || Object.keys;
-  const isArr = (tools && tools.isArray) || Array.isArray;
+  const enc = tools?.stringify || JSON.stringify;
+  const keys = tools?.keys || Object.keys;
+  const isArr = tools?.isArray || Array.isArray;
   function dump(v, depth) {
     if (v === null || typeof v !== "object") { const s = enc(v); return s === undefined ? "null" : s; }
     if (depth > 6) return "null";

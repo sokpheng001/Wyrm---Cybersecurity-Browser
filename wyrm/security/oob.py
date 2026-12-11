@@ -45,7 +45,7 @@ class _Handler(BaseHTTPRequestHandler):
             "method": self.command,
             "path": self.path,
             "ua": self.headers.get("User-Agent", ""),
-            "headers": {k: v for k, v in self.headers.items()},
+            "headers": dict(self.headers.items()),
             "body": body.decode("utf-8", "replace")[:2000],
         }
         self.server.on_hit(hit)
@@ -61,7 +61,7 @@ class _Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_HEAD = do_OPTIONS = do_DELETE = _record
 
     def log_message(self, *a):
-        pass
+        pass  # silence http.server's per-request stderr logging
 
 
 class InteractionServer:

@@ -139,7 +139,7 @@ def _keyring():
         if isinstance(kr, fail.Keyring) or getattr(kr, "priority", 0) <= 0:
             return None
         return keyring
-    except Exception:  # noqa: BLE001 — import errors, broken D-Bus, locked keychain probe, …
+    except Exception:  # noqa: BLE001  # import errors, broken D-Bus, locked keychain probe, …
         return None
 
 
@@ -212,7 +212,7 @@ def migrate(settings) -> list[str]:
                 _mark(settings, key, True)
             _remove_setting(settings, key)
             moved.append(key)
-        except Exception:  # noqa: BLE001 — leave it where it is rather than lose the user's key
+        except Exception:  # noqa: BLE001  # leave it where it is rather than lose the user's key
             pass
     return moved
 
@@ -261,7 +261,7 @@ def set(settings, key: str, plaintext: str) -> None:
     else:
         try:
             kr.delete_password(SERVICE, account)
-        except Exception:  # noqa: BLE001 — nothing stored
+        except Exception:  # noqa: BLE001  # nothing stored
             pass
         _session.pop(key, None)
     _cache[key] = plaintext

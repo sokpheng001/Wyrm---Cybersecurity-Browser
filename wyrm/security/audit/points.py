@@ -97,7 +97,7 @@ def insertion_points(method: str, url: str, headers: dict, body) -> list[tuple]:
                 np = list(pairs)
                 np[i] = (np[i][0], payload)
                 h = dict(headers)
-                for hk in list(h):
+                for hk in list(h):  # NOSONAR - snapshot copy: the collection can change while we loop
                     if hk.lower() == "cookie":
                         h[hk] = "; ".join(f"{a}={b}" for a, b in np)
                 return url, h, body

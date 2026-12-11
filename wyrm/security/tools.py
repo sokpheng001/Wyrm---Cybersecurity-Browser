@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import html
 import json
@@ -117,7 +116,7 @@ def jwt_forge_none(token: str) -> str:
     try:
         pad = parts[1] + "=" * (-len(parts[1]) % 4)
         payload = json.loads(base64.urlsafe_b64decode(pad))
-    except (binascii.Error, ValueError, UnicodeDecodeError):
+    except ValueError:  # includes binascii.Error, UnicodeDecodeError
         return "[error] payload is not valid base64url JSON"
     h = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
     p = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
@@ -189,7 +188,7 @@ def _idn_decode(s: str) -> str:
         if label.lower().startswith("xn--"):
             try:
                 out.append(label[4:].encode("ascii").decode("punycode"))
-            except (UnicodeError, binascii.Error, ValueError):
+            except ValueError:  # includes UnicodeError, binascii.Error
                 out.append(label)
         else:
             out.append(label)
@@ -268,7 +267,7 @@ TRANSFORMS = {
 def transform(name: str, s: str) -> str:
     try:
         return TRANSFORMS[name](s)
-    except (binascii.Error, ValueError, UnicodeDecodeError, zlib.error, OSError, EOFError, LookupError) as e:
+    except (ValueError, zlib.error, OSError, EOFError, LookupError) as e:
         return f"[error] {e}"
 
 
@@ -281,7 +280,7 @@ def _looks_like_jwt(s: str) -> bool:
         return False
     try:
         header, payload = json.loads(_b64d(parts[0])), json.loads(_b64d(parts[1]))
-    except (ValueError, binascii.Error):
+    except ValueError:  # includes binascii.Error
         return False
     return isinstance(header, dict) and ("alg" in header or "typ" in header) and isinstance(payload, (dict, list))
 
@@ -306,7 +305,7 @@ def smart_decode(s: str, max_steps: int = 6) -> list[tuple[str, str]]:
                         dec = _as_text(_bounded_decompress(raw, 16 + zlib.MAX_WBITS))
                         if not dec.startswith("hex:"):
                             nxt = ("Gzip decompress", dec)
-                except (binascii.Error, OSError, EOFError, zlib.error, ValueError):
+                except (OSError, EOFError, zlib.error, ValueError):
                     pass
         elif re.search(r"&(#\d+|#x[0-9a-f]+|[a-z]+);", cur, re.I):
             nxt = ("HTML entity decode", html.unescape(cur))
@@ -379,7 +378,7 @@ def jwt_weak_secret(token: str, words=None):
         return None
     try:
         header = json.loads(_b64d(parts[0]))
-    except (ValueError, binascii.Error):
+    except ValueError:  # includes binascii.Error
         return None
     algo = _JWT_HS.get(str(header.get("alg", "")).upper())
     if not algo:
@@ -387,7 +386,7 @@ def jwt_weak_secret(token: str, words=None):
     signing_input = f"{parts[0]}.{parts[1]}".encode()
     try:
         want = base64.urlsafe_b64decode(parts[2] + "=" * (-len(parts[2]) % 4))
-    except (binascii.Error, ValueError):
+    except ValueError:  # includes binascii.Error
         return None
     seen = set()
     for w in _COMMON_JWT_SECRETS + list(words or []):

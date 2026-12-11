@@ -104,7 +104,7 @@ class WsTab(QWidget):
         if active:
             mitm.ACTIVE.on_ws = lambda fr: self._frame.emit(fr)
             mitm.ACTIVE.edit_ws = self._edit_ws
-            for fr in list(mitm.ACTIVE.ws_flows):
+            for fr in list(mitm.ACTIVE.ws_flows):  # NOSONAR - snapshot copy: the collection can change while we loop
                 self._on_frame(fr)
 
     # ------------------------------------------------------------ interception (worker thread)

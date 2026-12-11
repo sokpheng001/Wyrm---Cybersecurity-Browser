@@ -58,7 +58,7 @@ class CertAuthority:
                 key = serialization.load_pem_private_key(self._read_ca_key(), password=None)
                 if cert.not_valid_after_utc > _utcnow():   # still valid — reuse it
                     return cert, key
-            except Exception:  # noqa: BLE001 - regenerate on any problem (corrupt, expired, undecryptable)
+            except Exception:  # noqa: BLE001  # regenerate on any problem (corrupt, expired, undecryptable)
                 pass
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         name = x509.Name([
@@ -176,7 +176,7 @@ def _restrict_acl(path: Path, is_dir: bool) -> None:
                            capture_output=True, timeout=15, creationflags=0x08000000)
         else:
             os.chmod(path, 0o700 if is_dir else 0o600)
-    except Exception:  # noqa: BLE001 - hardening is best-effort; never block startup
+    except Exception:  # noqa: BLE001  # hardening is best-effort; never block startup
         pass
 
 
@@ -214,7 +214,7 @@ def start_if_enabled(data_dir: Path):
         port = proxy.start(0)
         ACTIVE = proxy
         return [f"--proxy-server=127.0.0.1:{port}", "--proxy-bypass-list=<-loopback>"]
-    except Exception:  # noqa: BLE001 - never block startup over the proxy
+    except Exception:  # noqa: BLE001  # never block startup over the proxy
         ACTIVE = None
         return []
 
@@ -519,7 +519,7 @@ class MitmProxy:
                 conn.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
                 try:
                     tls = self.ca.context_for(host, self.http2).wrap_socket(conn, server_side=True)
-                except (ssl.SSLError, OSError):
+                except OSError:  # includes ssl.SSLError
                     return
                 if self.http2 and tls.selected_alpn_protocol() == "h2":
                     self._serve_h2(tls, host)
@@ -527,7 +527,7 @@ class MitmProxy:
                     self._serve_tls(tls, host)
             else:
                 self._serve_plain(conn, first, header_lines, leftover)
-        except Exception:  # noqa: BLE001 - never let one connection crash the proxy
+        except Exception:  # noqa: BLE001  # never let one connection crash the proxy
             pass
         finally:
             try:
@@ -565,7 +565,7 @@ class MitmProxy:
         from . import http2
         try:
             http2.Http2Handler(tls, host, self._fetch, lambda: self._stop).run()
-        except Exception:  # noqa: BLE001 - never let one connection crash the proxy
+        except Exception:  # noqa: BLE001  # never let one connection crash the proxy
             pass
 
     def _serve_plain(self, conn, first, header_lines, leftover):
@@ -653,7 +653,7 @@ class MitmProxy:
         fwd = [(k, v) for k, v in headers if k.lower() not in ("proxy-connection", "connection")]
         try:
             status, reason, rheaders, rbody = self._upstream_request(scheme, host, port, method, path, body, fwd)
-        except Exception as e:  # noqa: BLE001 - upstream failure
+        except Exception as e:  # noqa: BLE001  # upstream failure
             return {"error": str(e)}
         flow = {"time": time.strftime("%H:%M:%S"), "ts": started, "method": method, "scheme": scheme, "host": host,
                 "path": path, "url": f"{scheme}://{host}{path}", "status": status, "reason": reason,

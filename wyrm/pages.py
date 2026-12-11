@@ -870,8 +870,8 @@ def render_home(ctx: dict) -> str:
         wx_html = (f"<div class='wx'>{icon}{big}<span class='wxside'>{side}</span></div>" if (big or side) else "")
     elif ctx.get("weather_loading") and (wx_on or loc_on):
         # weather/location is still being fetched — show a shimmering skeleton instead of empty space
-        bars = ((f"<span class='skw' style='width:20px'></span>" if wx_on else "")
-                + (f"<span class='skw' style='width:84px'></span>" if loc_on else ""))
+        bars = (("<span class='skw' style='width:20px'></span>" if wx_on else "")
+                + ("<span class='skw' style='width:84px'></span>" if loc_on else ""))
         wx_html = (f"<div class='wx wxskel' aria-busy='true' title='Loading weather…'>{bars}</div>")
     infobar = ("<div class='infobar'><div class='blk'><span class='clock' id='wyrm-clock'>--:--</span>"
                "<span class='date' id='wyrm-date'></span></div>"
@@ -991,8 +991,6 @@ def _customize_panel(bgc: dict, weather_on: bool = True, location_on: bool = Tru
     m = bgc.get("mode", "random")
     has_img = bool(bgc.get("image_ver"))
     every = int(bgc.get("interval") or 30)
-    every_lbl = BG_INTERVAL_LABEL.get(every, f"{every} min")
-    every_txt = "once a day" if every == 1440 else f"every {every_lbl}"
 
     TRASH = ("<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' "
              "stroke-linecap='round' stroke-linejoin='round'><path d='M3 6h18M8 6V4h8v2M18 6l-1 14H7L6 6'/>"
@@ -1493,7 +1491,7 @@ def _help_sections(mac: bool = False) -> list:
 <li>Click the <b>shield</b> button in the toolbar ({k(mod, sh, "S")}) to open the Security panel.</li>
 <li>Everything else is in the <b>⋮ menu</b> at the right of the toolbar: Settings, themes, Tor window, updates and this guide.</li>
 </ol>"""),
-        ("search", "Searching", f"""
+        ("search", "Searching", """
 <p>The address bar understands more than web addresses:</p>
 <table>
 <tr><td><b>Website</b></td><td><code>example.com</code> — opens it (always over HTTPS when HTTPS-Only is on).</td></tr>

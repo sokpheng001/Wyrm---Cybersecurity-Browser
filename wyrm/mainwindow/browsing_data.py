@@ -72,7 +72,7 @@ class BrowsingDataMixin:
         if boxes["typed"].isChecked():
             self.clear_history()
             done.append("address-bar history")
-        for prof in list(self.profiles.values()):
+        for prof in list(self.profiles.values()):  # NOSONAR - snapshot copy: the collection can change while we loop
             if boxes["cookies"].isChecked():
                 prof.cookieStore().deleteAllCookies()
             if boxes["cache"].isChecked():

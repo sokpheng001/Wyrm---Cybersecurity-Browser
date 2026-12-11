@@ -526,7 +526,7 @@ class SettingsDialog(QDialog):
         from . import secretstore
         key = self.ai_provider.currentData()
         self._ai_key_for = key
-        label, style, base, needs_key, model_hint = _aip.PROVIDERS[key]
+        _, _, base, needs_key, model_hint = _aip.PROVIDERS[key]
         self.ai_key.setText(self._ai_keys.get(key, ""))   # typed-but-unsaved text for that provider, if any
         if secretstore.is_saved(self.settings, _aip.key_setting(key)):
             self.ai_key.setPlaceholderText("•••••••• saved — type to replace")

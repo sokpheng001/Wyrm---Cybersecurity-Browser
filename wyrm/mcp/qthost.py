@@ -61,7 +61,7 @@ class QtHost:
         def job():
             try:
                 box["r"] = fn()
-            except BaseException as e:  # noqa: BLE001
+            except BaseException as e:  # noqa: BLE001  # NOSONAR - forwarded and re-raised on the calling thread
                 box["e"] = e
             finally:
                 ev.set()
@@ -83,7 +83,7 @@ class QtHost:
         def job():
             try:
                 start(done)
-            except BaseException as e:  # noqa: BLE001
+            except BaseException as e:  # noqa: BLE001  # NOSONAR - forwarded and re-raised on the calling thread
                 box["e"] = e
                 ev.set()
         self._inv.call.emit(job)

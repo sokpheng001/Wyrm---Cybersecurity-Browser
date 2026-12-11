@@ -69,7 +69,7 @@ class ExtensionsMixin:
         switched on, Qt WebEngine aborts (0x80000003) while destroying the profiles. Switching our extensions off
         first avoids it. The saved on/off choices are not touched, so they come back on at the next start."""
         for mgr in self._ext_managers():
-            for info in list(mgr.extensions()):
+            for info in list(mgr.extensions()):  # NOSONAR - snapshot copy: the collection can change while we loop
                 if info.isEnabled() and self._ext_folder(info) and (self._ext_lib() / self._ext_folder(info)).is_dir():
                     try:
                         mgr.setExtensionEnabled(info, False)

@@ -76,11 +76,11 @@ class _Handler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     remaining -= len(chunk)
-        except (BrokenPipeError, ConnectionError, OSError):
+        except OSError:  # BrokenPipeError/ConnectionError are OSErrors
             pass  # the media element closed the connection (normal when seeking/looping)
 
     def log_message(self, *a):
-        pass
+        pass  # silence http.server's per-request stderr logging
 
 
 class BackgroundVideoServer:

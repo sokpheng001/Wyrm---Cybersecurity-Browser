@@ -81,9 +81,8 @@ def scan(text: str) -> list[dict]:
     def consider(name: str, vstr: str):
         v = _ver(vstr)
         fixed, _note = fixed_map[name]
-        if v < _ver(fixed):
-            if name not in found or v < found[name][0]:
-                found[name] = (v, vstr)
+        if v < _ver(fixed) and (name not in found or v < found[name][0]):
+            found[name] = (v, vstr)
 
     for name, rx, _fixed, _note in _LIBS:
         for m in rx.finditer(text):

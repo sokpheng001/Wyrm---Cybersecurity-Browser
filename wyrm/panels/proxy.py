@@ -170,7 +170,7 @@ class ProxyTab(QWidget):
             mitm.ACTIVE.on_flow = lambda fl: self._flow.emit(fl)
             mitm.ACTIVE.edit_response = self._edit_response
             mitm.ACTIVE.intercept_request = self._edit_request
-            for fl in list(mitm.ACTIVE.flows):   # history captured before the panel opened
+            for fl in list(mitm.ACTIVE.flows):   # history captured before the panel opened  (NOSONAR: snapshot copy)
                 self._on_flow(fl)
 
     # ------------------------------------------------------------ interception plumbing (worker thread)

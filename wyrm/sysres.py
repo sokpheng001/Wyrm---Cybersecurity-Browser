@@ -25,7 +25,7 @@ def rss_bytes(pid: int) -> int | None:
             return _rss_linux(pid)
         if sys.platform == "darwin":
             return _rss_macos(pid)
-    except Exception:  # noqa: BLE001 - a diagnostic reading must never raise into the UI
+    except Exception:  # noqa: BLE001  # a diagnostic reading must never raise into the UI
         return None
     return None
 
@@ -74,7 +74,7 @@ def _rss_linux(pid: int) -> int | None:
 
 def _rss_macos(pid: int) -> int | None:
     import subprocess
-    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)],   # noqa: S607 - fixed argv, pid is an int
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)],   # noqa: S607  # fixed argv, pid is an int
                          capture_output=True, text=True, timeout=1.5)
     txt = out.stdout.strip()
     return int(txt) * 1024 if txt.isdigit() else None   # ps reports RSS in KiB
