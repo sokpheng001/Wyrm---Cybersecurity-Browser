@@ -92,7 +92,8 @@
   wake, and re-located as you move. A city marked **≈** is an IP guess (often the provider's hub city): allow
   location access, or click the city → *Detect my location* (*Choose a city instead* stays for VPNs). Show/hide weather and location in Customize → Start page.
 - **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
-  **Update** button (top-right) appears when a newer release is published. If an update waits **2 days**, Wyrm asks
+  **Update** button (top-right) appears soon after a newer release is published — Wyrm checks at startup, every
+  30 minutes, and when you switch back to it (at most every 10 minutes). If an update waits **2 days**, Wyrm asks
   once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's new** shows once after each update
   with only that update's changes. Checks read a small release file from GitHub's download servers, so they
   aren't blocked by API rate limits on shared networks; a failed check gives a plain reason. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and

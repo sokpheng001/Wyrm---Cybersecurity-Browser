@@ -201,11 +201,15 @@ class MainWindow(
             QTimer.singleShot(3200, self._fetch_shortcut_icons)  # favicons for the start-page shortcuts
             from .. import updater as _upd
             if self.settings.value("updates/check", True, type=bool) and not _upd.updates_frozen(self.settings):
-                # quiet checks (startup, then every 6 h): a newer release only shows the toolbar "Update" button
-                QTimer.singleShot(4000, lambda: self._check_updates(manual=False))
+                # quiet checks — at startup, every 30 min, and when you switch back to Wyrm (at most every 10 min) —
+                # so a new release shows the toolbar "Update" button soon after it's published. Cheap: the check
+                # reads one small file from GitHub's download CDN (no API rate limit).
+                QTimer.singleShot(4000, lambda: self._quiet_update_check(force=True))
                 self._update_timer = QTimer(self)
-                self._update_timer.timeout.connect(lambda: self._check_updates(manual=False))
-                self._update_timer.start(6 * 60 * 60 * 1000)
+                self._update_timer.timeout.connect(lambda: self._quiet_update_check(force=True))
+                self._update_timer.start(self.UPDATE_CHECK_EVERY_MS)
+                _QApp.instance().applicationStateChanged.connect(
+                    lambda st: st == Qt.ApplicationState.ApplicationActive and self._quiet_update_check())
 
         self._build_ui()
         self.update_tls_indicators()   # B7: "Upstream TLS not verified" banner + Proxy panel indicator

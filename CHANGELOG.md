@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **The Update button shows up sooner.** Wyrm now checks for a new version every 30 minutes and whenever you
+  switch back to it (instead of every 6 hours), so a new release appears within minutes, not hours.
 - **Scanners can't be stalled by hostile pages.** The secret finder, JS endpoint finder, passive audit checks and a
   few other text matchers were rewritten so a crafted page or script can't make them crawl (no more regex
   "catastrophic backtracking"); they find exactly what they found before.

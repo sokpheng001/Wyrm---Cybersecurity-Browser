@@ -37,6 +37,20 @@ class UpdatesMixin:
         except Exception:  # noqa: BLE001 — a what's-new popup must never block startup
             pass
 
+    UPDATE_CHECK_EVERY_MS = 30 * 60 * 1000   # background check interval
+    UPDATE_RECHECK_MIN_S = 10 * 60           # switching back to Wyrm re-checks at most this often
+
+    def _quiet_update_check(self, force=False):
+        """Background update check; without force it is throttled (used when the app becomes active)."""
+        import time as _time
+        now = _time.monotonic()
+        last = getattr(self, "_last_update_check", None)
+        if not force and last is not None and now - last < self.UPDATE_RECHECK_MIN_S:
+            return False
+        self._last_update_check = now
+        self._check_updates(manual=False)
+        return True
+
     def _check_updates(self, manual=True):
         from .. import updater
         if manual:
@@ -124,7 +138,7 @@ class UpdatesMixin:
             return
         from PySide6.QtWidgets import QApplication
         if QApplication.activeModalWidget() is not None:
-            return   # never stack on top of another dialog; the next check (every 6 h) tries again
+            return   # never stack on top of another dialog; the next check (every 30 min) tries again
         now = _time.time()
         since = self.settings.value("updates/available_since", 0, type=float)
         remind_after = self.settings.value("updates/remind_after", 0, type=float)

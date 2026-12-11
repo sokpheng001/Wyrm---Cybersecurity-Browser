@@ -1676,7 +1676,8 @@ tabs, panels and the address bar 6px, large surfaces 8px.</p>"""),
 </table>"""),
         ("trouble", "Install, updates &amp; troubleshooting", """
 <ul>
-<li><b>Updates</b>: Wyrm checks quietly at startup and every few hours. When a new version is out, a blue
+<li><b>Updates</b>: Wyrm checks quietly at startup, every 30 minutes, and when you switch back to it. When a new version is
+out, a blue
 <b>Update</b> button appears at the top right of the toolbar — click it to download and install. You can also use
 ⋮ → <b>Check for updates…</b> any time. Routine updates download in the background and install when you restart;
 your tabs reopen after an update restart. If a check can't reach the update server (no connection, or too many
