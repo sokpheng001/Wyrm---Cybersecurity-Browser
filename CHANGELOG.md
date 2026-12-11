@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Most visited is honest now.** A site appears there only after you've opened it on 3 different days in the
+  last 90 days. Before, clicking a few pages of a site you'd visited twice was enough to list it.
 - **No more false "checksum mismatch" when updating.** If a newer build was released between Wyrm finding an
   update and downloading it, the download failed as "damaged or altered". Wyrm now re-reads the release right
   before downloading and fetches the newest build; a genuinely damaged download is still refused.

@@ -1546,7 +1546,9 @@ or <i>Hash / identify selection (Hash)</i>.</li>
 <li><b>Latest cybersecurity news</b> from trusted security news sites — shown while you are online, refreshed every 30 minutes.</li>
 <li><b>Latest exploited vulnerabilities</b> from the CISA KEV catalog — click one for details.</li>
 <li><b>Shortcuts</b>: add and remove your own sites (each shows the site's logo), and <b>Most visited</b> tiles
-for the sites you open most (from your local history).</li>
+for the sites you open most (from your local history). A site appears there only after you've opened it on 3
+different days in the last 90 days — browsing several pages of a site in one sitting doesn't count as more
+visits. × on a tile hides that site.</li>
 <li><b>Weather &amp; location</b>: the current air temperature where you are (the actual temperature, not
 “feels like”). Wyrm finds you automatically, no typing: first your computer's location service (like Apple
 Weather — on macOS it asks once, <i>Allow</i> it), else nearby Wi-Fi networks (looked up in the open BeaconDB

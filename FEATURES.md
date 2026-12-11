@@ -81,7 +81,8 @@
   clouds that drift slowly; rain, snow, fog, storms, and a sky that follows the time of day), animated wallpapers
   (including **Wyrm**, our own: a hexagon grid and a large WYRM wordmark in the team colour),
   gradients, colour themes, your own image, or none; your own **shortcuts** (with site logos) and **Most visited**
-  tiles.
+  tiles (a site appears once you've opened it on 3 different days in the last 90 days; several pages in one
+  sitting don't count as more visits).
 - **Start-page weather &amp; location** — a compact two-line card (icon and temperature; ➤ city · conditions,
   then *Feels like* · today's *L ━●━ H* bar showing where now sits in the day's range; frosted glass over a
   wallpaper), located automatically, no typing: your device's location service (like

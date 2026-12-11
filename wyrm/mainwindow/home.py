@@ -323,15 +323,19 @@ class HomeMixin:
         self.settings.setValue("home/topsites_hidden", json.dumps(sorted(hidden)))
         self.settings.sync()   # tile already removed client-side — no page reload
 
-    # a site must be visited on at least this many separate occasions before it counts as "most visited"
-    # (like other browsers — a page you opened once should never show up here)
-    TOPSITE_MIN_VISITS = 3
+    # A site only counts as "most visited" once you've opened it on several DIFFERENT DAYS recently — not just
+    # several of its pages in one sitting (that's what made a site visited twice show up). Like other browsers.
+    TOPSITE_MIN_DAYS = 3
+    TOPSITE_WINDOW_DAYS = 90
 
     def _top_sites(self, limit: int = 10) -> list:
-        """Most-visited sites from history: visits are summed per site (not per page), and a site only qualifies
-        after it's been visited several times. Excludes hidden/bookmarked sites. [] when off or in private/Tor."""
+        """Most-visited sites from history, per site (not per page). A site qualifies after visits on
+        TOPSITE_MIN_DAYS different days within the last TOPSITE_WINDOW_DAYS; ranked by days visited, then total
+        visits, then most recent. The tile opens the site's page you use most. Excludes hidden/bookmarked sites.
+        [] when off or in private/Tor."""
         if self.history_db is None or not self.settings.value("home/topsites", True, type=bool):
             return []
+        import time as _time
         from .. import pages
         from ..linkguard import registered_domain
         hidden = self._topsites_hidden()
@@ -342,24 +346,25 @@ class HomeMixin:
                     manual.add(registered_domain(pages._sc_domain(it.get("url", ""))))
             else:
                 manual.add(registered_domain(pages._sc_domain(s.get("url", ""))))
-        agg: dict = {}   # domain -> aggregated visits + the most-visited page as the representative
-        for r in self.history_db.top_sites(scan=800):
+        since = _time.time() - self.TOPSITE_WINDOW_DAYS * 86400
+        agg: dict = {}   # domain -> {days, visits, last, pages: {url: [count, title]}}
+        for r in self.history_db.visits_since(since):
             dom = registered_domain(pages._sc_domain(r["url"]))
             if not dom or dom in manual or dom in hidden:
                 continue
-            v = int(r.get("visits") or 1)
-            a = agg.get(dom)
-            if a is None:
-                agg[dom] = {"visits": v, "url": r["url"], "title": r.get("title") or pages._sc_domain(r["url"]),
-                            "best": v}
-            else:
-                a["visits"] += v
-                if v > a["best"]:   # show the page of the site you open most as the tile
-                    a["best"], a["url"], a["title"] = v, r["url"], r.get("title") or pages._sc_domain(r["url"])
-        top = sorted((a for a in agg.values() if a["visits"] >= self.TOPSITE_MIN_VISITS),
-                     key=lambda a: a["visits"], reverse=True)
-        out = [{"url": a["url"], "title": a["title"], "icon": self._shortcut_icon(pages._sc_domain(a["url"]))}
-               for a in top[:limit]]
+            a = agg.setdefault(dom, {"days": set(), "visits": 0, "last": 0.0, "pages": {}})
+            a["days"].add(_time.strftime("%Y-%m-%d", _time.localtime(r["ts"])))
+            a["visits"] += 1
+            a["last"] = max(a["last"], r["ts"])
+            p = a["pages"].setdefault(r["url"], [0, r.get("title") or ""])
+            p[0] += 1
+        top = sorted((a for a in agg.values() if len(a["days"]) >= self.TOPSITE_MIN_DAYS),
+                     key=lambda a: (len(a["days"]), a["visits"], a["last"]), reverse=True)
+        out = []
+        for a in top[:limit]:
+            url, (_n, title) = max(a["pages"].items(), key=lambda kv: kv[1][0])   # the page you open most
+            out.append({"url": url, "title": title or pages._sc_domain(url),
+                        "icon": self._shortcut_icon(pages._sc_domain(url))})
         return out
 
     def _shortcut_icon_dir(self):
