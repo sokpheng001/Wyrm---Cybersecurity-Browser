@@ -135,6 +135,24 @@
 Open it with `Ctrl+Shift+S`. Tabs: **Engagements · Shields · Overview · Traffic · Site map · Recon · Scanner ·
 Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &amp; WebSocket · OOB · Findings**.
 
+### 🔴 Red / 🔵 Blue workspaces
+
+A switch at the top of the panel gives each team **its own set of tools**, so you're not hunting through the
+other side's kit:
+
+- **🔴 Red (offense)** — the full attack surface: Recon, Scanner, Audit, Exploit, Intruder, Repeater,
+  smuggling, client-side — *break in and prove it*.
+- **🔵 Blue (defense)** — a focused defender's workspace built from the same data, read the other way:
+  - **Hardening report** — assess your own site and get a prioritised *what to fix* list (headers, CSP, TLS,
+    cookies, OWASP gaps and stack CVEs), with the issues **being exploited right now** (CISA KEV / high EPSS) at
+    the top and a concrete fix for each.
+  - **Asset watch** — a saved list of your domains; Wyrm checks each one's components against the live
+    trending-exploit feeds and flags any that land on **CISA KEV** or spike on **EPSS** — *your stack is being
+    attacked in the wild*.
+  - Plus the passive **Overview**, **Shields** and **Findings** it builds on.
+
+  The accent colour follows the workspace, and Wyrm remembers which one you were in. Red is the default.
+
 The panel's title bar has **detach** (pop into its own window), **float**, and **⛶ full screen** (fill the whole
 screen for a big working view — press `Esc` or the button again to restore its previous place and size).
 `Shift+F11` toggles the Security panel full screen from anywhere (opening it first if it's closed).

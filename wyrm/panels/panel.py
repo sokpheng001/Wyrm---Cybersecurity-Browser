@@ -65,12 +65,19 @@ class SecurityPanel(QDockWidget):
         self.addons_tab = AddonsTab(win)
         from .audit import AuditTab
         self.audit = AuditTab(win)
+        from .defense import DefenseTab
+        self.defense = DefenseTab(win)
         tabs = {"Shields": self.shields, "Overview": self.overview, "Site map": self.sitemap, "Recon": self.recon,
                 "Traffic": self.traffic, "Proxy": self.proxy, "WebSocket": self.ws, "API & WebSocket": self.capture,
                 "Scanner": self.scanner, "Audit": self.audit, "DOM Analysis": self.dom, "OOB Interactions": self.oob,
                 "Tools": self.tools_tab, "Intruder": self.intruder, "Workflows": self.workflows,
-                "Session / auth": self.sessionauth, "Findings": self.findings, "Add-ons": self.addons_tab}
-        self._groups = [(title, list(items)) for title, items in toolnav.GROUPS]
+                "Session / auth": self.sessionauth, "Findings": self.findings, "Add-ons": self.addons_tab,
+                "Defense": self.defense}
+        self._tabs = tabs
+        self._addon_tab_names: list[str] = []
+        self._mode = "blue" if str((getattr(win, "settings", None) and win.settings.value("panel/mode", "red"))
+                                    or "red").lower() == "blue" else "red"
+        self._groups = toolnav.groups_for_mode(self._mode)
         self._settings = getattr(win, "settings", None)
         self._pinned: list[str] = self._load_list("panel/pinned")
         self._collapsed: set[str] = set(self._load_list("panel/collapsed"))
@@ -86,6 +93,21 @@ class SecurityPanel(QDockWidget):
         cv = QVBoxLayout(col)
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
+        # Red/Blue workspace switch — each team gets its own set of tools.
+        self._mode_btns: dict[str, QPushButton] = {}
+        mrow = QHBoxLayout()
+        mrow.setContentsMargins(10, 10, 10, 0)
+        mrow.setSpacing(6)
+        for key, label in (("red", "🔴 Red"), ("blue", "🔵 Blue")):
+            mb = QPushButton(label, objectName="ModeBtn")
+            mb.setCheckable(True)
+            mb.setCursor(Qt.CursorShape.PointingHandCursor)
+            mb.setToolTip("Offensive workspace — attack, exploit, prove" if key == "red"
+                          else "Defensive workspace — assess and harden your own assets")
+            mb.clicked.connect(lambda _c=False, k=key: self.set_mode(k))
+            self._mode_btns[key] = mb
+            mrow.addWidget(mb)
+        cv.addLayout(mrow)
         self.nav_search = QLineEdit(objectName="NavSearch")
         self.nav_search.setPlaceholderText("Find a tool…")
         self.nav_search.setClearButtonEnabled(True)
@@ -119,21 +141,59 @@ class SecurityPanel(QDockWidget):
         self._nav_buttons: dict[str, tuple] = {}   # name -> (button, content widget)
         self._pages: dict[str, QScrollArea] = {}   # name -> stack page, created lazily on first show
         self._outer: dict[str, QWidget] = {}       # name -> docs bar + page (what the stack actually holds)
-        for _title, items in self._groups:
-            for name in items:
-                self._make_nav_item(name, tabs[name])
+        for name, widget in tabs.items():   # build a nav item for every tab; the mode decides which are shown
+            self._make_nav_item(name, widget)
         self.nav.setWidget(navbody)
         navbody.setMinimumWidth(0)
         # Pages are wrapped in a scroll area and added to the stack lazily (see _ensure_page): wrapping/adding
         # all 18 tabs up front, plus the responsive-layout scan, cost ~0.4s per window (slow tab tear-off /
         # Ctrl+N). Only the tab actually shown is realized; the rest build on first view.
         self._polished: set = set()
+        self._style_mode_toggle()
         self._render_nav()
         h.addWidget(col)
         h.addWidget(self.stack, 1)
         self.setWidget(root)
         last = (self._settings.value("panel/last_tool", "Shields") if self._settings else "Shields")
-        self.show_tab(last if last in self._nav_buttons else "Shields")   # reopen where the user left off
+        visible = {n for _t, items in self._groups for n in items}
+        default = "Defense" if self._mode == "blue" else "Shields"
+        self.show_tab(last if last in visible else default)   # reopen where the user left off, within the workspace
+
+    def _rebuild_groups(self):
+        """Recompute the visible nav groups for the current workspace, keeping any add-on tabs."""
+        self._groups = toolnav.groups_for_mode(self._mode)
+        if self._addon_tab_names:
+            for title, items in self._groups:
+                if title == "ADD-ONS":
+                    items.extend(self._addon_tab_names)
+
+    def _style_mode_toggle(self):
+        for key, mb in self._mode_btns.items():
+            on = key == self._mode
+            mb.setChecked(on)
+            color = "#da1e28" if key == "red" else "#0f62fe"
+            mb.setStyleSheet(
+                f"#ModeBtn{{padding:4px 8px;border-radius:5px;font-weight:600;"
+                f"border:1px solid {color};color:{'#fff' if on else color};"
+                f"background:{color if on else 'transparent'}}}")
+
+    def set_mode(self, mode: str):
+        """Switch between the Red (offense) and Blue (defense) workspaces."""
+        mode = "blue" if mode == "blue" else "red"
+        if mode == self._mode and self._nav_buttons:
+            return
+        self._mode = mode
+        if self._settings is not None:
+            self._settings.setValue("panel/mode", mode)
+        self._rebuild_groups()
+        self._style_mode_toggle()
+        self._render_nav()
+        visible = {n for _t, items in self._groups for n in items}
+        cur = self.stack.currentWidget()
+        showing = next((n for n, (_, w) in self._nav_buttons.items()
+                        if self._outer.get(n) is cur), None)
+        if showing not in visible:
+            self.show_tab("Defense" if mode == "blue" else "Shields")
 
     def current_page(self):
         """The visible tab widget (pages are wrapped in scroll areas)."""
@@ -202,7 +262,8 @@ class SecurityPanel(QDockWidget):
             btn.setToolTip(f"<b>{escape(name)}</b><br>{escape(desc)}<br><i>Right-click to pin</i>")
         else:
             self._addon_info.setdefault(name, "")
-        self._groups[-1][1].append(name)   # ADD-ONS is the last group
+        self._addon_tab_names.append(name)   # tracked so the workspace switch keeps add-on tabs
+        self._rebuild_groups()
         self._render_nav()
         return name
 

@@ -325,6 +325,34 @@ DOCS: dict[str, dict] = {
         "safety": _AUTH,
     },
     # ------------------------------------------------------------------ MANUAL
+    "Defense": {
+        "slug": "defense",
+        "summary": "The <b>Blue-team workspace</b> — the defender's side of Wyrm. Switch to it with the <b>🔵 Blue</b> "
+                   "button at the top of the Security panel. Two roles: a <b>Hardening report</b> that turns the "
+                   "passive analysis and stack CVEs of your own site into a prioritised 'what to fix' list (things "
+                   "being exploited right now first), and an <b>Asset watch</b> that checks your domains against the "
+                   "live trending-exploit feeds (CISA KEV / high EPSS).",
+        "needs": "Systems you operate. Point the Defense tools at your own assets — they assess and advise, they "
+                 "don't attack.",
+        "steps": [
+            "Click <b>🔵 Blue</b> at the top of the Security panel to enter the Defense workspace (<b>🔴 Red</b> "
+            "switches back to the offensive tools).",
+            "<b>Hardening report:</b> open your site, then click <b>Assess current page</b>. Read <b>Fix first</b> "
+            "(exploited-now and critical/high) then <b>Then harden</b> — each item has a concrete fix.",
+            "<b>Asset watch:</b> add the domains you operate and click <b>Scan all</b>. Wyrm flags any whose "
+            "components are on CISA KEV or carry a high EPSS score — your stack being attacked in the wild.",
+            "Re-run regularly: the trending feeds update continuously, so an asset that was clean can light up when "
+            "a new CVE in its stack is weaponised.",
+        ],
+        "tips": [
+            "The hardening report is built from the <i>same</i> passive data as Overview, read defensively — "
+            "nothing is attacked.",
+            "Prioritise the red <b>exploited now</b> items: those are on CISA KEV or high EPSS, i.e. real attacks "
+            "are happening against that component now.",
+        ],
+        "safety": "Defensive and non-intrusive — it assesses your own assets and advises; it sends ordinary "
+                  "requests, runs no exploits.",
+    },
     "Tools": {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "

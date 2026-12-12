@@ -22,6 +22,22 @@ GROUPS: list[tuple[str, list[str]]] = [
     ("ADD-ONS", ["Add-ons"]),   # add-on-provided tabs are appended to this group at runtime
 ]
 
+# Two workspaces. Red (offense) is the full toolset above. Blue (defense) is the defender's own role of work:
+# the Defense tab (hardening report + asset watch), plus the passive assessment and findings it builds on.
+GROUPS_BLUE: list[tuple[str, list[str]]] = [
+    ("DEFENSE", ["Defense"]),
+    ("ASSESS", ["Overview", "Site map"]),
+    ("PROTECTION", ["Shields"]),
+    ("FINDINGS", ["Findings"]),
+]
+
+
+def groups_for_mode(mode: str) -> list[tuple[str, list[str]]]:
+    """Fresh (copied) nav groups for the chosen workspace: 'blue' = defense, anything else = red/offense."""
+    base = GROUPS_BLUE if mode == "blue" else GROUPS
+    return [(t, list(items)) for t, items in base]
+
+
 PINNED = "PINNED"
 
 # name -> (one-line description shown on hover, extra search keywords)
@@ -30,6 +46,8 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
                 "block ads trackers privacy https fingerprint protection"),
     "Overview": ("Passive security grade of the open page: headers, cookies, TLS",
                  "grade headers csp hsts cookies analyze page"),
+    "Defense": ("Blue-team workspace: hardening report + asset exposure watch (defend your own systems)",
+                "defense blue team harden remediation fix asset monitor kev exposure defend"),
     "Site map": ("Hosts and paths seen while browsing, page links, robots.txt and sitemap.xml",
                  "tree paths crawl robots sitemap links"),
     "Recon": ("Subdomains (crt.sh), archived URLs (Wayback), well-known files, ProjectDiscovery Chaos",

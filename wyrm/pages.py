@@ -1572,7 +1572,9 @@ def render_welcome() -> str:
         logo = ""
     feats = [
         ("Security panel", "Scan pages, map a site, run the built-in ProjectDiscovery tools, Intruder, Repeater "
-                           "and the Decoder/Comparer/Sequencer — press the shield in the toolbar."),
+                           "and the Decoder/Comparer/Sequencer — press the shield in the toolbar. Switch between the "
+                           "<b>🔴 Red</b> (offense) and <b>🔵 Blue</b> (defense — hardening report &amp; asset "
+                           "watch) workspaces at the top of the panel."),
         ("Intercept &amp; OOB", "Hold and edit requests (Ctrl+Alt+I), and catch blind-vuln callbacks with the "
                                "OOB Interactions listener."),
         ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links), scan the whole "
@@ -2040,14 +2042,17 @@ engagements you are authorized to test, and read each approval request before cl
 def render_docs(mac: bool = False) -> str:
     """wyrm://docs — how to use every Security-panel tool, plus the AI agents (MCP) guide."""
     from .docs import DOCS
-    from .panels.toolnav import GROUPS
+    from .panels.toolnav import GROUPS, GROUPS_BLUE
     intro = [x for x in _help_sections(mac) if x[0] in SECURITY_SECTIONS]
     nav = ["<b>GET STARTED</b>"] + [f"<a href='#{sid}'>{title}</a>" for sid, title, _ in intro] + ["<b style='margin-top:14px'>TOOLS</b>"]
     body = [f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in intro]
-    for title, items in GROUPS:
-        group = [n for n in items if n in DOCS]
+    # Red groups, then any Blue-only groups (so the Defense workspace's tools are documented too, no duplicates).
+    seen: set = set()
+    for title, items in GROUPS + [g for g in GROUPS_BLUE if g[0] not in {t for t, _ in GROUPS}]:
+        group = [n for n in items if n in DOCS and n not in seen]
         if not group:
             continue
+        seen.update(group)
         nav.append(f"<div class='grp'>{escape(title)}</div>")
         for n in group:
             nav.append(f"<a href='#{DOCS[n]['slug']}'>{escape(n)}</a>")

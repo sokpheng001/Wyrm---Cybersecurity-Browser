@@ -7,12 +7,21 @@
 from wyrm.panels import toolnav
 
 ALL = [n for _t, items in toolnav.GROUPS for n in items]
+BLUE = [n for _t, items in toolnav.GROUPS_BLUE for n in items]
 
 
 def test_every_tool_is_grouped_once_and_described():
-    assert len(ALL) == len(set(ALL))
-    assert all(len(items) <= 4 for _t, items in toolnav.GROUPS)   # no wall of buttons in one group
-    assert set(ALL) == set(toolnav.TOOL_INFO)
+    assert len(ALL) == len(set(ALL))                              # red workspace: each tab once
+    assert len(BLUE) == len(set(BLUE))                            # blue workspace: each tab once
+    assert all(len(items) <= 4 for _t, items in toolnav.GROUPS + toolnav.GROUPS_BLUE)
+    assert set(ALL) | set(BLUE) == set(toolnav.TOOL_INFO)        # every tab across both workspaces is described
+    assert set(BLUE) <= set(toolnav.TOOL_INFO)
+
+
+def test_blue_workspace_is_defensive():
+    assert "Defense" in BLUE
+    assert "Exploit" not in BLUE and "Intruder" not in BLUE     # offensive tools stay in Red
+    assert {"Overview", "Findings", "Shields"} <= set(BLUE)     # shared assess/report tools
 
 
 def test_search_finds_nested_subtools():

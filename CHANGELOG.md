@@ -4,17 +4,26 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
-## v0.6.0
+## v0.6.1
 
-A full-stack web-pentest release — the tools a red team needs to go from *detecting* an issue to *proving* it,
-and to test what today's engagements actually test.
-
+- **🔴 Red / 🔵 Blue workspaces.** A switch at the top of the Security panel gives each team its own set of tools.
+  **Red** is the offensive kit (Recon, Scanner, Audit, Exploit, Intruder, smuggling, client-side). The new **Blue**
+  workspace is a defender's role built from the same data: a **Hardening report** that turns your own site's passive
+  analysis + stack CVEs into a prioritised *what to fix* list (things **exploited right now** — CISA KEV / high
+  EPSS — at the top, each with a concrete fix), and an **Asset watch** that checks your saved domains against the
+  live trending-exploit feeds and warns when a component is being attacked in the wild. The accent colour follows
+  the workspace and Wyrm remembers your choice.
 - **OWASP Top 10 coverage.** Overview's new **Standards** button shows how your testing maps to the **OWASP Top
   10** — per category: tested & passed, failed (with the findings), not-tested, or **manual review** for the
   categories no scanner can judge from outside (Insecure Design, Logging/Monitoring — called out, never marked
   safe). It combines the passive analysis, the active Audit and the stack CVE scan, and is blunt that *not tested
   isn't safe*. The edition ships in the app so reports stay reproducible, and **Check for newer edition** pings
   OWASP to tell you when a newer Top 10 lands.
+
+## v0.6.0
+
+A full-stack web-pentest release — the tools a red team needs to go from *detecting* an issue to *proving* it,
+and to test what today's engagements actually test.
 
 - **Client-side scanning only a real browser can do.** Overview's new **Client-side scan** reads the *live* DOM —
   the one scan a proxy can't — for **DOM-XSS source→sink flows** (e.g. `location.hash → innerHTML`), **postMessage
