@@ -42,14 +42,13 @@ def _run_checks():
     assert "Defense" in sp._nav_buttons, "Defense tab not built"
     # The panel follows the global team mode; no separate in-panel toggle.
     assert not hasattr(sp, "_mode_btns"), "panel should not carry its own mode toggle"
-    assert sp._mode == w.mode == "blue", "should default to the global (defensive) workspace"
+    assert sp._mode == w.mode == "red", "should default to the global (offensive) workspace"
 
-    # Toggling the global team mode (what the tab-strip pill does) reshapes the panel.
-    w.apply_mode("red")   # Red workspace: offensive groups back, Defense gone.
-    app.processEvents()
+    # Default Red workspace: offensive groups present, Defense gone.
     red = [g[0] for g in sp._groups]
     assert {"SCANNING", "MANUAL", "RECON"} <= set(red) and "DEFENSE" not in red, red
 
+    # Toggling the global team mode (what the tab-strip pill does) reshapes the panel.
     w.apply_mode("blue")  # Blue workspace: Defense present, offensive groups gone, Defense page shows.
     app.processEvents()
     blue = [g[0] for g in sp._groups]
@@ -62,7 +61,7 @@ def _run_checks():
     assert any(e["label"] == "Scanner" for e in sp._search_entries())
 
     # The choice is remembered globally (settings "mode").
-    assert w.settings.value("mode", "blue") == "blue"
+    assert w.settings.value("mode", "red") == "blue"
     QSettings().remove("mode")   # don't leave the persisted store non-default for the next run
     QSettings().sync()
     print("OK")

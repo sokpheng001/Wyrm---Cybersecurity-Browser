@@ -100,7 +100,7 @@ class AppearanceMixin:
 
     def apply_mode(self, mode: str):
         """Red (offensive/elite) ↔ Blue (defensive/standard): swaps the accent and start-page emphasis."""
-        self.mode = mode if mode in ("blue", "red") else "blue"
+        self.mode = mode if mode in ("blue", "red") else "red"
         self.settings.setValue("mode", self.mode)
         for act in getattr(self, "_mode_actions", {}).values():
             act.setChecked(act.data() == self.mode)

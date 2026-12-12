@@ -107,9 +107,9 @@ class MainWindow(
         self.theme_mode = self.settings.value("theme", "system")
         if self.theme_mode not in ("dark", "light", "hacker", "system"):
             self.theme_mode = "system"
-        self.mode = self.settings.value("mode", "blue")  # blue (defensive) | red (offensive)
+        self.mode = self.settings.value("mode", "red")  # red (offensive, default) | blue (defensive)
         if self.mode not in ("blue", "red"):
-            self.mode = "blue"
+            self.mode = "red"
         self.theme_name = self._effective_theme()
 
         self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))

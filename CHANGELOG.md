@@ -4,6 +4,12 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.3
+
+- **Red team is the default workspace.** Wyrm is offense-first, so a fresh launch now opens in **Red** (the full
+  offensive toolset) instead of Blue. Click the team pill in the tab strip to switch to the defensive workspace;
+  your choice is remembered.
+
 ## v0.6.2
 
 - **One Red/Blue switch, in the tab strip.** The Security-panel workspace now follows the **team pill** in the tab

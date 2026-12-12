@@ -151,8 +151,8 @@ not hunting through the other side's kit — switching the team reshapes the Sec
     attacked in the wild*.
   - Plus the passive **Overview**, **Shields** and **Findings** it builds on.
 
-  The accent colour follows the workspace, and Wyrm remembers which one you were in (Blue, the defensive
-  standard, is the default — click the pill to switch to Red).
+  The accent colour follows the workspace, and Wyrm remembers which one you were in. **Red is the default** —
+  click the pill to switch to Blue.
 
 The panel's title bar has **detach** (pop into its own window), **float**, and **⛶ full screen** (fill the whole
 screen for a big working view — press `Esc` or the button again to restore its previous place and size).

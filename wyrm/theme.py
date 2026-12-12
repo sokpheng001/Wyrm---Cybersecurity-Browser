@@ -54,7 +54,7 @@ PALETTES = {
                    banner="#2b1d0e", banner_text="#ffc078", banner_border="#e8620c"),
 }
 
-# Red/Blue team modes: Blue (default, defensive) keeps the blue accent; Red (offensive) swaps it to red.
+# Red/Blue team modes: Red (default, offensive) uses the red accent; Blue (defensive) swaps it to blue.
 MODE_ACCENT = {
     "blue": {"dark": {}, "light": {}},
     "red": {
