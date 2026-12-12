@@ -1742,7 +1742,12 @@ strip tracking parameters from links and resist browser fingerprinting.</p>
 files (choose which).</li>
 <li><b>Extensions</b>: ⋮ → Extensions → Manage extensions… adds Chrome extensions (Manifest V3) from the Chrome
 Web Store (paste the link), a .zip / .crx file or an unpacked folder. Switch each on or off, or remove it; an
-extension's popup opens from ⋮ → Extensions. Extensions never run in private or Tor windows.</li>
+extension's popup opens from ⋮ → Extensions. Extensions never run in private or Tor windows. Wyrm's engine
+supports a subset of the Chrome extension APIs, so some extensions can't do their job here — in particular a
+<b>VPN/proxy extension can't change your location</b> (the <code>proxy</code> API isn't available). Wyrm warns
+you when you add such an extension. To change the IP/country a website sees, use a <b>native proxy</b> instead:
+Settings → Network → Use an upstream proxy, pick <b>SOCKS5</b> (or HTTP) and enter your VPN/proxy provider's
+endpoint — it routes the whole browser. A <b>Tor window</b> does the same in one click.</li>
 <li><b>Chrome Web Store</b>: open an extension's page in Wyrm and click <b>Add to Wyrm Browser</b> in the bar that appears (the store's own “Add to Chrome” button only works in Google Chrome).</li>
 </ul>"""),
         ("tor", "Tor windows", f"""

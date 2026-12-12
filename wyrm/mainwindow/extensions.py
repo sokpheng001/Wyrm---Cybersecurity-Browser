@@ -166,6 +166,7 @@ class ExtensionsMixin:
             name = ext.localized(staged, manifest, "name") or folder
             # Wyrm Shield: say exactly what the extension will be able to do before installing it
             level, risks = ext.assess(manifest)
+            unsupported = ext.unsupported_capabilities(manifest)   # features this engine can't honor (e.g. VPN proxy)
             origin = ("from the Chrome Web Store" if source == "store"
                       else "from a file on your computer, <b>not</b> from the Chrome Web Store. "
                            "Only add it if you trust whoever gave it to you")
@@ -173,6 +174,9 @@ class ExtensionsMixin:
                     "<br><br>If you add it, it will be able to:")
             if not risks:
                 body = (f"<b>{_esc(name)}</b> comes {origin}. It asks for no special permissions.")
+            if unsupported:
+                body += ("<br><br>⚠ <b>Heads-up:</b> part of this extension won't work in Wyrm.<br>• "
+                         + "<br>• ".join(_esc(u) for u in unsupported))
             from ..ui.dialogs import security_warning
             if not security_warning(self, level, f"Add “{name}”?", body, risks,
                                     proceed="Add extension", back="Cancel"):

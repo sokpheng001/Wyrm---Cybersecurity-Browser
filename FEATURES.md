@@ -147,7 +147,10 @@ screen for a big working view — press `Esc` or the button again to restore its
   **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
   Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
   then CVSS — so the components actually exploited in the wild surface at the top.
-- **Traffic** — every request, filterable, with per-site focus; route through **Burp/ZAP** (Settings → Network).
+- **Traffic** — every request, filterable, with per-site focus; route the whole browser through an upstream proxy
+  (Settings → Network) — **SOCKS5** or HTTP, so a VPN/proxy provider's endpoint changes the IP and country a site
+  sees, or chain to **Burp/ZAP**. (Browser VPN/proxy *extensions* can't do this on Wyrm's engine — the `proxy`
+  extension API isn't available — so Wyrm warns you when you add one and points you here.)
 - **Site map** — host/path tree built from observed traffic.
 - **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
   **ProjectDiscovery Chaos** (search public bug-bounty programs and load their published subdomains; no API key).

@@ -6,6 +6,13 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Route the browser through a SOCKS5 / VPN proxy.** Settings → Network now has a **Type** choice — **SOCKS5**
+  (a VPN/proxy provider's endpoint) or HTTP (Burp/ZAP). The whole browser is routed through it, so the IP and
+  **country a website sees actually changes** — the thing a browser VPN *extension* can't do on Wyrm's engine.
+- **Honest warning for extensions that can't work here.** Wyrm's engine implements only a subset of the Chrome
+  extension APIs. When you add an extension that needs one it can't honor — a **VPN/proxy** extension (the
+  `proxy` API) or old Manifest-V2 request blocking — Wyrm now tells you up front that part of it won't work, and
+  points you to the native feature that does (Settings → Network for proxy/VPN; Shields for blocking).
 - **Scan the whole stack for CVEs.** Security → Overview adds **Scan stack for CVEs**: after a page is analysed,
   one click looks up known CVEs for *every* detected component at once — matched against OSV (npm, PyPI, Go,
   Maven, RubyGems, Packagist…) and NVD (servers, CMS) — and ranks them by real-world risk: **CISA KEV**

@@ -462,11 +462,19 @@ class SettingsDialog(QDialog):
     # ----------------------------------------------------- Network (proxy)
     def _network(self):
         page, lay = self._page()
-        self._note(lay, "Route all browser traffic through an intercepting proxy such as Burp Suite or OWASP ZAP. "
+        self._note(lay, "Route all browser traffic through a proxy — a testing proxy such as Burp Suite or OWASP "
+                        "ZAP, or a VPN/proxy provider's <b>SOCKS5</b> or HTTP endpoint to change the IP and country "
+                        "a website sees (browser extensions can't do this on this engine; a native proxy can). "
                         "Proxy changes apply after a restart.")
         self.proxy_enabled = QCheckBox("Use an upstream proxy")
         self.proxy_enabled.setChecked(self.settings.value("proxy/enabled", False, type=bool))
-        self._row(lay, "", self.proxy_enabled, "proxy burp zap upstream")
+        self._row(lay, "", self.proxy_enabled, "proxy burp zap upstream vpn socks")
+        self.proxy_scheme = QComboBox()
+        for label, val in (("HTTP (Burp / ZAP / HTTP proxy)", "http"), ("SOCKS5 (VPN / SOCKS proxy)", "socks5")):
+            self.proxy_scheme.addItem(label, val)
+        self.proxy_scheme.setCurrentIndex(max(0, self.proxy_scheme.findData(
+            self.settings.value("proxy/scheme", "http", type=str))))
+        self._row(lay, "Type", self.proxy_scheme, "proxy type scheme http socks5 vpn")
         self.proxy_host = QLineEdit(self.settings.value("proxy/host", "127.0.0.1"))
         self._row(lay, "Host", self.proxy_host, "proxy host address")
         self.proxy_port = QSpinBox()
@@ -478,6 +486,7 @@ class SettingsDialog(QDialog):
         # QA-U6: Host/Port are only meaningful when an upstream proxy is enabled
         def _sync_proxy_fields(_checked=None):
             on = self.proxy_enabled.isChecked()
+            self.proxy_scheme.setEnabled(on)
             self.proxy_host.setEnabled(on)
             self.proxy_port.setEnabled(on)
         self.proxy_enabled.toggled.connect(_sync_proxy_fields)
@@ -654,14 +663,16 @@ class SettingsDialog(QDialog):
         for key in ("ads", "trackers", "malware", "linkguard", "antifp", "popups", "params", "youtube"):
             s.setValue(f"shields/{key}", getattr(self, f"sh_{key}").isChecked())
         from . import proxycfg
-        proxy_before = (s.value("proxy/enabled", False, type=bool), s.value("proxy/host", ""), s.value("proxy/port", 0, type=int),
+        proxy_before = (s.value("proxy/enabled", False, type=bool), s.value("proxy/scheme", "http", type=str),
+                        s.value("proxy/host", ""), s.value("proxy/port", 0, type=int),
                         proxycfg.insecure_setting(s, self._tls_eng_id))
         s.setValue("proxy/enabled", self.proxy_enabled.isChecked())
+        s.setValue("proxy/scheme", self.proxy_scheme.currentData())
         s.setValue("proxy/host", self.proxy_host.text().strip() or "127.0.0.1")
         s.setValue("proxy/port", self.proxy_port.value())
         proxycfg.set_insecure(s, self._tls_eng_id, self.proxy_insecure.isChecked())   # B7: per engagement
-        proxy_after = (self.proxy_enabled.isChecked(), s.value("proxy/host", ""), self.proxy_port.value(),
-                       self.proxy_insecure.isChecked())
+        proxy_after = (self.proxy_enabled.isChecked(), self.proxy_scheme.currentData(), s.value("proxy/host", ""),
+                       self.proxy_port.value(), self.proxy_insecure.isChecked())
         # apply live where possible
         self.win.engine_box.setCurrentIndex(max(0, self.win.engine_box.findData(self.engine.currentData())))
         self.win.apply_theme(self.theme.currentData())

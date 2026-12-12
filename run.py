@@ -32,7 +32,9 @@ def apply_proxy_flags():
     s = QSettings()
     if not s.value("proxy/enabled", False, type=bool):
         return
-    flags = [f"--proxy-server=http://{s.value('proxy/host', '127.0.0.1')}:{s.value('proxy/port', 8080, type=int)}",
+    scheme = s.value("proxy/scheme", "http", type=str)
+    scheme = "socks5" if scheme == "socks5" else "http"   # SOCKS5 (VPN/proxy providers) or HTTP (Burp/ZAP)
+    flags = [f"--proxy-server={scheme}://{s.value('proxy/host', '127.0.0.1')}:{s.value('proxy/port', 8080, type=int)}",
              "--proxy-bypass-list=<-loopback>"]
     from wyrm import proxycfg   # B7: per-engagement choice (Chromium's flags are fixed for this run)
     if proxycfg.upstream_unverified(s, proxycfg.startup_engagement(s)):

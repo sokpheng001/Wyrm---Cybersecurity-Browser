@@ -168,7 +168,13 @@ class PrivacyMixin:
         s = self.settings
         if not s.value("proxy/enabled", False, type=bool):
             return None
-        p = f"http://{s.value('proxy/host', '127.0.0.1')}:{s.value('proxy/port', 8080, type=int)}"  # NOSONAR - scheme of the user's own HTTP proxy (CONNECT tunnels TLS)
+        host, port = s.value("proxy/host", "127.0.0.1"), s.value("proxy/port", 8080, type=int)
+        # match the browser engine's proxy: SOCKS5 (VPN/proxy providers) resolves DNS at the proxy (socks5h),
+        # so names don't leak locally; otherwise the user's own HTTP proxy (CONNECT tunnels TLS).
+        if s.value("proxy/scheme", "http", type=str) == "socks5":
+            p = f"socks5h://{host}:{port}"
+        else:
+            p = f"http://{host}:{port}"  # NOSONAR - scheme of the user's own HTTP proxy (CONNECT tunnels TLS)
         return {"http": p, "https": p}
 
     def verify_tls(self) -> bool:

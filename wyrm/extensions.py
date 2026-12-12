@@ -219,6 +219,30 @@ _HIGH = {"cookies", "webRequest", "webRequestBlocking", "scripting", "nativeMess
 _ALL_SITES = {"<all_urls>", "*://*/*", "http://*/*", "https://*/*"}  # NOSONAR - extension host-permission patterns, not a request
 
 
+# Permissions whose Chrome API the Qt WebEngine extension runtime does not implement: an extension that relies on
+# one of these loads and its popup works, but its core job silently does nothing. We say so up front and point to
+# the native Wyrm feature that does the same thing at the engine level.
+_UNSUPPORTED = {
+    "proxy": ("reroute your connection (VPN / proxy extensions)", "it can't change your IP or location — use "
+              "Settings → Proxy (SOCKS5 or HTTP) to route the whole browser through a VPN/proxy instead"),
+    "webRequest": ("block or rewrite network requests the old (Manifest V2) way", "use an extension that blocks "
+                   "with declarativeNetRequest, or Wyrm's built-in Shields"),
+    "webRequestBlocking": ("block network requests the old (Manifest V2) way", "use Wyrm's built-in Shields"),
+    "vpnProvider": ("act as a system VPN", "use Settings → Proxy, or a Tor window"),
+}
+
+
+def unsupported_capabilities(manifest: dict) -> list[str]:
+    """Plain-language notes for any permission this engine can't honor, each ending in what to use instead.
+    Empty when the extension asks for nothing we'd silently ignore."""
+    perms = {p for p in manifest.get("permissions", []) if isinstance(p, str)}
+    out = []
+    for perm, (does, instead) in _UNSUPPORTED.items():
+        if perm in perms:
+            out.append(f"This extension wants to {does}, which Wyrm's engine doesn't support — {instead}.")
+    return out
+
+
 def assess(manifest: dict) -> tuple[str, list[str]]:
     """('danger' | 'caution', plain-language list of what the extension can do) from its manifest."""
     perms = [p for p in manifest.get("permissions", []) if isinstance(p, str)]
