@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Auth testing, deeper.** The **JWT** tool now **cracks** the HMAC signing secret (HS256/384/512 against a
+  built-in common/framework-default list, plus your own extra words) and lets you **forge `alg:none`** and
+  re-sign arbitrary claims once cracked — the proof that a weak secret is exploitable. And the passive **Overview**
+  now reviews the **auth flow**: OAuth2/OIDC implicit flow, tokens in the URL, missing `state`/PKCE, loose
+  `redirect_uri`, and unsigned SAML assertions — straight from the authorize/callback URL.
 - **Prove it, don't just flag it — scope-gated exploitation.** A new **Tools → Exploit** turns a *detected*
   vulnerability into *evidenced* impact. **Blind SQL injection extraction** recovers a read-only value (DB
   version / user / database name) one character at a time across MySQL, PostgreSQL, MSSQL, Oracle and SQLite;

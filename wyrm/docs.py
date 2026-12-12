@@ -385,21 +385,27 @@ DOCS: dict[str, dict] = {
     "JWT": {
         "slug": "jwt",
         "parent": "Tools",
-        "summary": "Decode a JSON Web Token to read its header and payload, with notes on weak settings.",
+        "summary": "Decode a JSON Web Token to read its header and payload, with notes on weak settings, plus "
+                   "secret <b>cracking</b> and token <b>forging</b> for authorized testing.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> → <b>JWT</b>.",
             "Paste a token into <b>Paste a JWT (eyJ…)</b>. It decodes as you type.",
             "Read <b>NOTES</b> (e.g. <code>alg</code> problems or expiry), then the <b>HEADER</b> and "
             "<b>PAYLOAD</b>.",
+            "Click <b>Crack HS secret</b> to brute an HS256/384/512 secret against a built-in list of common and "
+            "framework-default secrets (add your own in <b>Extra secrets</b>). A cracked secret means anyone can "
+            "forge tokens — report it.",
+            "Click <b>Forge alg:none</b> to build an unsigned token (copied to the clipboard) and send it from "
+            "Repeater to test whether the server accepts it.",
         ],
         "tips": [
-            "The signature is not verified, only checked for presence. Never trust claims that have not been verified.",
-            "For HS256/384/512 tokens Wyrm also tries a built-in list of common and framework-default secrets, "
-            "offline. A <b>⚠ WEAK SIGNING SECRET</b> note means anyone can forge tokens for that app: report it "
-            "and ask for a long random secret.",
-            "To test whether a server accepts an unsigned token, use the Decoder's <i>JWT forge alg:none</i>, then "
-            "send it from Repeater.",
+            "The decode view does not verify the signature, only checks it is present. Never trust claims that have "
+            "not been verified.",
+            "A cracked HMAC secret lets you re-sign arbitrary claims (role=admin, a different user id) — that is the "
+            "proof to put in the report.",
+            "A server that accepts an <i>alg:none</i> token, or a token re-signed with a cracked secret, is "
+            "critically broken.",
         ],
         "safety": "",
     },

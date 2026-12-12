@@ -378,6 +378,35 @@ def scan_js(page: dict, in_scope, proxies=None, verify=True, max_files=25) -> li
 
 
 # ------------------------------------------------------------------ orchestration
+def check_auth_flow(url: str, page: dict) -> list[dict]:
+    """Passive OAuth2 / OIDC / SAML review from the current URL (and any SAML message carried in it).
+
+    OAuth/OIDC flaws (implicit flow, tokens in the URL, missing state/PKCE, loose redirect_uri) are visible in
+    the authorize/callback URL. SAML in the URL is decoded and checked for an unsigned assertion. Heuristic —
+    confirm by hand. Nothing is sent; this reads the URL already in the address bar."""
+    import base64
+    import re as _re
+    from urllib.parse import unquote
+    from . import authcrack
+    out = []
+    low = url.lower()
+    oauth_markers = ("response_type=", "client_id=", "redirect_uri=", "access_token=", "id_token=",
+                     "/authorize", "/oauth", "/connect/authorize", "oauth_token=")
+    if any(m in low for m in oauth_markers):
+        for iss in authcrack.analyze_oauth(url).get("issues", []):
+            out.append(issue("Authentication flow", iss["title"], iss["severity"], iss.get("detail", ""), url))
+    m = _re.search(r"SAML(?:Response|Request)=([^&\s]+)", url)
+    if m:
+        try:
+            xml = base64.b64decode(unquote(m.group(1)) + "===").decode("utf-8", "replace")
+            if "<" in xml:
+                for iss in authcrack.analyze_saml(xml).get("issues", []):
+                    out.append(issue("Authentication flow", iss["title"], iss["severity"], iss.get("detail", ""), url))
+        except Exception:  # noqa: BLE001, S110
+            pass
+    return out
+
+
 def analyze(url: str, page: dict, in_scope=None, proxies=None, verify=True) -> dict:
     """Run every passive check. Returns {'issues': [...], 'grade': 'A'..'F', 'errors': [...]}."""
     p = urlparse(url)
@@ -394,6 +423,7 @@ def analyze(url: str, page: dict, in_scope=None, proxies=None, verify=True) -> d
     if https and p.hostname and not via_socks:  # raw TLS socket would bypass Tor: skip in Tor windows
         issues += check_tls(fetch_tls(p.hostname, p.port or 443))
     issues += check_page(page)
+    issues += check_auth_flow(url, page)
     issues += detect_tech(page, resp["headers"])
     try:
         issues += scan_js(page, in_scope, proxies, verify)

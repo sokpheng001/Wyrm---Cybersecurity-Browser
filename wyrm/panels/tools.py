@@ -588,7 +588,62 @@ class ToolsTab(QWidget):
         self.j_out = mono(QPlainTextEdit())
         self.j_out.setReadOnly(True)
         v.addWidget(self.j_out, 1)
+        words = QHBoxLayout()
+        words.addWidget(QLabel("Extra secrets"))
+        self.j_words = mono(QLineEdit())
+        self.j_words.setPlaceholderText("optional wordlist — comma or space separated")
+        words.addWidget(self.j_words, 1)
+        v.addLayout(words)
+        brow = QHBoxLayout()
+        self.j_crack = QPushButton("Crack HS secret")
+        self.j_crack.clicked.connect(self._jwt_crack)
+        self.j_none = QPushButton("Forge alg:none")
+        self.j_none.clicked.connect(self._jwt_forge_none)
+        brow.addWidget(self.j_crack)
+        brow.addWidget(self.j_none)
+        brow.addStretch(1)
+        v.addLayout(brow)
         return w
+
+    def _jwt_crack(self):
+        from ..security import authcrack
+        t = self.j_in.toPlainText().strip()
+        if not t:
+            return
+        extra = [s for s in re.split(r"[,\s]+", self.j_words.text().strip()) if s]
+        secrets = list(dict.fromkeys(list(authcrack.DEFAULT_SECRETS) + extra))
+        self.j_crack.setEnabled(False)
+        self.j_crack.setText("Cracking…")
+
+        def done(ok, res):
+            self.j_crack.setEnabled(True)
+            self.j_crack.setText("Crack HS secret")
+            if ok and res:
+                self.j_out.setPlainText(f"✓ SECRET CRACKED: {res!r}\n\nThis token is signed with a guessable "
+                                        "HMAC secret — you can forge any claims. Rotate to a long random secret.\n\n"
+                                        + self.j_out.toPlainText())
+            elif ok:
+                self.j_out.setPlainText("No secret found in the wordlist (tried "
+                                        f"{len(secrets)}). Add more candidates in Extra secrets.\n\n"
+                                        + self.j_out.toPlainText())
+            else:
+                QMessageBox.warning(self, "Crack failed", str(res))
+        self.win.runner.run(lambda: authcrack.crack_hs(t, secrets), done)
+
+    def _jwt_forge_none(self):
+        from ..security import authcrack
+        t = self.j_in.toPlainText().strip()
+        if not t:
+            return
+        try:
+            forged = authcrack.forge_alg_none(t)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Can't forge", str(e))
+            return
+        QGuiApplication.clipboard().setText(forged)
+        self.j_out.setPlainText(f"FORGED alg:none TOKEN (copied to clipboard):\n\n{forged}\n\n"
+                                "Send it from Repeater to test whether the server accepts an unsigned token "
+                                "(a server that does is critically broken).\n\n" + self.j_out.toPlainText())
 
     def _decode_jwt(self):
         t = self.j_in.toPlainText().strip()

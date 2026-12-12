@@ -143,7 +143,9 @@ screen for a big working view — press `Esc` or the button again to restore its
   Creating, switching or leaving an engagement **keeps your open tabs** (no reload); new tabs use the active
   engagement's isolated session. *Add this site to engagement scope* adds the current host — or, with no engagement
   yet, opens New engagement with it filled in.
-- **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
+- **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints,
+  **auth-flow review** — OAuth2/OIDC implicit flow, tokens in the URL, missing `state`/PKCE, loose `redirect_uri`,
+  and unsigned SAML assertions, read straight from the authorize/callback URL).
   **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
   Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
   then CVSS — so the components actually exploited in the wild surface at the top. A **🔥 Trending —
@@ -183,8 +185,10 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   **JSON pretty-print &amp; minify**; **URL parse (components)**; **Unix time → UTC** (epoch seconds/ms/µs);
   **Punycode/IDN decode** (unmask `xn--` homograph/look-alike phishing domains); and
   **Smart decode**, which auto-detects and chains decoders (and pretty-prints trailing JSON).
-- **JWT** — decode header/claims, flag `alg:none`, **forge an `alg:none` token** (to test unsigned-token
-  acceptance), and an **offline weak-secret check** for HS256/384/512 tokens.
+- **JWT** — decode header/claims, flag `alg:none`/expiry/alg-confusion, **crack the HMAC secret** (HS256/384/512
+  against a built-in list of common & framework-default secrets, plus your own **Extra secrets**), **forge an
+  `alg:none` token** and (once cracked) **re-sign arbitrary claims** — the proof that a weak secret means anyone
+  can forge tokens.
 - **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. bcrypt, Argon2, SHA-256/512 crypt,
   phpass, Werkzeug/Django, Cisco IOS type 8/9, apr1, scrypt, LDAP, MySQL), and a weak-password hint.
 - **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
