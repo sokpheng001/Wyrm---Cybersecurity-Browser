@@ -317,7 +317,7 @@ DOCS: dict[str, dict] = {
     "Tools": {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
-                   "JWT, Hash, Comparer, Sequencer, Match &amp; Replace and AI Triage.",
+                   "JWT, Hash, Comparer, Sequencer, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -476,6 +476,41 @@ DOCS: dict[str, dict] = {
             "Duplicates or low per-character entropy at fixed positions point to a weak generator.",
         ],
         "safety": "",
+    },
+    "Exploit": {
+        "slug": "exploit",
+        "parent": "Tools",
+        "summary": "Turn a <i>detected</i> vulnerability into <i>proof</i> — the step that separates a scanner result "
+                   "from a finding a client will act on. Two proofs today: <b>blind SQL injection data extraction</b> "
+                   "(recovers a read-only value — DB version, user or name — one character at a time) and <b>SSRF "
+                   "internal-reach proof</b> (points a confirmed SSRF at an out-of-band canary and cloud-metadata / "
+                   "localhost and reports what answered). Non-destructive by design: it proves impact, it never "
+                   "alters data or dumps at scale.",
+        "needs": "A host <b>in the current engagement's scope</b> and an explicit authorization tick. Exploitation "
+                 "sends real attack traffic — only run it against systems you are authorized to test.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Exploit</b>. Read the notice and tick <b>I am authorized to test this target "
+            "in the current engagement</b> — the Run button stays disabled until the target is in scope and the box "
+            "is ticked.",
+            "Pick a proof: <b>SQLi — blind data extraction</b> or <b>SSRF — prove internal reach</b>.",
+            "Enter the request and mark the injection/target point with <b>§</b> (in the URL, a header or the body) — "
+            "or click <b>Use current page</b>.",
+            "For SQLi: choose the <b>DBMS</b> and what to <b>Extract</b> (banner/user/db), keep or edit the injection "
+            "template, and set the <b>TRUE when response</b> rule (contains text, status, or slower-than for "
+            "time-based). Click <b>Run proof</b>.",
+            "For SSRF: optionally paste an <b>OOB canary URL</b> from the OOB Interactions tab, then <b>Run proof</b>. "
+            "Check the OOB tab for a canary hit.",
+            "When impact is proven, click <b>Add to findings</b> to save it with its evidence.",
+        ],
+        "tips": [
+            "SQLi calibrates first: if the oracle can't tell <code>1=1</code> from <code>1=2</code> it stops and "
+            "tells you — fix the § point, the template, or the TRUE-when rule.",
+            "For time-based blind SQLi, use a sleeping template like "
+            "<code>' AND IF({cond},SLEEP(2),0)-- -</code> and the <b>slower than (ms)</b> rule.",
+        ],
+        "safety": "Runs only on hosts in the active engagement's scope, keeps proofs read-only and non-destructive, "
+                  "and records what was sent. Unauthorized access to a computer system is a crime — only test what "
+                  "you are permitted to.",
     },
     "AI Triage": {
         "slug": "ai-triage",

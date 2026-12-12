@@ -192,6 +192,14 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
 - **Comparer** — side-by-side + inline diff.
 - **Sequencer** — token entropy analysis.
+- **Exploit** — scope-gated **proof-of-impact** exploitation: turn a *detected* vulnerability into *confirmed,
+  evidenced* impact for the report. **Blind SQL injection data extraction** recovers a read-only value (DB
+  version, current user, database name) one character at a time via a boolean/time oracle across five DBMS
+  families (MySQL, PostgreSQL, MSSQL, Oracle, SQLite); **SSRF internal-reach proof** points a confirmed SSRF at an
+  out-of-band canary and at cloud-metadata / localhost targets and reports which answered. Non-destructive by
+  design — it proves impact, never alters data or dumps at scale. Runs **only on hosts in the active engagement's
+  scope**, behind an explicit authorization tick and a legal notice, and calibrates its oracle (true vs false)
+  before extracting. One-click **Add to findings** with the evidence.
 - **Secrets** — detects API keys/tokens in traffic (AWS, GitHub, GitLab, Google, Slack, Stripe, npm, OpenAI,
   Anthropic, Hugging Face, Groq, xAI/Grok, Perplexity, Replicate, LangSmith, Postman, Databricks, DigitalOcean,
   PyPI, Shopify, Square, Telegram, private keys, **crypto/web3 wallet keys** (Bitcoin WIF, BIP32 `xprv`, labelled

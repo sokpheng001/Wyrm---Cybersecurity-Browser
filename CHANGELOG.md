@@ -6,6 +6,13 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Prove it, don't just flag it — scope-gated exploitation.** A new **Tools → Exploit** turns a *detected*
+  vulnerability into *evidenced* impact. **Blind SQL injection extraction** recovers a read-only value (DB
+  version / user / database name) one character at a time across MySQL, PostgreSQL, MSSQL, Oracle and SQLite;
+  **SSRF proof** points a confirmed SSRF at an out-of-band canary and cloud-metadata / localhost and reports what
+  answered. It's non-destructive (proof, never mass data), runs **only on in-scope engagement hosts** behind an
+  explicit authorization tick and legal notice, calibrates true-vs-false before extracting, and saves to findings
+  with evidence in one click.
 - **See what's being exploited *right now*.** The stack CVE scan now pulls a **🔥 Trending — exploited right
   now** panel to the top: the CVEs on your target that are on **CISA KEV** (confirmed exploited in the wild) or
   carry a high **EPSS** score, each labelled with *why* — confirmed exploited, used in ransomware, newly

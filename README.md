@@ -115,7 +115,8 @@ rm -rf ~/.local/opt/wyrm ~/.local/bin/Wyrm ~/.local/share/applications/wyrm.desk
 ## Features
 
 Wyrm is a full browser plus a security-testing suite: private browsing with Shields, an intercepting proxy,
-recon, an active/passive vulnerability scanner, and a toolbox (Decoder, JWT, Hash, Repeater, Comparer…).
+recon, an active/passive vulnerability scanner, scope-gated proof-of-impact exploitation (blind SQLi extraction,
+SSRF reach), and a toolbox (Decoder, JWT, Hash, Repeater, Comparer…).
 
 Highlights:
 

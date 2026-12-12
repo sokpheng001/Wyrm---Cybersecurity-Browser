@@ -525,6 +525,21 @@ def send_request(method: str, url: str, headers_text: str, body: str, proxies=No
     return {"status": r.status_code, "head": head, "body": text}
 
 
+def timed_request(method: str, url: str, headers: dict | None = None, body: str | None = None,
+                  proxies=None, verify=True, timeout: float = 15) -> dict:
+    """A single request measured for time — the oracle primitive for blind exploitation (boolean- or time-based).
+    Returns {"ms", "status", "body", "len"}. Redirects are NOT followed (a 3xx is a distinct, usable signal)."""
+    t = time.perf_counter()
+    hdrs = {k: v for k, v in (headers or {}).items() if k.lower() != "content-length"}
+    r = requests.request(method, url, headers=hdrs, data=body.encode() if body else None,
+                         timeout=timeout, proxies=proxies, verify=verify, allow_redirects=False)
+    ms = (time.perf_counter() - t) * 1000
+    ctype = r.headers.get("content-type", "")
+    text = r.text[:200000] if ("text" in ctype or "json" in ctype or "xml" in ctype
+                               or "javascript" in ctype or not ctype) else ""
+    return {"ms": ms, "status": r.status_code, "body": text, "len": len(r.content)}
+
+
 def to_curl(method: str, url: str, headers: dict | None = None, body: str | None = None) -> str:
     q = lambda s: "'" + s.replace("'", "'\\''") + "'"  # noqa: E731
     parts = ["curl", "-i"]
