@@ -1574,7 +1574,7 @@ def render_welcome() -> str:
         ("Security panel", "Scan pages, map a site, run the built-in ProjectDiscovery tools, Intruder, Repeater "
                            "and the Decoder/Comparer/Sequencer — press the shield in the toolbar. Switch between the "
                            "<b>🔴 Red</b> (offense) and <b>🔵 Blue</b> (defense — hardening report &amp; asset "
-                           "watch) workspaces at the top of the panel."),
+                           "watch) workspaces with the team pill in the tab strip."),
         ("Intercept &amp; OOB", "Hold and edit requests (Ctrl+Alt+I), and catch blind-vuln callbacks with the "
                                "OOB Interactions listener."),
         ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links), scan the whole "

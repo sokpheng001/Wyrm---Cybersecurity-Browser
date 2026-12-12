@@ -137,8 +137,8 @@ Intruder · Tools · Proxy · WebSocket · Workflows · Session / auth · API &a
 
 ### 🔴 Red / 🔵 Blue workspaces
 
-A switch at the top of the panel gives each team **its own set of tools**, so you're not hunting through the
-other side's kit:
+The **team pill** in the tab strip (RED TEAM / BLUE TEAM) gives each team **its own set of tools**, so you're
+not hunting through the other side's kit — switching the team reshapes the Security panel:
 
 - **🔴 Red (offense)** — the full attack surface: Recon, Scanner, Audit, Exploit, Intruder, Repeater,
   smuggling, client-side — *break in and prove it*.
@@ -151,7 +151,8 @@ other side's kit:
     attacked in the wild*.
   - Plus the passive **Overview**, **Shields** and **Findings** it builds on.
 
-  The accent colour follows the workspace, and Wyrm remembers which one you were in. Red is the default.
+  The accent colour follows the workspace, and Wyrm remembers which one you were in (Blue, the defensive
+  standard, is the default — click the pill to switch to Red).
 
 The panel's title bar has **detach** (pop into its own window), **float**, and **⛶ full screen** (fill the whole
 screen for a big working view — press `Esc` or the button again to restore its previous place and size).

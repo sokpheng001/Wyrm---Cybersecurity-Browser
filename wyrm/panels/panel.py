@@ -75,8 +75,8 @@ class SecurityPanel(QDockWidget):
                 "Defense": self.defense}
         self._tabs = tabs
         self._addon_tab_names: list[str] = []
-        self._mode = "blue" if str((getattr(win, "settings", None) and win.settings.value("panel/mode", "red"))
-                                    or "red").lower() == "blue" else "red"
+        # Follows the global Red/Blue team mode (the pill in the tab strip); apply_mode() calls set_mode() on us.
+        self._mode = "blue" if str(getattr(win, "mode", "blue")).lower() == "blue" else "red"
         self._groups = toolnav.groups_for_mode(self._mode)
         self._settings = getattr(win, "settings", None)
         self._pinned: list[str] = self._load_list("panel/pinned")
@@ -93,21 +93,7 @@ class SecurityPanel(QDockWidget):
         cv = QVBoxLayout(col)
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
-        # Red/Blue workspace switch — each team gets its own set of tools.
-        self._mode_btns: dict[str, QPushButton] = {}
-        mrow = QHBoxLayout()
-        mrow.setContentsMargins(10, 10, 10, 0)
-        mrow.setSpacing(6)
-        for key, label in (("red", "🔴 Red"), ("blue", "🔵 Blue")):
-            mb = QPushButton(label, objectName="ModeBtn")
-            mb.setCheckable(True)
-            mb.setCursor(Qt.CursorShape.PointingHandCursor)
-            mb.setToolTip("Offensive workspace — attack, exploit, prove" if key == "red"
-                          else "Defensive workspace — assess and harden your own assets")
-            mb.clicked.connect(lambda _c=False, k=key: self.set_mode(k))
-            self._mode_btns[key] = mb
-            mrow.addWidget(mb)
-        cv.addLayout(mrow)
+        # The Red/Blue workspace is chosen by the team pill in the tab strip (set_mode), not a switch in here.
         self.nav_search = QLineEdit(objectName="NavSearch")
         self.nav_search.setPlaceholderText("Find a tool…")
         self.nav_search.setClearButtonEnabled(True)
@@ -149,7 +135,6 @@ class SecurityPanel(QDockWidget):
         # all 18 tabs up front, plus the responsive-layout scan, cost ~0.4s per window (slow tab tear-off /
         # Ctrl+N). Only the tab actually shown is realized; the rest build on first view.
         self._polished: set = set()
-        self._style_mode_toggle()
         self._render_nav()
         h.addWidget(col)
         h.addWidget(self.stack, 1)
@@ -167,26 +152,14 @@ class SecurityPanel(QDockWidget):
                 if title == "ADD-ONS":
                     items.extend(self._addon_tab_names)
 
-    def _style_mode_toggle(self):
-        for key, mb in self._mode_btns.items():
-            on = key == self._mode
-            mb.setChecked(on)
-            color = "#da1e28" if key == "red" else "#0f62fe"
-            mb.setStyleSheet(
-                f"#ModeBtn{{padding:4px 8px;border-radius:5px;font-weight:600;"
-                f"border:1px solid {color};color:{'#fff' if on else color};"
-                f"background:{color if on else 'transparent'}}}")
-
     def set_mode(self, mode: str):
-        """Switch between the Red (offense) and Blue (defense) workspaces."""
+        """Follow the global Red (offense) / Blue (defense) team mode. Called by the window's apply_mode when the
+        team pill in the tab strip is toggled; the mode itself is persisted globally (settings "mode")."""
         mode = "blue" if mode == "blue" else "red"
         if mode == self._mode and self._nav_buttons:
             return
         self._mode = mode
-        if self._settings is not None:
-            self._settings.setValue("panel/mode", mode)
         self._rebuild_groups()
-        self._style_mode_toggle()
         self._render_nav()
         visible = {n for _t, items in self._groups for n in items}
         cur = self.stack.currentWidget()

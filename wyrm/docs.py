@@ -327,16 +327,16 @@ DOCS: dict[str, dict] = {
     # ------------------------------------------------------------------ MANUAL
     "Defense": {
         "slug": "defense",
-        "summary": "The <b>Blue-team workspace</b> — the defender's side of Wyrm. Switch to it with the <b>🔵 Blue</b> "
-                   "button at the top of the Security panel. Two roles: a <b>Hardening report</b> that turns the "
+        "summary": "The <b>Blue-team workspace</b> — the defender's side of Wyrm. Switch to it with the <b>team pill</b> "
+                   "in the tab strip (BLUE TEAM / RED TEAM). Two roles: a <b>Hardening report</b> that turns the "
                    "passive analysis and stack CVEs of your own site into a prioritised 'what to fix' list (things "
                    "being exploited right now first), and an <b>Asset watch</b> that checks your domains against the "
                    "live trending-exploit feeds (CISA KEV / high EPSS).",
         "needs": "Systems you operate. Point the Defense tools at your own assets — they assess and advise, they "
                  "don't attack.",
         "steps": [
-            "Click <b>🔵 Blue</b> at the top of the Security panel to enter the Defense workspace (<b>🔴 Red</b> "
-            "switches back to the offensive tools).",
+            "Click the <b>team pill</b> in the tab strip to switch to <b>BLUE TEAM</b> and enter the Defense "
+            "workspace (clicking it again switches back to <b>RED TEAM</b> and the offensive tools).",
             "<b>Hardening report:</b> open your site, then click <b>Assess current page</b>. Read <b>Fix first</b> "
             "(exploited-now and critical/high) then <b>Then harden</b> — each item has a concrete fix.",
             "<b>Asset watch:</b> add the domains you operate and click <b>Scan all</b>. Wyrm flags any whose "

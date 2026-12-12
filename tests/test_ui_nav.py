@@ -59,8 +59,11 @@ def _run_checks():
     assert not w.b_overflow.isVisible()
     print("QA-U1 OK")
 
-    # 3) Security panel tool nav: search finds nested tools, groups collapse, pins go to the top
+    # 3) Security panel tool nav: search finds nested tools, groups collapse, pins go to the top.
+    # The nav follows the team mode; these checks exercise the offensive (Red) workspace's groups.
     p = w.security
+    w.apply_mode("red")
+    app.processEvents()
     p._settings = None            # don't write pins / collapsed groups into the real user settings
     p._pinned, p._collapsed = [], set()
     p._render_nav()

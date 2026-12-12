@@ -4,9 +4,15 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.2
+
+- **One Red/Blue switch, in the tab strip.** The Security-panel workspace now follows the **team pill** in the tab
+  strip (the RED TEAM / BLUE TEAM chip) instead of a second toggle inside the panel — one control, no duplicate.
+  Switching the team there reshapes the panel: Blue shows the defender's tools, Red the full offensive kit.
+
 ## v0.6.1
 
-- **🔴 Red / 🔵 Blue workspaces.** A switch at the top of the Security panel gives each team its own set of tools.
+- **🔴 Red / 🔵 Blue workspaces.** The team pill in the tab strip gives each team its own set of tools.
   **Red** is the offensive kit (Recon, Scanner, Audit, Exploit, Intruder, smuggling, client-side). The new **Blue**
   workspace is a defender's role built from the same data: a **Hardening report** that turns your own site's passive
   analysis + stack CVEs into a prioritised *what to fix* list (things **exploited right now** — CISA KEV / high

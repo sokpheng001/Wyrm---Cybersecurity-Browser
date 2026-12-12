@@ -104,8 +104,8 @@ class AppearanceMixin:
         self.settings.setValue("mode", self.mode)
         for act in getattr(self, "_mode_actions", {}).values():
             act.setChecked(act.data() == self.mode)
-        # default the security panel to the mode's primary workflow
-        self.security.show_tab("Recon" if self.mode == "red" else "Shields")
+        # reshape the security panel to the team's workspace (Blue = Defense tools, Red = full offensive toolset)
+        self.security.set_mode(self.mode)
         self.apply_theme(self.theme_mode)  # re-applies palette/stylesheet with the mode accent + reloads pages
         if self.mode == "red":
             self.toast("Red team mode is ON — offensive workflow: recon and testing tools first. "
