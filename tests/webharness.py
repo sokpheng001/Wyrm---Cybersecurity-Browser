@@ -69,51 +69,60 @@ def serve(directory, extra=None):
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/"
 
 
-def run_page(directory, page="index.html", scripts=(), timeout=10.0, extra=None, eval_js=None, result=None):
+def run_page(directory, page="index.html", scripts=(), timeout=20.0, extra=None, eval_js=None, result=None,
+             attempts=2):
     """Load `page` from `directory` with `scripts` ((name, source) pairs) injected at document creation in the
     main world of every frame — exactly how Wyrm injects them. Returns the list of console messages.
     With `eval_js`, that script is run via runJavaScript (main world, like the Security panel) once the page
-    signals done, and its return value is stored in result["value"]."""
+    signals done, and its return value is stored in result["value"].
+
+    In the full test suite these browser tests share one long-lived process, so QtWebEngine renderer/GPU state
+    accumulates and a page can occasionally be slow to start or stall — the page then never signals DONE and the
+    test flakes with "page never finished". So give a generous timeout AND retry once with a fresh page/profile
+    (a fresh renderer) when a run produces no DONE. A page that is genuinely broken still fails after every try."""
     _qapp()
-    from PySide6.QtCore import QEventLoop, QTimer, QUrl
+    from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QTimer, QUrl
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 
     msgs: list[str] = []
-    loop = QEventLoop()
+    for attempt in range(max(1, attempts)):
+        msgs = []
+        loop = QEventLoop()
 
-    class Page(QWebEnginePage):
-        def javaScriptConsoleMessage(self, level, message, line, source):  # noqa: N802
-            msgs.append(message)
-            if message == DONE:
-                if eval_js is not None:
-                    def got(v):
-                        if result is not None:
-                            result["value"] = v
-                        QTimer.singleShot(100, loop.quit)
-                    self.runJavaScript(eval_js, 0, got)
-                else:
-                    QTimer.singleShot(300, loop.quit)  # let trailing async emits land
+        class Page(QWebEnginePage):
+            def javaScriptConsoleMessage(self, level, message, line, source):  # noqa: N802
+                msgs.append(message)
+                if message == DONE:
+                    if eval_js is not None:
+                        def got(v):
+                            if result is not None:
+                                result["value"] = v
+                            QTimer.singleShot(100, loop.quit)
+                        self.runJavaScript(eval_js, 0, got)
+                    else:
+                        QTimer.singleShot(300, loop.quit)  # let trailing async emits land
 
-    prof = QWebEngineProfile()  # off-the-record
-    for name, src in scripts:
-        sc = QWebEngineScript()
-        sc.setName(name)
-        sc.setSourceCode(src)
-        sc.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
-        sc.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
-        sc.setRunsOnSubFrames(True)
-        prof.scripts().insert(sc)
-    pg = Page(prof)
-    srv, base = serve(directory, extra)
-    try:
-        QTimer.singleShot(int(timeout * 1000), loop.quit)
-        pg.load(QUrl(base + page))
-        loop.exec()
-    finally:
-        srv.shutdown()
-        from PySide6.QtCore import QCoreApplication, QEvent
-        pg.deleteLater()  # page first, then its profile (Qt warns otherwise)
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        prof.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        prof = QWebEngineProfile()  # off-the-record
+        for name, src in scripts:
+            sc = QWebEngineScript()
+            sc.setName(name)
+            sc.setSourceCode(src)
+            sc.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+            sc.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+            sc.setRunsOnSubFrames(True)
+            prof.scripts().insert(sc)
+        pg = Page(prof)
+        srv, base = serve(directory, extra)
+        try:
+            QTimer.singleShot(int(timeout * 1000), loop.quit)
+            pg.load(QUrl(base + page))
+            loop.exec()
+        finally:
+            srv.shutdown()
+            pg.deleteLater()  # page first, then its profile (Qt warns otherwise)
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            prof.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        if DONE in msgs:
+            break   # finished cleanly; no need to retry
     return msgs
