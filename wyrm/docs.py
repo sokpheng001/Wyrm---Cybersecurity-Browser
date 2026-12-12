@@ -59,7 +59,10 @@ DOCS: dict[str, dict] = {
             "<b>Look up CVEs</b> to search known CVEs for one detected component version, or <b>Copy</b> to copy it.",
             "Click <b>Scan stack for CVEs</b> to check every detected component at once — matched against OSV "
             "(npm, PyPI, Go, Maven, RubyGems, Packagist…) and NVD (servers/CMS), then ranked by real-world risk: "
-            "CISA KEV (exploited in the wild) first, then EPSS exploit probability, then CVSS.",
+            "CISA KEV (exploited in the wild) first, then EPSS exploit probability, then CVSS. A <b>🔥 Trending — "
+            "exploited right now</b> panel is pulled to the top: the CVEs that are on CISA KEV or carry a high EPSS "
+            "score, each with why it's trending (confirmed exploited, used in ransomware, newly weaponised, or high "
+            "exploit probability). It's computed live from those feeds, not a static list that goes stale.",
             "Follow the <b>Suggested next steps</b> buttons to jump to the tool that can dig deeper.",
         ],
         "tips": [

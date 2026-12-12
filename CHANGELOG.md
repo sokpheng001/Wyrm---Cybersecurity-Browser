@@ -6,6 +6,13 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **See what's being exploited *right now*.** The stack CVE scan now pulls a **🔥 Trending — exploited right
+  now** panel to the top: the CVEs on your target that are on **CISA KEV** (confirmed exploited in the wild) or
+  carry a high **EPSS** score, each labelled with *why* — confirmed exploited, used in ransomware, newly
+  weaponised, or high exploit probability. It's computed live from those feeds every scan, so it never goes
+  stale. A new **nuclei (trending — critical/high CVEs)** preset runs only the critical & high CVE templates —
+  the actively-exploited class — and, with nuclei's templates auto-refreshing every 6 hours, always checks the
+  newest weaponised CVEs without you choosing templates.
 - **Every pro tool is discoverable — and tells you when it isn't ready.** The Scanner's Tools picker now lists
   *all* the ProjectDiscovery tools (subfinder, nuclei, httpx, katana, naabu…), not just the ones already present.
   Any that isn't available on your machine is shown marked **(not installed)**; select or run it and Wyrm explains

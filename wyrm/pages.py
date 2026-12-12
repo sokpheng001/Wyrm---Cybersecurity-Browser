@@ -1576,8 +1576,9 @@ def render_welcome() -> str:
         ("Intercept &amp; OOB", "Hold and edit requests (Ctrl+Alt+I), and catch blind-vuln callbacks with the "
                                "OOB Interactions listener."),
         ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links), scan the whole "
-                                       "detected stack for known CVEs at once — ranked by CISA KEV, EPSS and CVSS — "
-                                       "and pull endpoints and leaked secrets from its scripts — in the Scanner."),
+                                       "detected stack for known CVEs at once — ranked by CISA KEV, EPSS and CVSS, with "
+                                       "the trending (exploited-right-now) ones pulled to the top — and pull endpoints "
+                                       "and leaked secrets from its scripts — in the Scanner."),
         ("Private &amp; Tor windows", "Open a private window (Ctrl+Shift+N) or a Tor window for anonymous browsing."),
         ("Shields &amp; location", "Ads, trackers, malware and fingerprinting are blocked by default. Hide or spoof "
                                   "your location in Settings → Privacy."),

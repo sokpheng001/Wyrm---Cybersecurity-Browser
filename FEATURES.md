@@ -146,7 +146,10 @@ screen for a big working view — press `Esc` or the button again to restore its
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints).
   **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
   Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
-  then CVSS — so the components actually exploited in the wild surface at the top.
+  then CVSS — so the components actually exploited in the wild surface at the top. A **🔥 Trending —
+  exploited right now** panel is pulled above the list: the CVEs that are on CISA KEV or carry a high EPSS score,
+  each labelled with *why* it's trending (confirmed exploited in the wild, used in ransomware, newly weaponised,
+  or high exploit probability). It's computed live from those feeds — not a static list that goes stale.
 - **Traffic** — every request, filterable, with per-site focus; route the whole browser through an upstream proxy
   (Settings → Network) — **SOCKS5** or HTTP, so a VPN/proxy provider's endpoint changes the IP and country a site
   sees, or chain to **Burp/ZAP**. (Browser VPN/proxy *extensions* can't do this on Wyrm's engine — the `proxy`
@@ -168,7 +171,9 @@ screen for a big working view — press `Esc` or the button again to restore its
   host:port, IP, CIDR): each tool gets the form it needs — subfinder/alterx search the main domain (`www.` dropped).
   The tools **update themselves**: new versions checked daily and **nuclei templates every 6 hours** (new CVE and
   exposure checks), also while Wyrm stays open; SHA-256 verified; read from GitHub's download servers so API rate
-  limits don't block them; paused by **Freeze updates**.
+  limits don't block them; paused by **Freeze updates**. A **nuclei (trending — critical/high CVEs)** preset runs
+  only the critical & high CVE templates — the actively-exploited class — so with the 6-hourly template refresh
+  it always checks the newest weaponised CVEs without you picking templates.
 
 ### Tools
 

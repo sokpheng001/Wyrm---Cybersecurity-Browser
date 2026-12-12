@@ -354,13 +354,30 @@ class OverviewTab(QWidget):
 
     def _render_stack_cves(self, res: dict) -> str:
         """Render the ranked whole-stack CVE result as HTML for the detail pane."""
+        from ..security import trending as _trending
         cves, comps, errs = res.get("cves", []), res.get("components", []), res.get("errors", [])
         vuln = [c for c in comps if c.get("cves")]
         kevs = sum(1 for c in cves if c.get("kev"))
+        hot = _trending.classify(cves)
         html = [f"<p><b>Stack CVE scan</b> — {len(comps)} component{'' if len(comps) == 1 else 's'}, "
                 f"<b>{len(cves)}</b> known CVE{'' if len(cves) == 1 else 's'}"
                 + (f", <span style='color:#da1e28'><b>{kevs} known-exploited (KEV)</b></span>" if kevs else "")
                 + ".</p>"]
+        if hot:
+            box = ["<div style='border-left:3px solid #da1e28;background:rgba(218,30,40,0.08);"
+                   "padding:8px 12px;margin:8px 0'>"
+                   f"<p style='margin:0 0 6px'>🔥 <b>Trending — exploited right now</b> &nbsp;"
+                   f"<span style='color:#8d8d8d'>{escape(_trending.summarize(hot))}</span></p>"]
+            for t in hot[:12]:
+                cid = escape(t.id)
+                url = escape(str(t.cve.get("url", "")))
+                box.append(f"<p style='margin:4px 0'><a href='{url}'><b>{cid}</b></a> "
+                           f"<span style='color:#8d8d8d'>— {escape(t.why)}</span></p>")
+            if len(hot) > 12:
+                box.append(f"<p style='margin:4px 0;color:#8d8d8d'>…and {len(hot) - 12} more trending.</p>")
+            box.append("<p style='margin:6px 0 0;color:#8d8d8d;font-size:12px'>From live feeds — CISA KEV "
+                       "(exploited in the wild) and EPSS (exploit probability), not a static list.</p></div>")
+            html.append("".join(box))
         if not cves:
             html.append("<p style='color:#24a148'>No known CVEs matched the detected versions. "
                         "(Absence of a match isn't proof a component is safe — detection may miss a version.)</p>")
