@@ -4,7 +4,10 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
-## v0.5.0
+## v0.6.0
+
+A full-stack web-pentest release — the tools a red team needs to go from *detecting* an issue to *proving* it,
+and to test what today's engagements actually test.
 
 - **Client-side scanning only a real browser can do.** Overview's new **Client-side scan** reads the *live* DOM —
   the one scan a proxy can't — for **DOM-XSS source→sink flows** (e.g. `location.hash → innerHTML`), **postMessage
@@ -38,6 +41,9 @@ most important points first. Each build of a version adds an "Also in this build
   stale. A new **nuclei (trending — critical/high CVEs)** preset runs only the critical & high CVE templates —
   the actively-exploited class — and, with nuclei's templates auto-refreshing every 6 hours, always checks the
   newest weaponised CVEs without you choosing templates.
+
+## v0.5.0
+
 - **Every pro tool is discoverable — and tells you when it isn't ready.** The Scanner's Tools picker now lists
   *all* the ProjectDiscovery tools (subfinder, nuclei, httpx, katana, naabu…), not just the ones already present.
   Any that isn't available on your machine is shown marked **(not installed)**; select or run it and Wyrm explains
