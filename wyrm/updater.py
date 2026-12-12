@@ -564,9 +564,13 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     closed the still-running browser while it was overwriting files mid-shutdown — which is what produced the
     crash dialog right after clicking Update. Waiting for a clean exit first removes the race.
 
-    Relaunch is done by THIS helper (a Start-Process of the app once the installer has fully exited), not by the
-    installer's own /RELAUNCH [Run] entry — that entry didn't fire on some Windows setups, so the new version
-    installed but never reopened. The helper restarts the same executable path the in-place update overwrote."""
+    Relaunch is belt-and-suspenders, because a single mechanism has failed on real machines (the app updated but
+    never reopened):
+      1. We pass /RELAUNCH, so the installer's own CurStepChanged ShellExec restarts the app (its native code — the
+         windows.iss comment vouches this is more reliable than a [Run] nowait entry).
+      2. THIS helper also Start-Processes the app once the installer has fully exited.
+    Whichever fires first opens the window; run.py's single-instance guard makes the other one hand off and exit, so
+    the user never sees two windows. If one path is blocked (AV, policy, timing), the other still brings it back."""
     import os
     import subprocess
     import sys
@@ -574,13 +578,20 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     inst = _ps_quote(str(path))
     exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
     workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
-    # /CLOSEAPPLICATIONS stays only as a safety net for any lingering QtWebEngine child process (the main app is
-    # already gone by the time the installer runs). /RELAUNCH is NOT passed — we relaunch ourselves below.
-    arglist = "'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'"
-    # Relaunch the new build only after the installer has fully exited (so the files are in place), from the app's
-    # own folder. A detached child survives this helper exiting (Windows doesn't kill children on parent exit).
-    relaunch_cmd = (f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}}; "
-                    if relaunch else "")
+    # /CLOSEAPPLICATIONS is a safety net for any lingering QtWebEngine child process (the main app is already gone by
+    # the time the installer runs). /RELAUNCH (only when relaunching) makes the installer itself reopen the app.
+    args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+    if relaunch:
+        args.append("/RELAUNCH")
+    arglist = ",".join("'" + a + "'" for a in args)
+    # Fallback relaunch, after the installer has fully exited (files in place): the installer's own /RELAUNCH
+    # ShellExec normally reopens Wyrm, so wait a moment and start it ourselves ONLY if it isn't already back — that
+    # way the two relaunch paths never open two windows. A detached child survives this helper exiting.
+    relaunch_cmd = (
+        "Start-Sleep -Milliseconds 2500; "
+        f"if (-not (Get-Process -Name 'Wyrm' -ErrorAction SilentlyContinue)) {{ "
+        f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}} }}; "
+    ) if relaunch else ""
     # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
     # it, delete the downloaded file, then relaunch. Every step is guarded so a stray error never leaves a half state.
     ps = (
