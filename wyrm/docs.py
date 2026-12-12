@@ -340,6 +340,9 @@ DOCS: dict[str, dict] = {
             "(right-click → <b>Send to Repeater</b>), or click <b>+</b> for a new tab.",
             "Or copy a raw HTTP request, or a <code>curl</code> command (e.g. DevTools → <i>Copy as cURL</i>), and "
             "click <b>Paste raw</b>: Wyrm detects which it is and fills the tab.",
+            "Or click <b>Import API</b> to load an <b>OpenAPI/Swagger</b>, <b>Postman</b> collection or <b>GraphQL</b> "
+            "introspection description (paste or from a file): Wyrm turns every operation into a ready request — "
+            "pick one to open it in a new Repeater tab.",
             "Choose the method, edit the URL, the <b>Request headers</b> (one <code>Header: value</code> per "
             "line) and the <b>Request body</b>.",
             "Click <b>Send</b>. The <b>Response</b> shows the raw reply; click <b>Preview</b> to render HTML "

@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Point Wyrm at an API spec.** Repeater's new **Import API** loads an **OpenAPI/Swagger**, **Postman**
+  collection or **GraphQL** introspection description (paste or file) and turns every operation into a
+  ready-to-fire request — query strings and JSON body skeletons filled in from the schema — so you can start
+  testing an API in seconds instead of hand-building requests.
 - **Auth testing, deeper.** The **JWT** tool now **cracks** the HMAC signing secret (HS256/384/512 against a
   built-in common/framework-default list, plus your own extra words) and lets you **forge `alg:none`** and
   re-sign arbitrary claims once cracked — the proof that a weak secret is exploitable. And the passive **Overview**

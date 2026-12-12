@@ -192,7 +192,9 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. bcrypt, Argon2, SHA-256/512 crypt,
   phpass, Werkzeug/Django, Cisco IOS type 8/9, apr1, scrypt, LDAP, MySQL), and a weak-password hint.
 - **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
-  **Paste raw** (auto-detects a pasted `curl` command and imports it), and **Active scan** one request.
+  **Paste raw** (auto-detects a pasted `curl` command and imports it), **Import API** (load an **OpenAPI/Swagger**,
+  **Postman** collection or **GraphQL** introspection description — paste or file — and turn every operation into a
+  ready-to-fire request, with query/body skeletons filled from the schema), and **Active scan** one request.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
 - **Comparer** — side-by-side + inline diff.
 - **Sequencer** — token entropy analysis.

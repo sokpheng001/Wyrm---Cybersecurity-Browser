@@ -739,6 +739,11 @@ class ToolsTab(QWidget):
                            "(e.g. copied from Proxy/Burp, or the Network tab's 'Copy as cURL')")
         r_paste.clicked.connect(self._r_paste_raw)
         row.addWidget(r_paste)
+        r_import = QPushButton("Import API")
+        r_import.setToolTip("Import an OpenAPI/Swagger, Postman or GraphQL description and load a request into "
+                            "the Repeater")
+        r_import.clicked.connect(self._r_import_api)
+        row.addWidget(r_import)
         self.r_send = QPushButton("Send")
         self.r_send.setObjectName("Primary")
         self.r_send.clicked.connect(self._send)
@@ -1053,6 +1058,88 @@ class ToolsTab(QWidget):
                             self._pretty_json(req["body"]))
         self._r_relabel()
         self.win.toast(f"Loaded {'curl command' if is_curl else 'raw request'} into a new Repeater tab.")
+
+    def _r_import_api(self):
+        """Import an OpenAPI/Swagger, Postman or GraphQL description → pick a request → load it into Repeater."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QListWidget
+        from ..security import apispec
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Import API description")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel("Paste an OpenAPI/Swagger (JSON), Postman collection, or GraphQL introspection result "
+                             "— or load a file."))
+        base_row = QHBoxLayout()
+        base_row.addWidget(QLabel("Base URL"))
+        base = mono(QLineEdit())
+        base.setPlaceholderText("optional — overrides the spec's server, e.g. https://api.target.com")
+        base_row.addWidget(base, 1)
+        lay.addLayout(base_row)
+        src = mono(QPlainTextEdit())
+        src.setPlaceholderText("Paste the API description here…")
+        lay.addWidget(src, 1)
+        listw = QListWidget()
+        lay.addWidget(listw, 1)
+        status = QLabel("")
+        status.setObjectName("Muted")
+        status.setWordWrap(True)
+        lay.addWidget(status)
+        reqs: list = []
+
+        def do_parse():
+            listw.clear()
+            reqs.clear()
+            try:
+                parsed = apispec.parse(src.toPlainText(), base.text().strip() or None)
+            except ValueError as e:
+                status.setText(f"⛔ {e}")
+                return
+            reqs.extend(parsed)
+            for r in parsed:
+                listw.addItem(f"{r.method:6} {r.name}  —  {r.full_url()[:80]}")
+            status.setText(f"Parsed {len(parsed)} request(s) ({parsed[0].source if parsed else '—'}). "
+                           "Select one and Load, or double-click.")
+
+        def do_load():
+            i = listw.currentRow()
+            if not (0 <= i < len(reqs)):
+                return
+            r = reqs[i]
+            hdrs = dict(r.headers)
+            self._r_new_session(r.method, r.full_url(),
+                                "\n".join(f"{k}: {v}" for k, v in hdrs.items()), r.body or "")
+            self._r_relabel()
+            self.win.toast(f"Loaded “{r.name}” into a new Repeater tab.")
+            dlg.accept()
+
+        btn_row = QHBoxLayout()
+        b_file = QPushButton("Load file")
+        b_file.clicked.connect(lambda: self._api_load_file(src))
+        b_parse = QPushButton("Parse")
+        b_parse.setObjectName("Primary")
+        b_parse.clicked.connect(do_parse)
+        btn_row.addWidget(b_file)
+        btn_row.addWidget(b_parse)
+        btn_row.addStretch(1)
+        lay.addLayout(btn_row)
+        listw.itemDoubleClicked.connect(lambda _i: do_load())
+        bb = QDialogButtonBox()
+        load_btn = bb.addButton("Load into Repeater", QDialogButtonBox.ButtonRole.AcceptRole)
+        bb.addButton(QDialogButtonBox.StandardButton.Close)
+        load_btn.clicked.connect(do_load)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        dlg.resize(640, 520)
+        dlg.exec()
+
+    def _api_load_file(self, target: QPlainTextEdit):
+        path, _ = QFileDialog.getOpenFileName(self, "Open API description", "",
+                                              "API specs (*.json *.yaml *.yml);;All files (*)")
+        if path:
+            try:
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    target.setPlainText(fh.read())
+            except OSError as e:
+                self.win.toast(f"Couldn't read the file: {e}", 3000)
 
     def _r_copy_as(self, lang):
         req = {"method": self.r_method.currentText(), "url": self.r_url.text().strip(),
