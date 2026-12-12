@@ -162,7 +162,9 @@ screen for a big working view — press `Esc` or the button again to restore its
   **Content discovery** (common hidden paths — admin, backups, config, VCS, API — scope-gated, throttled, capped,
   with soft-404 calibration). If installed, run
   **subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, asnmap, cdncheck, uncover, mapcidr, alterx** with live
-  results (only installed tools are shown). Type the target any way (`https://www.example.com/login`, a domain,
+  results. These ship inside Wyrm; every tool is listed, and any that isn't available on this machine is shown
+  marked **(not installed)** — select or run it and Wyrm explains how to enable it, instead of hiding it silently.
+  Type the target any way (`https://www.example.com/login`, a domain,
   host:port, IP, CIDR): each tool gets the form it needs — subfinder/alterx search the main domain (`www.` dropped).
   The tools **update themselves**: new versions checked daily and **nuclei templates every 6 hours** (new CVE and
   exposure checks), also while Wyrm stays open; SHA-256 verified; read from GitHub's download servers so API rate

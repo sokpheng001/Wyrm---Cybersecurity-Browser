@@ -207,9 +207,11 @@ DOCS: dict[str, dict] = {
                    "built-in advanced tools (TLS audit, email spoofing posture, subdomain takeover, content "
                    "discovery), and the ProjectDiscovery tools installed on your computer.",
         "needs": "Port scan, CORS test and the active Wyrm tools (TLS audit, subdomain takeover, content "
-                 "discovery) need the host in your engagement scope; the email posture check is passive. nmap "
-                 "and ProjectDiscovery tools (subfinder, httpx, katana, nuclei, naabu, dnsx…) are used only if "
-                 "installed — Wyrm's own tools need nothing installed.",
+                 "discovery) need the host in your engagement scope; the email posture check is passive. The "
+                 "ProjectDiscovery tools (subfinder, httpx, katana, nuclei, naabu, dnsx…) ship inside Wyrm; every "
+                 "tool is listed in the Tools picker, and any that isn't available on this machine is shown marked "
+                 "<i>(not installed)</i> — select or run it and Wyrm explains how to enable it. Wyrm's own tools "
+                 "need nothing installed.",
         "steps": [
             "Type a domain, URL, host:port, IP or CIDR range in <b>Target</b>, or click <b>Use current</b>. "
             "Paste it any way you like — <i>https://www.example.com/login</i> works: each tool gets the form it "

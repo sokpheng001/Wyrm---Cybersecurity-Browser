@@ -247,6 +247,28 @@ def installed() -> list[Tool]:
     return [t for t in TOOLS if find(t.key)]
 
 
+def available(key: str) -> bool:
+    """True when this tool's executable can be found (auto-updated copy, bundled with Wyrm, or on PATH)."""
+    return find(key) is not None
+
+
+def missing() -> list[Tool]:
+    """Tools that aren't available on this machine — shown in the UI so the user knows they exist and can be
+    told how to enable them, instead of silently hiding them."""
+    here = {t.key for t in installed()}
+    return [t for t in TOOLS if t.key not in here]
+
+
+def how_to_enable(key: str) -> str:
+    """A plain-language message for a tool that isn't available, and exactly how to get it."""
+    tool = TOOLS_BY_KEY.get(key)
+    name = tool.name if tool else key
+    binary = tool.binary if tool else key
+    return (f"“{name}” isn’t available on this computer. The ProjectDiscovery tools normally ship inside Wyrm, so "
+            f"reinstalling or updating Wyrm restores it. To use your own copy instead, install {binary} from "
+            f"projectdiscovery.io and make sure it’s on your PATH, then restart Wyrm.")
+
+
 def _dig(obj: dict, dotted: str):
     cur = obj
     for part in dotted.split("."):

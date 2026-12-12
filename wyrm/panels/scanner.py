@@ -184,12 +184,23 @@ class ScannerTab(QWidget):
             self.tool_box.addItem(f"{meta['name']} — {meta['desc']}", ("wyrm", meta["key"]))
             self.tool_box.setItemData(self.tool_box.count() - 1, f"{meta['name']} — {meta['desc']}",
                                       Qt.ItemDataRole.ToolTipRole)
-        if self._pd_tools:   # only the ProjectDiscovery tools installed on this machine are offered (like nmap)
+        if self._pd_tools:   # ProjectDiscovery tools available on this machine (bundled with Wyrm or on PATH)
             _group("— ProjectDiscovery (installed) —")
             for t in self._pd_tools:
                 label = f"{t.name} — {t.desc}"
                 self.tool_box.addItem(label, ("pd", t.key))
                 self.tool_box.setItemData(self.tool_box.count() - 1, label, Qt.ItemDataRole.ToolTipRole)
+        # Tools that aren't available: still shown (so the user knows they exist) but clearly marked; selecting or
+        # running one explains how to enable it instead of silently doing nothing.
+        _pd_missing = pdtools.missing()
+        if _pd_missing:
+            _group("— ProjectDiscovery (not installed) —")
+            for t in _pd_missing:
+                label = f"{t.name} — {t.desc}  (not installed)"
+                self.tool_box.addItem(label, ("pd", t.key))
+                self.tool_box.setItemData(self.tool_box.count() - 1,
+                                          f"{t.name}: not installed — select it to see how to enable it",
+                                          Qt.ItemDataRole.ToolTipRole)
         self.tool_box.setCurrentIndex(1)   # first real tool, past the leading group header
         self.tool_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         tl.addWidget(self.tool_box, 1)
@@ -402,7 +413,10 @@ class ScannerTab(QWidget):
             self.tool_info.setText(self._wtool_desc_html(WYRM_TOOLS_BY_KEY.get(key)))
         else:
             t = pdtools.TOOLS_BY_KEY.get(key)
-            self.tool_info.setText(pd_summary(t) if t else "")
+            if t and not pdtools.available(key):
+                self.tool_info.setText("<b>Not installed.</b> " + escape(pdtools.how_to_enable(key)))
+            else:
+                self.tool_info.setText(pd_summary(t) if t else "")
 
     def run_tool(self):
         if self._scanning:
@@ -418,6 +432,11 @@ class ScannerTab(QWidget):
 
     def run_pd(self, key):
         if self._pd_running:
+            return
+        if not pdtools.available(key):   # selected a not-installed tool: tell the user how to enable it
+            msg = pdtools.how_to_enable(key)
+            self.status.setText(msg)
+            self.win.toast(msg, 9000)
             return
         tool = pdtools.TOOLS_BY_KEY[key]
         if not self.target.text().strip():

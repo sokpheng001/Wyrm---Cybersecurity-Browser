@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Every pro tool is discoverable — and tells you when it isn't ready.** The Scanner's Tools picker now lists
+  *all* the ProjectDiscovery tools (subfinder, nuclei, httpx, katana, naabu…), not just the ones already present.
+  Any that isn't available on your machine is shown marked **(not installed)**; select or run it and Wyrm explains
+  how to enable it instead of silently doing nothing. Part of a wider effort to tell you clearly whenever a
+  feature isn't supported in your setup, rather than failing quietly.
 - **Route the browser through a SOCKS5 / VPN proxy.** Settings → Network now has a **Type** choice — **SOCKS5**
   (a VPN/proxy provider's endpoint) or HTTP (Burp/ZAP). The whole browser is routed through it, so the IP and
   **country a website sees actually changes** — the thing a browser VPN *extension* can't do on Wyrm's engine.
