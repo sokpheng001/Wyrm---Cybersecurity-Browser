@@ -808,6 +808,11 @@ class ToolsTab(QWidget):
             self.r_method.currentText(), self.r_url.text(), tools.parse_headers(self.r_headers.toPlainText()),
             self.r_body.toPlainText()))
         row2.addWidget(scan)
+        self.r_race = QPushButton("Race ×20")
+        self.r_race.setToolTip("Fire 20 copies of this request at once to test for a race condition (TOCTOU) — "
+                               "e.g. redeeming a single-use coupon twice. In-scope targets only.")
+        self.r_race.clicked.connect(self._r_race)
+        row2.addWidget(self.r_race)
         copy = QToolButton()
         copy.setText("Copy as ")
         copy.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -1058,6 +1063,59 @@ class ToolsTab(QWidget):
                             self._pretty_json(req["body"]))
         self._r_relabel()
         self.win.toast(f"Loaded {'curl command' if is_curl else 'raw request'} into a new Repeater tab.")
+
+    def _r_race(self, n: int = 20):
+        """Fire n copies of the current request concurrently and report whether a single-use action raced."""
+        from ..security import desync
+        url = self.r_url.text().strip()
+        host = urlparse(url).hostname or ""
+        if not host:
+            return
+        eng = self.win.engagement
+        if not (eng and eng.scope and eng.in_scope(host) is True) and host not in self._confirmed_hosts:
+            ok = QMessageBox.question(
+                self, "Race test an out-of-scope host?",
+                f"<b>{host}</b> is not confirmed in scope. A race test sends {n} requests at once. "
+                "Only test systems you are authorized to. Continue?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if ok != QMessageBox.StandardButton.Yes:
+                return
+            self._confirmed_hosts.add(host)
+        method = self.r_method.currentText()
+        headers = tools.parse_headers(self.r_headers.toPlainText())
+        body = self.r_body.toPlainText()
+        px, verify = self.win.proxies(), self.win.verify_tls()
+        self.r_race.setEnabled(False)
+        self.r_busy.start(f"Racing {n} parallel requests…")
+
+        def work():
+            from concurrent.futures import ThreadPoolExecutor
+            def one(_i):
+                try:
+                    return tools.timed_request(method, url, headers, body, px, verify)["status"]
+                except Exception:  # noqa: BLE001
+                    return 0
+            with ThreadPoolExecutor(max_workers=n) as ex:
+                codes = list(ex.map(one, range(n)))
+            return codes, desync.analyze_race(codes)
+
+        def done(ok, res):
+            self.r_race.setEnabled(True)
+            self.r_busy.stop()
+            if not ok:
+                self.r_resp.setHtml(f"<pre style='color:#da1e28'>Race failed: {escape(str(res))}</pre>")
+                return
+            codes, verdict = res
+            from collections import Counter
+            dist = ", ".join(f"{c}×{n}" for c, n in sorted(Counter(codes).items()))
+            col = "#da1e28" if verdict["raced"] else "#24a148"
+            self.r_resp.setHtml(
+                f"<p style='color:{col}'><b>{'⚠ Race condition' if verdict['raced'] else 'No race observed'}</b></p>"
+                f"<p>{escape(verdict['note'])}</p>"
+                f"<p style='color:#8d8d8d'>Status codes: {escape(dist)}</p>"
+                "<p style='color:#8d8d8d'>Concurrent-burst test; for a tighter window confirm with a single-packet "
+                "(HTTP/2) attack.</p>")
+        self.win.runner.run(work, done)
 
     def _r_import_api(self):
         """Import an OpenAPI/Swagger, Postman or GraphQL description → pick a request → load it into Repeater."""

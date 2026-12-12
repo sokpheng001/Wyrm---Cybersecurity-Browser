@@ -27,12 +27,13 @@ from PySide6.QtWidgets import (
 
 from .common import SEV_COLOR, sev_badge
 from ..security import (
-    contentdisc, jsrecon, mailsec, pdtools, portscan, severity as _sev, takeover, techdetect, tlsaudit, webchecks,
+    contentdisc, desync, jsrecon, mailsec, pdtools, portscan, severity as _sev, takeover, techdetect, tlsaudit,
+    webchecks,
 )
 from ..widgets import BusyOverlay, WrapRow
 
 # Wyrm's own built-in advanced tools (no external binary needed), shown in one list. Each exposes META + run().
-WYRM_TOOLS = (tlsaudit, mailsec, takeover, contentdisc)
+WYRM_TOOLS = (tlsaudit, mailsec, takeover, contentdisc, desync)
 WYRM_TOOLS_BY_KEY = {m.META["key"]: m for m in WYRM_TOOLS}
 
 

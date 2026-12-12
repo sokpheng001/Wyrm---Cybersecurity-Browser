@@ -163,9 +163,10 @@ screen for a big working view — press `Esc` or the button again to restore its
   **clickjacking test** with a framing proof-of-concept — active checks on in-scope hosts only. Plus Wyrm's own
   **built-in advanced tools** (nothing to install): **TLS/SSL audit** (weak protocols & ciphers, certificate
   expiry/chain/key/signature, HSTS), **Email spoofing posture** (SPF/DMARC/DKIM/MTA-STS, passive DNS-over-HTTPS),
-  **Subdomain takeover** (dangling CNAMEs to unclaimed GitHub Pages/Heroku/S3/Azure/… — fingerprint-based), and
+  **Subdomain takeover** (dangling CNAMEs to unclaimed GitHub Pages/Heroku/S3/Azure/… — fingerprint-based),
   **Content discovery** (common hidden paths — admin, backups, config, VCS, API — scope-gated, throttled, capped,
-  with soft-404 calibration). If installed, run
+  with soft-404 calibration), and **HTTP request smuggling** (a non-destructive CL.TE / TE.CL timing probe for
+  front-end/back-end desync — flagged as *suspected*, confirm by hand). If installed, run
   **subfinder, dnsx, naabu, httpx, katana, nuclei, tlsx, asnmap, cdncheck, uncover, mapcidr, alterx** with live
   results. These ship inside Wyrm; every tool is listed, and any that isn't available on this machine is shown
   marked **(not installed)** — select or run it and Wyrm explains how to enable it, instead of hiding it silently.
@@ -194,7 +195,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
   **Paste raw** (auto-detects a pasted `curl` command and imports it), **Import API** (load an **OpenAPI/Swagger**,
   **Postman** collection or **GraphQL** introspection description — paste or file — and turn every operation into a
-  ready-to-fire request, with query/body skeletons filled from the schema), and **Active scan** one request.
+  ready-to-fire request, with query/body skeletons filled from the schema), **Race ×20** (fire 20 copies at once to
+  test for a race condition / TOCTOU, e.g. redeeming a single-use coupon twice), and **Active scan** one request.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
 - **Comparer** — side-by-side + inline diff.
 - **Sequencer** — token entropy analysis.

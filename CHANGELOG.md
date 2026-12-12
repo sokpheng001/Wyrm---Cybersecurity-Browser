@@ -6,6 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Modern web attacks: smuggling & race conditions.** The Scanner gains a non-destructive **HTTP request
+  smuggling** probe (CL.TE / TE.CL timing test for front-end/back-end desync — flagged as *suspected*, confirm by
+  hand), and Repeater gains **Race ×20** — fire 20 copies of a request at once to catch race conditions (TOCTOU),
+  like redeeming a single-use coupon twice. Both are scope-gated.
 - **Point Wyrm at an API spec.** Repeater's new **Import API** loads an **OpenAPI/Swagger**, **Postman**
   collection or **GraphQL** introspection description (paste or file) and turns every operation into a
   ready-to-fire request — query strings and JSON body skeletons filled in from the schema — so you can start

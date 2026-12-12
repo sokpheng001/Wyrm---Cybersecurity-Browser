@@ -349,6 +349,8 @@ DOCS: dict[str, dict] = {
             "with JavaScript off.",
             "Tick <b>Follow redirects</b> if you want redirects followed.",
             "Click <b>Active scan</b> to send the request to Audit.",
+            "Click <b>Race ×20</b> to fire 20 copies of the request at once and test for a race condition "
+            "(TOCTOU) — e.g. a single-use coupon that can be redeemed twice. In-scope targets only.",
         ],
         "tips": [
             "<b>Beautify JSON</b> pretty-prints a JSON body.",
