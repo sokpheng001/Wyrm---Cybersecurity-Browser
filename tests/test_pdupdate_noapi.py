@@ -9,10 +9,16 @@ and subdomain tools search the main domain when given a www. address or a full U
 import hashlib
 import io
 import os
+import sys
 import time
 import zipfile
 
 from wyrm.security import pdtools, pdupdate
+
+
+def _exe(key: str) -> str:
+    """The executable name inside a ProjectDiscovery release zip: key.exe on Windows, key elsewhere."""
+    return key + (".exe" if sys.platform == "win32" else "")
 
 
 class _R:
@@ -32,7 +38,7 @@ class _S:
     """Fake session serving one ProjectDiscovery release the way github.com does (no api.github.com)."""
     def __init__(self, key, ver, sums_name, plat):
         self.zname = f"{key}_{ver}_{plat}.zip"
-        self.data = _zip(key)
+        self.data = _zip(_exe(key))   # the zip holds key.exe on Windows, key elsewhere (as real PD zips do)
         self.key, self.ver, self.sums_name = key, ver, sums_name
         self.urls = []
 
