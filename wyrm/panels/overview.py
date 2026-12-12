@@ -57,6 +57,12 @@ class OverviewTab(QWidget):
         self.btn.setObjectName("Primary")
         self.btn.clicked.connect(self.analyze_current)
         row.addWidget(self.btn)
+        self.cbtn = QPushButton("Client-side scan")
+        self.cbtn.setToolTip("Scan the live page's DOM for client-side attack surface — DOM-XSS source→sink flows, "
+                             "unchecked postMessage handlers, prototype-pollution and client-side path-traversal "
+                             "leads. Read-only, nothing is sent.")
+        self.cbtn.clicked.connect(self.client_scan)
+        row.addWidget(self.cbtn)
         self.auto = QCheckBox("Auto-analyze in-scope pages")
         self.auto.setChecked(win.settings.value("sec/auto", True, type=bool))
         self.auto.toggled.connect(lambda b: win.settings.setValue("sec/auto", b))
@@ -209,6 +215,79 @@ class OverviewTab(QWidget):
             g.setForeground(1, QBrush(QColor(SEV_COLOR.get(worst, "#888"))))
             g.setExpanded(analyzer.SEV_ORDER.get(worst, 9) <= 2 and g.childCount() < 25)
         self._build_suggestions(r)
+
+    def client_scan(self):
+        """Inject the client-side taint collector into the live page and classify what it finds. Browser-native:
+        this is the one scan a proxy can't do — it reads the real DOM, sources, sinks and postMessage handlers."""
+        from ..security import domtaint
+        view = self.win.current_view()
+        if not view:
+            return
+        url = view.url().toString()
+        if not url.startswith("http"):
+            self.summary.setText("Open an http(s) page to scan the DOM.")
+            return
+        self.url = url
+        self.cbtn.setEnabled(False)
+        self.busy.start("Scanning the DOM")
+        view.page().runJavaScript(domtaint.TAINT_JS, 0, lambda res, u=url: self._client_done(u, res))
+
+    def _client_done(self, url, res):
+        from ..security import domtaint
+        self.cbtn.setEnabled(True)
+        self.busy.stop()
+        if url != self.url:
+            return
+        try:
+            report = json.loads(res) if isinstance(res, str) else (res or {})
+        except (ValueError, TypeError):
+            report = {}
+        findings = domtaint.classify(report)
+        issues = []
+        for f in findings:
+            flow = " → ".join(x for x in (f.get("source"), f.get("sink")) if x)
+            issues.append({"category": "Client-side (DOM)", "title": f["title"], "severity": f["severity"],
+                           "detail": f.get("advice", ""),
+                           "evidence": (flow + ("  —  " if flow and f.get("evidence") else "")
+                                        + str(f.get("evidence", ""))).strip(), "url": url})
+        endpoints = (getattr(self, "_page_info", {}) or {}).get("endpoints", []) or []
+        cspt = domtaint.cspt_candidates(endpoints)
+        if cspt:
+            issues.append({"category": "Client-side (DOM)", "title": "Client-side path-traversal candidates",
+                           "severity": "low", "detail": "These endpoints build a path from a parameter — test for "
+                           "client-side path traversal (CSPT).", "evidence": "\n".join(cspt[:12]), "url": url})
+        issues.append({"category": "Client-side (DOM)", "title": "Prototype-pollution probe URLs",
+                       "severity": "info", "detail": "Open these, then re-run the client-side scan: if a finding "
+                       "appears for a polluted Object.prototype, the page is vulnerable.",
+                       "evidence": "\n".join(domtaint.proto_pollution_urls(url)[:6]), "url": url})
+        self._render_client(url, issues, domtaint.summarize(findings))
+
+    def _render_client(self, url, issues, headline):
+        from urllib.parse import urlparse as _up
+        self._paint_grade("•")
+        loc = ((_up(url).netloc + _up(url).path) or url)[:60]
+        self.summary.setText(f"<b>{escape(loc)}</b> · Client-side (DOM) scan — "
+                             + (escape(headline) if headline else "no high-signal client-side findings"))
+        # Replace any previous Client-side group, keep other analyzer groups intact.
+        for k in range(self.tree.topLevelItemCount() - 1, -1, -1):
+            if self.tree.topLevelItem(k).text(0).startswith("Client-side (DOM)"):
+                self.tree.takeTopLevelItem(k)
+        g = QTreeWidgetItem(["Client-side (DOM)", ""])
+        f = g.font(0)
+        f.setBold(True)
+        g.setFont(0, f)
+        self.tree.insertTopLevelItem(0, g)
+        for i in issues:
+            it = QTreeWidgetItem([i["title"], sev_title(i["severity"])])
+            it.setForeground(1, QBrush(QColor(SEV_COLOR.get(i["severity"], "#888"))))
+            it.setData(0, Qt.ItemDataRole.UserRole, i)
+            g.addChild(it)
+        worst = min((g.child(k).text(1) for k in range(g.childCount())),
+                    key=lambda s: analyzer.SEV_ORDER.get(s, 9)) if g.childCount() else ""
+        g.setText(0, f"Client-side (DOM)  ({g.childCount()})")
+        g.setText(1, worst)
+        g.setForeground(1, QBrush(QColor(SEV_COLOR.get(worst, "#888"))))
+        g.setExpanded(True)
 
     def _build_suggestions(self, result):
         """Fill the 'Suggested next steps' chip row from the page info + analysis result."""

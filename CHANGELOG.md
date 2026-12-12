@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.5.0
 
+- **Client-side scanning only a real browser can do.** Overview's new **Client-side scan** reads the *live* DOM —
+  the one scan a proxy can't — for **DOM-XSS source→sink flows** (e.g. `location.hash → innerHTML`), **postMessage
+  handlers with no origin check**, **client-side path-traversal (CSPT)** candidates and **prototype-pollution**
+  probe URLs. Findings join the results tree and save to the engagement like any other. Read-only — nothing is
+  sent to the server.
 - **Modern web attacks: smuggling & race conditions.** The Scanner gains a non-destructive **HTTP request
   smuggling** probe (CL.TE / TE.CL timing test for front-end/back-end desync — flagged as *suspected*, confirm by
   hand), and Repeater gains **Race ×20** — fire 20 copies of a request at once to catch race conditions (TOCTOU),

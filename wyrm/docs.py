@@ -63,6 +63,11 @@ DOCS: dict[str, dict] = {
             "exploited right now</b> panel is pulled to the top: the CVEs that are on CISA KEV or carry a high EPSS "
             "score, each with why it's trending (confirmed exploited, used in ransomware, newly weaponised, or high "
             "exploit probability). It's computed live from those feeds, not a static list that goes stale.",
+            "Click <b>Client-side scan</b> to read the <i>live</i> page's DOM for client-side attack surface — "
+            "DOM-XSS <b>source→sink</b> flows (e.g. <code>location.hash → innerHTML</code>), <b>postMessage</b> "
+            "handlers with no origin check, client-side path-traversal (CSPT) candidates, and prototype-pollution "
+            "probe URLs. Results join the tree under <b>Client-side (DOM)</b> and save like any other finding. "
+            "It's read-only — nothing is sent to the server; a source and a sink together is a lead, confirm it.",
             "Follow the <b>Suggested next steps</b> buttons to jump to the tool that can dig deeper.",
         ],
         "tips": [

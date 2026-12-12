@@ -145,7 +145,10 @@ screen for a big working view — press `Esc` or the button again to restore its
   yet, opens New engagement with it filled in.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints,
   **auth-flow review** — OAuth2/OIDC implicit flow, tokens in the URL, missing `state`/PKCE, loose `redirect_uri`,
-  and unsigned SAML assertions, read straight from the authorize/callback URL).
+  and unsigned SAML assertions, read straight from the authorize/callback URL). **Client-side scan** is the one
+  scan a proxy can't do — Wyrm *is* the browser, so it reads the live DOM for **DOM-XSS source→sink flows**,
+  **unchecked `postMessage` handlers**, **client-side path-traversal (CSPT)** candidates and **prototype-pollution**
+  probe URLs; findings drop into the tree and save to the engagement like any other. Read-only — nothing is sent.
   **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
   Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
   then CVSS — so the components actually exploited in the wild surface at the top. A **🔥 Trending —

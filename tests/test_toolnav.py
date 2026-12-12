@@ -29,7 +29,7 @@ def test_search_ranks_label_prefix_before_keyword_matches():
 
 def test_search_matches_keywords_and_needs_every_word():
     labels = [e["label"] for e in toolnav.search(toolnav.base_entries(ALL), "sqli")]
-    assert labels == ["Audit"]
+    assert set(labels) == {"Audit", "Exploit"}   # Audit detects SQLi; Exploit proves it
     assert toolnav.search(toolnav.base_entries(ALL), "jwt zzzz") == []
     assert toolnav.search(toolnav.base_entries(ALL), "   ") == []
 
