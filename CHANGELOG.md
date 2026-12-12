@@ -9,6 +9,13 @@ most important points first. Each build of a version adds an "Also in this build
 A full-stack web-pentest release — the tools a red team needs to go from *detecting* an issue to *proving* it,
 and to test what today's engagements actually test.
 
+- **OWASP Top 10 coverage.** Overview's new **Standards** button shows how your testing maps to the **OWASP Top
+  10** — per category: tested & passed, failed (with the findings), not-tested, or **manual review** for the
+  categories no scanner can judge from outside (Insecure Design, Logging/Monitoring — called out, never marked
+  safe). It combines the passive analysis, the active Audit and the stack CVE scan, and is blunt that *not tested
+  isn't safe*. The edition ships in the app so reports stay reproducible, and **Check for newer edition** pings
+  OWASP to tell you when a newer Top 10 lands.
+
 - **Client-side scanning only a real browser can do.** Overview's new **Client-side scan** reads the *live* DOM —
   the one scan a proxy can't — for **DOM-XSS source→sink flows** (e.g. `location.hash → innerHTML`), **postMessage
   handlers with no origin check**, **client-side path-traversal (CSPT)** candidates and **prototype-pollution**

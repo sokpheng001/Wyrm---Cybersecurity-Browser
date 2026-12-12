@@ -63,6 +63,12 @@ DOCS: dict[str, dict] = {
             "exploited right now</b> panel is pulled to the top: the CVEs that are on CISA KEV or carry a high EPSS "
             "score, each with why it's trending (confirmed exploited, used in ransomware, newly weaponised, or high "
             "exploit probability). It's computed live from those feeds, not a static list that goes stale.",
+            "Click <b>Standards</b> for an <b>OWASP Top 10 coverage</b> matrix of this target — per category: "
+            "tested &amp; passed, failed (with the findings), not tested yet, or <b>manual review</b> (the categories "
+            "Wyrm can't test from outside, like Insecure Design — never silently marked safe). It combines this "
+            "page's passive analysis, the active Audit and the stack CVE scan, and <b>Not tested is not the same as "
+            "safe</b>. The edition ships in the app (reproducible); <b>Check for newer edition</b> pings OWASP to "
+            "tell you when a newer Top 10 is out.",
             "Click <b>Client-side scan</b> to read the <i>live</i> page's DOM for client-side attack surface — "
             "DOM-XSS <b>source→sink</b> flows (e.g. <code>location.hash → innerHTML</code>), <b>postMessage</b> "
             "handlers with no origin check, client-side path-traversal (CSPT) candidates, and prototype-pollution "

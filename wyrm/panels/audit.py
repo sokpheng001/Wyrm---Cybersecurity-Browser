@@ -196,11 +196,24 @@ class AuditTab(QWidget):
         send = self._make_send()
         oob = self._oob_bridge()
         checks = self._selected_checks()
+        self._ran_keys = [c.key for c in checks]   # for Standards coverage: which active checks actually ran
+        self._ran_host = host
 
         def work():
             return engine.scan(req, send, should_stop=lambda: self._stop_flag,
                                on_finding=lambda f: self._finding.emit(f), oob=oob, checks=checks)
         self.win.runner.run(work, lambda ok, res: self._done.emit(bool(ok), res))
+
+    def coverage_inputs(self) -> dict:
+        """What the Standards coverage view needs from the active audit: which checks ran, their host, and the
+        findings collected so far. Empty when no scan has run."""
+        findings = []
+        for i in range(self.tree.topLevelItemCount()):
+            f = self.tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
+            if isinstance(f, dict):
+                findings.append(f)
+        return {"ran_keys": list(getattr(self, "_ran_keys", []) or []),
+                "host": getattr(self, "_ran_host", ""), "findings": findings}
 
     def _selected_checks(self):
         from ..security.audit import checks as chk

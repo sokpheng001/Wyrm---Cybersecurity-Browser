@@ -1578,8 +1578,9 @@ def render_welcome() -> str:
         ("Technologies &amp; JS recon", "See what a site is built with (versions + CVE links), scan the whole "
                                        "detected stack for known CVEs at once — ranked by CISA KEV, EPSS and CVSS, with "
                                        "the trending (exploited-right-now) ones pulled to the top — pull endpoints "
-                                       "and leaked secrets from its scripts, and run a <b>Client-side scan</b> of the "
-                                       "live DOM (DOM-XSS flows, postMessage, prototype pollution, CSPT) — in Overview."),
+                                       "and leaked secrets from its scripts, run a <b>Client-side scan</b> of the "
+                                       "live DOM (DOM-XSS flows, postMessage, prototype pollution, CSPT), and see your "
+                                       "<b>OWASP Top 10 coverage</b> for the target — in Overview."),
         ("Private &amp; Tor windows", "Open a private window (Ctrl+Shift+N) or a Tor window for anonymous browsing."),
         ("Shields &amp; location", "Ads, trackers, malware and fingerprinting are blocked by default. Hide or spoof "
                                   "your location in Settings → Privacy."),

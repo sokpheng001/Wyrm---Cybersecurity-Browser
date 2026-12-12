@@ -94,9 +94,14 @@ class OverviewTab(QWidget):
         self.b_stack.setToolTip("Look up known CVEs for every detected component at once, ranked by real-world "
                                 "risk (CISA KEV, then EPSS exploit probability, then CVSS)")
         self.b_stack.clicked.connect(self._scan_stack_cves)
+        self.b_std = QPushButton("Standards")
+        self.b_std.setToolTip("OWASP Top 10 coverage of this target — what's been tested, what passed/failed, and "
+                              "what still needs manual review (combines this page's passive analysis, the active "
+                              "Audit, and the stack CVE scan)")
+        self.b_std.clicked.connect(self._standards)
         self.b_copy = QPushButton("Copy")
         self.b_copy.clicked.connect(self._copy)
-        for b in (self.b_add, self.b_cve, self.b_stack, self.b_copy):
+        for b in (self.b_add, self.b_cve, self.b_stack, self.b_std, self.b_copy):
             btns.addWidget(b)
         v.addLayout(btns)
         self._show_detail(None)
@@ -215,6 +220,88 @@ class OverviewTab(QWidget):
             g.setForeground(1, QBrush(QColor(SEV_COLOR.get(worst, "#888"))))
             g.setExpanded(analyzer.SEV_ORDER.get(worst, 9) <= 2 and g.childCount() < 25)
         self._build_suggestions(r)
+
+    def _standards(self):
+        """OWASP Top 10 coverage for this target, assembled from passive analysis + active Audit + stack CVE scan."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox
+        from ..security import standards
+        passive_cats: dict = {}
+        for i in (getattr(self, "result", None) or {}).get("issues", []):
+            passive_cats.setdefault(i["category"], []).append(i)
+        audit = getattr(self.win.security, "audit", None)
+        ci = audit.coverage_inputs() if audit else {"ran_keys": [], "findings": []}
+        stack = getattr(self, "_stack_result", None)
+        tested, failed = standards.signals_from(
+            active_findings=ci["findings"], active_ran=ci["ran_keys"], passive_categories=passive_cats,
+            cve_stack_ran=bool(stack), cve_count=len(stack["cves"]) if stack else 0)
+        matrix = standards.assess(tested, failed)
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Standards coverage")
+        lay = QVBoxLayout(dlg)
+        view = QTextBrowser()
+        view.setOpenLinks(False)
+        view.setHtml(self._render_standards(matrix, bool(passive_cats), bool(ci["ran_keys"]), bool(stack)))
+        lay.addWidget(view, 1)
+        note = QLabel("")
+        note.setObjectName("Muted")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        bb = QDialogButtonBox()
+        b_new = bb.addButton("Check for newer edition", QDialogButtonBox.ButtonRole.ActionRole)
+        bb.addButton(QDialogButtonBox.StandardButton.Close)
+
+        def check_new():
+            b_new.setEnabled(False)
+            note.setText("Checking OWASP for a newer edition…")
+            px, verify = self.win.proxies(), self.win.verify_tls()
+            def done(ok, res):
+                b_new.setEnabled(True)
+                if not ok or res.get("error"):
+                    note.setText("⚠ " + (res.get("error", str(res)) if isinstance(res, dict) else str(res)))
+                elif res["newer"]:
+                    note.setText(f"🔔 OWASP Top 10 {res['latest_year']} is out — Wyrm ships the "
+                                 f"{res['shipped_year']} edition. The coverage mapping should be updated to it.")
+                else:
+                    note.setText(f"✓ Up to date — the shipped {res['shipped_year']} edition is the newest OWASP "
+                                 "Top 10.")
+            self.win.runner.run(lambda: standards.check_for_new_edition(px, verify), done)
+
+        b_new.clicked.connect(check_new)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        dlg.resize(640, 560)
+        dlg.exec()
+
+    def _render_standards(self, m, had_passive, had_active, had_stack) -> str:
+        colors = {"pass": "#24a148", "fail": "#da1e28", "not_tested": "#8d8d8d", "manual": "#ff832b"}
+        labels = {"pass": "PASS", "fail": "FAIL", "not_tested": "not tested", "manual": "manual review"}
+        src = []
+        if had_passive:
+            src.append("passive analysis")
+        if had_active:
+            src.append("active Audit")
+        if had_stack:
+            src.append("stack CVE scan")
+        src_txt = ", ".join(src) if src else "nothing yet — run an analysis, the Audit, and the stack CVE scan"
+        html = [f"<h3 style='margin:4px 0'>{escape(m['standard'])}</h3>",
+                f"<p>Coverage <b>{m['coverage_pct']}%</b> &nbsp; "
+                f"<span style='color:#24a148'>{m['passed']} pass</span> · "
+                f"<span style='color:#da1e28'>{m['failed']} fail</span> · "
+                f"<span style='color:#8d8d8d'>{m['not_tested']} not tested</span> · "
+                f"<span style='color:#ff832b'>{m['manual']} manual</span></p>",
+                f"<p style='color:#8d8d8d'>Based on: {escape(src_txt)}. "
+                "<i>Not tested is not the same as safe</i> — it means Wyrm hasn't checked it here yet.</p>"]
+        for r in m["requirements"]:
+            c = colors.get(r["status"], "#8d8d8d")
+            html.append(f"<p style='margin:8px 0 2px'><b>{escape(r['id'])} {escape(r['title'])}</b> &nbsp;"
+                        f"<span style='color:{c}'>{labels.get(r['status'], r['status'])}</span></p>")
+            if r["findings"]:
+                for f in r["findings"][:4]:
+                    html.append(f"<p style='margin:0 0 0 14px;color:#da1e28'>• {escape(str(f.get('title', '')))}</p>")
+            if r["guidance"]:
+                html.append(f"<p style='margin:0 0 0 14px;color:#8d8d8d'>{escape(r['guidance'])}</p>")
+        return "".join(html)
 
     def client_scan(self):
         """Inject the client-side taint collector into the live page and classify what it finds. Browser-native:

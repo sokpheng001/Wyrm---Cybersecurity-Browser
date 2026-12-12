@@ -149,6 +149,11 @@ screen for a big working view — press `Esc` or the button again to restore its
   scan a proxy can't do — Wyrm *is* the browser, so it reads the live DOM for **DOM-XSS source→sink flows**,
   **unchecked `postMessage` handlers**, **client-side path-traversal (CSPT)** candidates and **prototype-pollution**
   probe URLs; findings drop into the tree and save to the engagement like any other. Read-only — nothing is sent.
+  **Standards coverage** — an **OWASP Top 10 (2021)** matrix for the target: per category, tested & passed, failed
+  (with findings), not-tested, or **manual review** (categories Wyrm can't test from outside — Insecure Design,
+  Logging/Monitoring — called out honestly, never marked safe). It combines the passive analysis, the active Audit
+  and the stack CVE scan, and reminds you *not tested ≠ safe*. The edition ships in the app so reports are
+  reproducible; a **Check for newer edition** button pings OWASP to tell you when a newer Top 10 is published.
   **Scan stack for CVEs** checks every detected component at once against OSV (npm, PyPI, Go, Maven, RubyGems,
   Packagist…) and NVD (servers/CMS), ranked by real-world risk — CISA KEV first, then EPSS exploit probability,
   then CVSS — so the components actually exploited in the wild surface at the top. A **🔥 Trending —
