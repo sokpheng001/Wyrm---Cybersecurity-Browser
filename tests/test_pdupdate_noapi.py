@@ -109,6 +109,21 @@ def test_templates_refresh_more_often_than_tools(monkeypatch, tmp_path):
     assert calls == ["tpl"]
 
 
+def test_force_tools_checks_even_when_not_due(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(pdupdate, "_update_one", lambda *a: calls.append("tool") or 0)
+    monkeypatch.setattr(pdupdate, "_update_templates", lambda *a: calls.append("tpl") or True)
+    pdupdate.check_and_update(tmp_path)                 # first run: marks both stamps as just-checked
+    assert "tool" in calls
+    calls.clear()
+    pdupdate.check_and_update(tmp_path)                 # immediately again: nothing due -> no tool check
+    assert "tool" not in calls
+    calls.clear()
+    pdupdate.check_and_update(tmp_path, force_tools=True)  # per-launch force: re-check tools despite fresh stamp
+    assert "tool" in calls                             # tools re-checked
+    assert "tpl" not in calls                           # the heavier templates refresh is NOT forced
+
+
 def test_subdomain_tools_use_the_main_domain():
     sf, dnsx = pdtools.TOOLS_BY_KEY["subfinder"], pdtools.TOOLS_BY_KEY["dnsx"]
     assert pdtools.target_for(sf, "https://www.example.com/login?x=1") == "example.com"

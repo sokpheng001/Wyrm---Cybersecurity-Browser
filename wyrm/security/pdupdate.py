@@ -9,8 +9,8 @@
 
 When Wyrm is online, this checks GitHub for newer releases of each tool and, if one is out, downloads it
 (official release zip, SHA-256 verified) into a writable per-user folder that pdtools.find() prefers over the
-bundled copy. Tools are checked once a day and nuclei templates (where new CVE checks arrive) every 6 hours,
-while Wyrm is open too. Versions and files come from GitHub's download servers, not its rate-limited API, so
+bundled copy. Tools are checked at every launch and then once a day while Wyrm stays open, and nuclei templates
+(where new CVE checks arrive) every 6 hours. Versions and files come from GitHub's download servers, not its rate-limited API, so
 checks work on shared networks; a check that couldn't reach GitHub is retried next time instead of waiting a
 day. Never downgrades; failures are silent (the bundled copy keeps working).
 """
@@ -73,12 +73,18 @@ def _touch(stamp: Path) -> None:
         pass
 
 
-def check_and_update(user_dir: Path, proxies=None, verify=True, log=lambda *a: None) -> int:
+def check_and_update(user_dir: Path, proxies=None, verify=True, log=lambda *a: None,
+                     force_tools: bool = False) -> int:
     """Check every tool (daily) and the nuclei templates (every 6 h); download anything newer. Returns the number
-    of tools updated. A run that couldn't reach GitHub at all doesn't count as a check, so it's retried soon."""
+    of tools updated. A run that couldn't reach GitHub at all doesn't count as a check, so it's retried soon.
+
+    ``force_tools`` bypasses the daily throttle for the *tool* check (used once per app launch, so opening Wyrm
+    always verifies against the latest release even if a check already ran today). The nuclei-templates refresh is
+    heavier (it shells out to ``nuclei -update-templates``), so it is never forced — it keeps its 6-hour cadence."""
     import requests
     tools_stamp, tpl_stamp = user_dir / ".last-check", user_dir / ".last-templates-check"
-    tools_due, tpl_due = _due(tools_stamp, CHECK_EVERY), _due(tpl_stamp, TEMPLATES_EVERY)
+    tools_due = _due(tools_stamp, CHECK_EVERY) or force_tools
+    tpl_due = _due(tpl_stamp, TEMPLATES_EVERY)
     if not (tools_due or tpl_due):
         return 0
     (user_dir / "pdtools").mkdir(parents=True, exist_ok=True)

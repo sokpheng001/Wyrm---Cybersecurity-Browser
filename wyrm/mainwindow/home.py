@@ -794,9 +794,10 @@ class HomeMixin:
             return ""
         return f"{srv.url()}?v={int(p.stat().st_mtime)}-{p.name}"
 
-    def _update_pd_tools(self):
+    def _update_pd_tools(self, force: bool = False):
         """While online: update the ProjectDiscovery tools (daily) and nuclei templates (every 6 h) if newer ones
-        are released. Called at startup and hourly; pdupdate's own timestamps decide what is actually due."""
+        are released. Called at startup (force=True → always check the latest, even if a check already ran today)
+        and hourly (force=False → pdupdate's own timestamps decide what is due)."""
         if self.ephemeral or not self._is_online or getattr(self, "_pd_updating", False):
             return
         from .. import updater
@@ -807,7 +808,7 @@ class HomeMixin:
 
         def work():
             msgs = []
-            n = pdupdate.check_and_update(pdtools.USER_DIR, px, verify, lambda m: msgs.append(m))
+            n = pdupdate.check_and_update(pdtools.USER_DIR, px, verify, lambda m: msgs.append(m), force_tools=force)
             return n, msgs
 
         self._pd_updating = True

@@ -199,9 +199,9 @@ screen for a big working view — press `Esc` or the button again to restore its
   marked **(not installed)** — select or run it and Wyrm explains how to enable it, instead of hiding it silently.
   Type the target any way (`https://www.example.com/login`, a domain,
   host:port, IP, CIDR): each tool gets the form it needs — subfinder/alterx search the main domain (`www.` dropped).
-  The tools **update themselves**: new versions checked daily and **nuclei templates every 6 hours** (new CVE and
-  exposure checks), also while Wyrm stays open; SHA-256 verified; read from GitHub's download servers so API rate
-  limits don't block them; paused by **Freeze updates**. A **nuclei (trending — critical/high CVEs)** preset runs
+  The tools **update themselves**: new versions checked **on every launch** and then daily while Wyrm stays open,
+  and **nuclei templates every 6 hours** (new CVE and exposure checks); SHA-256 verified; read from GitHub's
+  download servers so API rate limits don't block them; never downgrades; paused by **Freeze updates**. A **nuclei (trending — critical/high CVEs)** preset runs
   only the critical & high CVE templates — the actively-exploited class — so with the 6-hourly template refresh
   it always checks the newest weaponised CVEs without you picking templates.
 
