@@ -156,6 +156,9 @@ as "unknown publisher" or a false positive. It is **not** infected. To run it: *
 
 ## Build from source
 
+New contributor? Start with **[CONTRIBUTING.md](CONTRIBUTING.md)** — dev setup, running the tests, project
+conventions, and how to add a feature the house way.
+
 Requires Python 3.11+.
 
 ```bash
