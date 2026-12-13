@@ -225,10 +225,47 @@ class AuditTab(QWidget):
         extra = list(getattr(self.win, "_addon_scan_checks", []))
         return base + extra
 
+    # auth headers worth carrying so the scanner reaches authenticated pages (never structural ones like Host)
+    _AUTH_HEADERS = ("cookie", "authorization", "x-csrf-token", "x-xsrf-token", "x-api-key", "x-auth-token")
+
+    def _session_auth(self):
+        """host -> {header: value} of session auth captured from the most recent IN-SCOPE proxy flow for that host.
+        Lets the spider and probe requests reach logged-in pages instead of bouncing off a login redirect. Keyed by
+        host and only ever applied back to that same host, so a session cookie is never sent cross-origin."""
+        from ..security import mitm
+        eng = self.win.engagement
+        auth: dict[str, dict] = {}
+        flows = list(mitm.ACTIVE.flows) if mitm.ACTIVE is not None else []
+        for fl in flows:                       # later flows win -> the freshest session for each host
+            host = fl.get("host", "")
+            if not host or not (eng and eng.scope and eng.in_scope(host) is True):
+                continue
+            hdrs = {k.lower(): v for k, v in dict(fl.get("req_headers", [])).items()}
+            picked = {k: hdrs[k] for k in self._AUTH_HEADERS if k in hdrs}
+            if picked:
+                auth[host] = picked
+        return auth
+
+    @staticmethod
+    def _merge_auth(url, headers, auth_map):
+        """Add this host's session-auth headers to a request that doesn't already carry them (same host only)."""
+        host = (urlsplit(url).hostname or "").lower()
+        picked = auth_map.get(host)
+        if not picked:
+            return headers
+        out = dict(headers or {})
+        present = {k.lower() for k in out}
+        for k, v in picked.items():
+            if k not in present:               # never override what the request already sends
+                out[k] = v
+        return out
+
     def _make_send(self):
         px, verify = self.win.proxies(), self.win.verify_tls()
+        auth_map = self._session_auth()
 
         def send(method, url, headers, body):
+            headers = self._merge_auth(url, headers, auth_map)
             try:
                 # stream so we can cap how much we pull into memory — a scan runs several of these at once, and
                 # multi-MB responses would otherwise spike memory/CPU (and could crash the app, especially while
@@ -340,12 +377,15 @@ class AuditTab(QWidget):
         oob = self._oob_bridge()
         checks = self._selected_checks()
         px, verify = self.win.proxies(), self.win.verify_tls()
+        auth_map = self._session_auth()
         in_scope = lambda h: bool(h and eng.in_scope(h) is True)   # noqa: E731
 
         def fetch(url):
+            # carry the session so the crawl discovers authenticated pages (and the links behind them), not just
+            # the logged-out surface. Same-host-only, so cookies never cross to a third-party asset host.
+            hdrs = self._merge_auth(url, {"User-Agent": "Mozilla/5.0 Wyrm spider"}, auth_map)
             try:
-                r = requests.get(url, proxies=px, verify=verify, timeout=15, allow_redirects=True,
-                                 headers={"User-Agent": "Mozilla/5.0 Wyrm spider"})
+                r = requests.get(url, proxies=px, verify=verify, timeout=15, allow_redirects=True, headers=hdrs)
             except requests.RequestException:
                 return None
             return {"content_type": r.headers.get("Content-Type", ""), "text": r.text, "final_url": r.url}

@@ -259,7 +259,9 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 
 Security panel → **Audit**. Right-click a Proxy flow or use Repeater's **Active scan** for one request,
 **Scan in-scope traffic**, or **Crawl + scan** (follows links/forms and mines API endpoints from inline JS).
-Scope-gated, concurrent and rate-limited; results stream into **Findings**.
+Scope-gated, concurrent and rate-limited; results stream into **Findings**. **Auth-aware** — probes and the
+crawler carry the browser's in-scope session (cookies / `Authorization` / CSRF headers) so the scan reaches
+logged-in pages, applied back only to the same host so a session is never sent cross-origin.
 
 **Active checks** (fuzz each query/form/JSON/multipart field, URL path segment, cookie and header; GraphQL
 `variables` are fuzzed but the query document isn't, and duplicate values are de-duplicated):
