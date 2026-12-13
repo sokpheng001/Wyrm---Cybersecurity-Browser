@@ -171,7 +171,7 @@ class SecurityPanel(QDockWidget):
     def current_page(self):
         """The visible tab widget (pages are wrapped in scroll areas)."""
         w = self.stack.currentWidget()
-        w = getattr(w, "_scroll", w)   # stack pages are a "?" docs bar above the tab's scroll area
+        w = getattr(w, "_scroll", w)   # stack pages are a "How to use" docs bar above the tab's scroll area
         return w.widget() if isinstance(w, QScrollArea) else w
 
     def _polish_page(self, name):
@@ -260,7 +260,7 @@ class SecurityPanel(QDockWidget):
 
     def _ensure_page(self, name):
         """Wrap this tab's widget in a scroll area and add it to the stack the first time it's shown, then run the
-        one-off per-tab layout pass. Returns the stack page (the "?" docs bar above the QScrollArea)."""
+        one-off per-tab layout pass. Returns the stack page (the "How to use" docs bar above the QScrollArea)."""
         if name in self._pages:
             return self._outer[name]
         widget = self._nav_buttons[name][1]
@@ -282,7 +282,7 @@ class SecurityPanel(QDockWidget):
             bar = QHBoxLayout()
             bar.setContentsMargins(16, 6, 12, 0)
             bar.addStretch(1)
-            help_btn = QPushButton("?  How to use", objectName="DocsLink")
+            help_btn = QPushButton("How to use", objectName="DocsLink")
             help_btn.setFlat(True)
             help_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             help_btn.setToolTip(f"Step-by-step guide for {name} (opens the tool documentation in a new tab)")

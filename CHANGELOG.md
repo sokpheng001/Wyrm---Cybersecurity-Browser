@@ -4,6 +4,11 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.5
+
+- **Performance and interface improvements.** General polish across the Security panel — cleaner line-art help
+  icons and a simpler **How to use** link on each tool header.
+
 ## v0.6.4
 
 - **Cleaner help-card icons.** The "How to use the security tools" / "How to use Wyrm" cards now use a crisp

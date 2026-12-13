@@ -1781,7 +1781,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>Add-ons</b></td><td>Install Python plugins that extend Wyrm — rewrite traffic, add their own tab, file findings (see ADDONS.md).</td></tr>
 <tr><td><b>Findings</b></td><td>Your notes and issues; export a client-ready report as PDF, HTML, Markdown, JSON, CSV or SARIF.</td></tr>
 </table>
-<p>Step-by-step instructions for every tool are below on this page (also the <b>?  How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
+<p>Step-by-step instructions for every tool are below on this page (also the <b>How to use</b> button at the top of each tool). To let an AI assistant help with an engagement, see <a href='wyrm://docs#ai-agents'>AI agents (MCP)</a>.</p>
 <p><b>Proxy</b>, <b>WebSocket</b>, <b>Workflows</b> and <b>Session / auth</b> need the intercepting proxy turned on:
 open <b>Proxy</b> and click <i>Turn on intercepting proxy</i> (it installs a local certificate and restarts Wyrm).</p>
 <p>Drag the panel's edge to resize it, or drag its title to move it to the other side or float it.</p>"""),
@@ -1911,7 +1911,7 @@ def render_help(mac: bool = False) -> str:
 <p>The <b>Security panel</b> (the shield button, or {k(mod, sh, "S")}) holds Wyrm's tools for
 <b>authorized</b> web security testing — recon, traffic, proxy, scanner, findings and more. They have their own
 guide:</p>{SECURITY_GUIDE_LINK}
-<p>Inside the panel, the <b>?  How to use</b> button at the top of each tool opens that tool's section of the guide.</p>"""))
+<p>Inside the panel, the <b>How to use</b> button at the top of each tool opens that tool's section of the guide.</p>"""))
     nav = "<b>ON THIS PAGE</b>" + "".join(f"<a href='#{sid}'>{title}</a>" for sid, title, _ in sections)
     nav += "<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://docs'>Security tools →</a>"
     body = "".join(f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in sections)
@@ -2077,7 +2077,7 @@ def render_docs(mac: bool = False) -> str:
                        GUIDE_ICON_WYRM)
     content = (f"<nav>{''.join(nav)}</nav><div id='top'><h1>How to use the security tools</h1>"
                "<p class='lead'>The Security panel, engagements and findings, and every tool step by step — for "
-               "<b>authorized</b> testing only. Open a tool's section with the <b>?  How to use</b> button at the top "
+               "<b>authorized</b> testing only. Open a tool's section with the <b>How to use</b> button at the top "
                "of the tool, or from ⋮ → <b>Security tools guide</b>.</p>"
                f"{back}{''.join(body)}<p class='top'><a href='#top'>Back to top</a> · "
                "<a href='wyrm://help'>How to use Wyrm</a> · <a href='wyrm://home'>Start page</a></p></div>")
