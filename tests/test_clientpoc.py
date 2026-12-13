@@ -56,3 +56,24 @@ if __name__ == "__main__":
             failed += 1; print(f"FAIL {fn.__name__}"); traceback.print_exc()
     print(f"\n{len(fns) - failed}/{len(fns)} passed")
     sys.exit(1 if failed else 0)
+
+
+def test_dom_clobbering_poc_injects_named_elements():
+    html = cp.dom_clobbering_poc("config", "https://evil.example/x")
+    assert "id=\"config\"" in html
+    assert "<form" in html and "name='url'" in html      # nested-object clobber form
+    assert "evil.example" in html
+
+
+def test_reverse_tabnabbing_redirects_opener():
+    html = cp.reverse_tabnabbing_poc("https://evil.example/phish")
+    assert "window.opener" in html and "opener.location" in html
+    assert "evil.example/phish" in html
+
+
+def test_cspt_payloads_vary_depth_and_encoding():
+    p = cp.cspt_payloads("steal")
+    assert "../../steal" in p
+    assert any("..%2f" in x for x in p)
+    assert any("%2e%2e%2f" in x for x in p)
+    assert len(p) == len(set(p))                          # de-duplicated
