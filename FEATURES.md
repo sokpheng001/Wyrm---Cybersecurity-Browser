@@ -261,7 +261,8 @@ Security panel → **Audit**. Right-click a Proxy flow or use Repeater's **Activ
 **Scan in-scope traffic**, or **Crawl + scan** (follows links/forms and mines API endpoints from inline JS).
 Scope-gated, concurrent and rate-limited; results stream into **Findings**.
 
-**Active checks** (fuzz each parameter, URL path segment, cookie and header):
+**Active checks** (fuzz each query/form/JSON/multipart field, URL path segment, cookie and header; GraphQL
+`variables` are fuzzed but the query document isn't, and duplicate values are de-duplicated):
 context-aware reflected XSS (HTML / attribute / JS-string / comment, firm only when the breaking chars survive
 unescaped) · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
 open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS misconfiguration

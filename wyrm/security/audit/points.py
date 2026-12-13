@@ -11,10 +11,16 @@ build(payload) -> (url, headers, body).
 from __future__ import annotations
 
 import json
+import re
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 # headers worth fuzzing (reflected into pages / used by apps); fuzzed only, never structural headers like Host
 SAFE_HEADERS = ("User-Agent", "Referer", "X-Forwarded-For", "X-Forwarded-Host", "Origin")
+
+# GraphQL JSON bodies carry the whole query document in a top-level "query"/"operationName" field; fuzzing those
+# as if they were data values just produces noise (and can break the query so every check sees an error page). The
+# real user-controlled inputs live under "variables", which are fuzzed normally.
+_GRAPHQL_SKIP_TOP = {"query", "operationName"}
 
 
 def _is_form(headers: dict) -> bool:
@@ -27,10 +33,50 @@ def _is_json(headers: dict) -> bool:
 
 
 def _ct(headers: dict) -> str:
+    return _ct_raw(headers).lower()
+
+
+def _ct_raw(headers: dict) -> str:
+    """Original-case Content-Type (the multipart boundary is case-sensitive, so it must not be lower-cased)."""
     for k, v in headers.items():
         if k.lower() == "content-type":
-            return str(v).lower()
+            return str(v)
     return ""
+
+
+def _multipart_boundary(headers: dict):
+    ct = _ct_raw(headers)
+    if "multipart/form-data" not in ct.lower():
+        return None
+    m = re.search(r'boundary=("?)([^";,]+)\1', ct)
+    return m.group(2).strip() if m else None
+
+
+def _parse_multipart(body: str, boundary: str) -> list[dict]:
+    """Split a multipart/form-data body into its parts. Each part -> {name, value, is_file, header_block}.
+    File parts (those with a filename) are kept for faithful rebuilds but are not offered as fuzz points."""
+    parts: list[dict] = []
+    for seg in body.split("--" + boundary):
+        seg = seg.lstrip("\r\n")
+        if not seg or seg.startswith("--"):   # preamble / closing delimiter
+            continue
+        hb, sep, val = seg.partition("\r\n\r\n")
+        if not sep:
+            continue
+        if val.endswith("\r\n"):
+            val = val[:-2]
+        name_m = re.search(r'name="([^"]*)"', hb)
+        parts.append({"name": name_m.group(1) if name_m else "", "value": val,
+                      "is_file": 'filename="' in hb, "header_block": hb})
+    return parts
+
+
+def _build_multipart(parts: list[dict], boundary: str) -> str:
+    out = []
+    for p in parts:
+        out.append("--" + boundary + "\r\n" + p["header_block"] + "\r\n\r\n" + p["value"] + "\r\n")
+    out.append("--" + boundary + "--\r\n")
+    return "".join(out)
 
 
 def insertion_points(method: str, url: str, headers: dict, body) -> list[tuple]:
@@ -81,11 +127,29 @@ def insertion_points(method: str, url: str, headers: dict, body) -> list[tuple]:
             doc = None
         if doc is not None:
             for path, val in _json_leaves(doc):
+                # skip the GraphQL query document itself (noise); its "variables" subtree is still fuzzed
+                if path and path[0] in _GRAPHQL_SKIP_TOP:
+                    continue
+
                 def build(payload, path=path):
                     doc2 = json.loads(body)
                     _json_set(doc2, path, payload)
                     return url, dict(headers), json.dumps(doc2)
                 points.append(({"loc": "json", "name": ".".join(map(str, path)), "value": str(val)}, build))
+
+    # ---- multipart/form-data body (file uploads & multipart forms): fuzz each non-file text field
+    boundary = _multipart_boundary(headers)
+    if boundary and body:
+        mparts = _parse_multipart(body, boundary)
+        for i, part in enumerate(mparts):
+            if part["is_file"] or not part["name"]:
+                continue
+
+            def build(payload, i=i):
+                np = [dict(p) for p in mparts]
+                np[i]["value"] = payload
+                return url, dict(headers), _build_multipart(np, boundary)
+            points.append(({"loc": "body-multipart", "name": part["name"], "value": part["value"]}, build))
 
     # ---- cookies
     cookie_hdr = next((v for k, v in headers.items() if k.lower() == "cookie"), "")
@@ -117,7 +181,17 @@ def insertion_points(method: str, url: str, headers: dict, body) -> list[tuple]:
             return url, h, body
         points.append(({"loc": "header", "name": name, "value": cur}, build))
 
-    return points
+    # De-duplicate identical spots (same location, name AND value) so a value repeated across the request — e.g.
+    # the same param sent twice, or a token echoed into both a cookie and a header — isn't fuzzed with the whole
+    # check battery more than once. Distinct values at the same name are kept (they're genuinely different spots).
+    deduped, seen = [], set()
+    for meta, build in points:
+        key = (meta["loc"], meta["name"], meta["value"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append((meta, build))
+    return deduped
 
 
 def _json_leaves(doc, path=()):

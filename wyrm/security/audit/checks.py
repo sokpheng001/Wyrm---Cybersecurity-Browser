@@ -207,7 +207,7 @@ class SqlBlindBoolean:
     key, title, severity = "sqli", "SQL injection (blind, boolean-based)", "high"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if not baseline or point.get("loc") not in ("query", "body-form", "json", "path"):
+        if not baseline or point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         base = point.get("value", "")
         pairs = [
@@ -235,7 +235,7 @@ class XpathInjection:
     key, title, severity = "xpathi", "XPath injection", "high"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if point.get("loc") not in ("query", "body-form", "json", "path"):
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         base = point.get("value", "")
         base_text = baseline.get("text", "") if baseline else ""
@@ -264,7 +264,7 @@ class LdapInjection:
     key, title, severity = "ldapi", "LDAP injection", "high"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if point.get("loc") not in ("query", "body-form", "json", "path"):
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         base = point.get("value", "")
         if baseline and _LDAP_ERRORS.search(baseline.get("text", "")):
@@ -288,7 +288,7 @@ class NoSqlInjection:
     key, title, severity = "nosqli", "NoSQL injection", "high"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if point.get("loc") not in ("query", "body-form", "json", "path"):
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         base = point.get("value", "")
         base_text = baseline.get("text", "") if baseline else ""
@@ -338,7 +338,7 @@ class SqlBlindTime:
         import time
         if not self.time_based:
             return None
-        if point.get("loc") not in ("query", "body-form", "json", "path"):   # bound the cost to the common spots
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):   # bound the cost to the common spots
             return None
         n1, n2 = self.probe_secs
         base = point.get("value", "")
@@ -396,7 +396,7 @@ class OpenRedirect:
 
     def run(self, point, build, send, baseline, rand, oob=None):
         name, val = point["name"].lower(), point.get("value", "")
-        if point["loc"] not in ("query", "body-form"):
+        if point["loc"] not in ("query", "body-form", "body-multipart"):
             return None
         if name not in REDIRECT_NAMES and not (val.startswith(("http://", "https://", "/"))):
             return None
@@ -490,7 +490,7 @@ class CommandInjection:
         # 2) time-based fallback (no OOB needed): a sleep payload delays the response; confirm with a longer sleep
         if not self.time_based:
             return None
-        if point.get("loc") not in ("query", "body-form", "json", "path"):   # bound the cost
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):   # bound the cost
             return None
         for mk in (lambda n: f"{base}; sleep {n}", lambda n: f"{base}$(sleep {n})"):
             t = time.monotonic()
@@ -1200,7 +1200,7 @@ class CookieInjection:
     key, title, severity = "cookie-injection", "Cookie injection (reflected into Set-Cookie)", "medium"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if point.get("loc") not in ("query", "body-form", "json", "path"):
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         marker = f"wyrm{rand}inj"
         r = send(*build(marker))
@@ -1235,7 +1235,7 @@ class InducedError:
     key, title, severity = "verbose-error", "Verbose error / stack trace (induced)", "low"
 
     def run(self, point, build, send, baseline, rand, oob=None):
-        if point.get("loc") not in ("query", "body-form", "json", "path"):
+        if point.get("loc") not in ("query", "body-form", "body-multipart", "json", "path"):
             return None
         if baseline and _STACK_ERR.search(baseline.get("text", "")):
             return None   # the page already shows an error without us

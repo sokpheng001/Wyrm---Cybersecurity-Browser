@@ -529,6 +529,49 @@ def test_path_builder_preserves_traversal_slashes():
     assert "../../../../etc/passwd" in url   # slashes kept so path-traversal payloads reach the server
 
 
+def test_insertion_points_multipart_text_fields_only():
+    from wyrm.security.audit.points import insertion_points
+    boundary = "----WzBoundary123"
+    body = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="title"\r\n\r\n'
+        "hello\r\n"
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="avatar"; filename="a.png"\r\n'
+        "Content-Type: image/png\r\n\r\n"
+        "BINARYBYTES\r\n"
+        f"--{boundary}--\r\n"
+    )
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    pts = insertion_points("POST", "https://t/upload", headers, body)
+    mp = [(m, b) for m, b in pts if m["loc"] == "body-multipart"]
+    assert [m["name"] for m, b in mp] == ["title"]            # text field fuzzed, file field skipped
+    url, h, nb = mp[0][1]("INJ")
+    assert "INJ" in nb                                        # payload landed in the target field
+    assert 'name="title"' in nb and 'filename="a.png"' in nb  # the other parts are preserved
+    assert nb.startswith(f"--{boundary}") and nb.endswith(f"--{boundary}--\r\n")
+
+
+def test_insertion_points_graphql_skips_query_fuzzes_variables():
+    import json as _j
+    from wyrm.security.audit.points import insertion_points
+    body = _j.dumps({"query": "{ user(id:$id){ name } }", "operationName": "Q", "variables": {"id": "123"}})
+    pts = insertion_points("POST", "https://t/graphql", {"Content-Type": "application/json"}, body)
+    names = [m["name"] for m, b in pts if m["loc"] == "json"]
+    assert "variables.id" in names        # real user input is fuzzed
+    assert "query" not in names           # the GraphQL document itself is not
+    assert "operationName" not in names
+
+
+def test_insertion_points_dedupe_identical_values_keep_distinct():
+    from wyrm.security.audit.points import insertion_points
+    pts = insertion_points("GET", "https://t/p?a=1&a=1&a=2&b=2", {}, "")
+    q = [(m["name"], m["value"]) for m, b in pts if m["loc"] == "query"]
+    assert q.count(("a", "1")) == 1       # the exact duplicate a=1 collapsed
+    assert ("a", "2") in q                # a genuinely different value is kept
+    assert ("b", "2") in q
+
+
 def _ssrf_meta_send(vulnerable=True):
     def send(url, headers, body):
         if vulnerable and "169.254.169.254" in url:
