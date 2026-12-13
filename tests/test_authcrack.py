@@ -258,3 +258,30 @@ def test_oauth_redirect_bypasses_flags_only_accepted_attacker_uris():
     assert len(hits) == 1 and hits[0]["redirect_uri"] == atk
     # nothing accepted -> no findings
     assert ac.oauth_redirect_bypasses(legit, {}, attacker="evil.example") == []
+
+
+# --------------------------------------------------------------------------- SAML active transforms
+_SAML = ('<samlp:Response><saml:Assertion>'
+         '<ds:Signature>SIGDATA</ds:Signature>'
+         '<saml:Subject><saml:NameID>user@test</saml:NameID></saml:Subject>'
+         '</saml:Assertion></samlp:Response>')
+
+
+def test_saml_strip_signature_removes_signature():
+    out = ac.saml_strip_signature(_SAML)
+    assert "<ds:Signature>" not in out and "SIGDATA" not in out
+    assert "<saml:NameID>" in out                     # the rest of the assertion is intact
+
+
+def test_saml_set_nameid_swaps_identity():
+    out = ac.saml_set_nameid(_SAML, "admin")
+    assert "<saml:NameID>admin</saml:NameID>" in out
+    assert "user@test" not in out
+
+
+def test_saml_forge_identity_strips_and_swaps():
+    out = ac.saml_forge_identity(_SAML, "admin")
+    assert "Signature" not in out and "admin" in out
+    # a special-char identity is XML-escaped, not injected raw
+    out2 = ac.saml_set_nameid(_SAML, "a<b")
+    assert "a&lt;b" in out2
