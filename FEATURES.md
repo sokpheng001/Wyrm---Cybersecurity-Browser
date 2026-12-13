@@ -215,8 +215,9 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   **Smart decode**, which auto-detects and chains decoders (and pretty-prints trailing JSON).
 - **JWT** — decode header/claims, flag `alg:none`/expiry/alg-confusion, **crack the HMAC secret** (HS256/384/512
   against a built-in list of common & framework-default secrets, plus your own **Extra secrets**), **forge an
-  `alg:none` token** and (once cracked) **re-sign arbitrary claims** — the proof that a weak secret means anyone
-  can forge tokens.
+  `alg:none` token** and (once cracked) **re-sign arbitrary claims**, and **forge an RS→HS alg-confusion token**
+  (paste the server's public key — Wyrm re-signs HS256 with it as the HMAC secret, trying each common key
+  encoding) — the proof that a weak secret, or a server that trusts the token's `alg`, means anyone can forge tokens.
 - **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. bcrypt, Argon2, SHA-256/512 crypt,
   phpass, Werkzeug/Django, Cisco IOS type 8/9, apr1, scrypt, LDAP, MySQL), and a weak-password hint.
 - **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,

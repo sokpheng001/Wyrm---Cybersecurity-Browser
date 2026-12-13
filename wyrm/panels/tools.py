@@ -594,13 +594,21 @@ class ToolsTab(QWidget):
         self.j_words.setPlaceholderText("optional wordlist — comma or space separated")
         words.addWidget(self.j_words, 1)
         v.addLayout(words)
+        self.j_pub = mono(QPlainTextEdit())
+        self.j_pub.setPlaceholderText("RSA/EC public key (PEM) — for alg-confusion (RS→HS); paste the server's "
+                                      "published key (JWKS / .well-known / cert)")
+        self.j_pub.setMaximumHeight(72)
+        v.addWidget(self.j_pub)
         brow = QHBoxLayout()
         self.j_crack = QPushButton("Crack HS secret")
         self.j_crack.clicked.connect(self._jwt_crack)
         self.j_none = QPushButton("Forge alg:none")
         self.j_none.clicked.connect(self._jwt_forge_none)
+        self.j_confusion = QPushButton("Forge RS→HS (alg-confusion)")
+        self.j_confusion.clicked.connect(self._jwt_forge_confusion)
         brow.addWidget(self.j_crack)
         brow.addWidget(self.j_none)
+        brow.addWidget(self.j_confusion)
         brow.addStretch(1)
         v.addLayout(brow)
         return w
@@ -644,6 +652,32 @@ class ToolsTab(QWidget):
         self.j_out.setPlainText(f"FORGED alg:none TOKEN (copied to clipboard):\n\n{forged}\n\n"
                                 "Send it from Repeater to test whether the server accepts an unsigned token "
                                 "(a server that does is critically broken).\n\n" + self.j_out.toPlainText())
+
+    def _jwt_forge_confusion(self):
+        from ..security import authcrack
+        t = self.j_in.toPlainText().strip()
+        if not t:
+            return
+        pub = self.j_pub.toPlainText().strip()
+        if not pub:
+            QMessageBox.information(self, "Public key needed",
+                                    "Paste the server's RSA/EC public key (PEM) — the one it publishes (JWKS, a "
+                                    "/.well-known document, or a TLS/signing certificate). Alg-confusion re-signs "
+                                    "the token as HS256 using that public key as the HMAC secret.")
+            return
+        try:
+            variants = authcrack.alg_confusion_variants(t, None, pub)   # keep the original claims for a clean proof
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Can't forge", str(e))
+            return
+        QGuiApplication.clipboard().setText(variants[0][1])
+        blocks = "\n".join(f"— {lbl}:\n{tok}\n" for lbl, tok in variants)
+        self.j_out.setPlainText(
+            "FORGED RS→HS ALG-CONFUSION TOKENS (first variant copied to clipboard):\n\n" + blocks +
+            "\nServers differ on the exact key bytes they HMAC-verify with, so try each variant from Repeater. "
+            "If one is accepted, the server trusts the token's own alg header and verifies an attacker-signed "
+            "HS256 token with its own public key — full token forgery from public material. Fix: pin the expected "
+            "algorithm server-side.\n\n" + self.j_out.toPlainText())
 
     def _decode_jwt(self):
         t = self.j_in.toPlainText().strip()
