@@ -236,3 +236,25 @@ def test_alg_confusion_variants_are_distinct_and_valid():
     assert len({t for _, t in variants}) == len(variants)  # each key encoding yields a distinct signature
     for _lbl, t in variants:                       # every variant is a well-formed HS256 token
         assert ac.decode_jwt(t)["header"]["alg"] == "HS256"
+
+
+# --------------------------------------------------------------------------- OAuth redirect_uri allow-list bypass
+def test_oauth_redirect_variants_cover_classic_tricks():
+    v = ac.oauth_redirect_variants("https://app.example.com/callback", attacker="evil.example")
+    labels = " ".join(x["label"].lower() for x in v)
+    assert "userinfo" in labels and "subdomain" in labels and "traversal" in labels
+    assert all(x["redirect_uri"] for x in v)
+    # the @-confusion sends the browser to the attacker host despite the legit prefix
+    assert any("@evil.example" in x["redirect_uri"] for x in v)
+
+
+def test_oauth_redirect_bypasses_flags_only_accepted_attacker_uris():
+    legit = "https://app.example.com/callback"
+    variants = ac.oauth_redirect_variants(legit, attacker="evil.example")
+    # the server accepts the @-confusion one, rejects the rest
+    atk = next(x["redirect_uri"] for x in variants if "@evil.example" in x["redirect_uri"])
+    accepted = {atk: True}
+    hits = ac.oauth_redirect_bypasses(legit, accepted, attacker="evil.example")
+    assert len(hits) == 1 and hits[0]["redirect_uri"] == atk
+    # nothing accepted -> no findings
+    assert ac.oauth_redirect_bypasses(legit, {}, attacker="evil.example") == []
