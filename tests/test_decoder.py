@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_decoder.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Decoder transforms, including the new URL-safe Base64, JWT, and gzip/deflate decompress ones."""
 import base64

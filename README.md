@@ -216,7 +216,6 @@ Wyrm is built and maintained by **[ByKh R&D Group](https://bykh.org)** and **Hac
 - **Lida**
 - **Naly**
 - **Buri**
-- **Vatanny**
 
 ## Credits
 

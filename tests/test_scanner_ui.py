@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_scanner_ui.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Scanner panel UI: one unified tool runner, one scan at a time, and a Run/Stop pair that never splits."""
 import os

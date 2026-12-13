@@ -2,7 +2,7 @@
 # Wyrm — tests/test_fingerprint.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """F2: anti-fingerprinting must not make users easier to identify. Loads the shipped fingerprint.js (as Wyrm
 injects it) into a real QtWebEngine tab running tests/fp/fp.html on 127.0.0.1 and requires every check to pass.

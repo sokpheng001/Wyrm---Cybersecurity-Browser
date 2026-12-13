@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_sitemap_links.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """QA-L5: the Site map keeps only same-origin page links."""
 from wyrm.panels.sitemap import same_origin_links

@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_reqexport.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Export one request to cURL / Python / fetch / PowerShell, and parse a raw HTTP request."""
 import json

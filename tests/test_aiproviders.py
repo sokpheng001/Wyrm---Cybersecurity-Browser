@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_aiproviders.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Any AI model: Anthropic, OpenAI-compatible and Gemini request shapes, extra headers/params, and errors."""
 import json

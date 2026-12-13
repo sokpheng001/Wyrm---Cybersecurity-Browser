@@ -2,7 +2,7 @@
 # Wyrm — tests/test_secrets_ai.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """F4: the AI Triage key lives in the OS keyring, is migrated out of QSettings, and is never written to disk in
 plain text when no keyring exists. F5: placeholder model reset, clear error messages, connection test.

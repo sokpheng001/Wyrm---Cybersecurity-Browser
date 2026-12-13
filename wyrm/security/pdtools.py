@@ -3,7 +3,7 @@
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
 # Developer: Kwan (ProjectDiscovery tool integration)
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Run ProjectDiscovery's open-source recon/scanning tools (https://github.com/projectdiscovery) when they are
 installed on the machine, and stream their results into the Scanner panel.

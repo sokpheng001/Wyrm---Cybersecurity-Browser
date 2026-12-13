@@ -2,7 +2,7 @@
 # Wyrm — tests/test_painter.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """B4: no QPainter is left active — every use is a `with` block (ended even when painting raises), so a painter
 can't survive inside a stored traceback until Python's shutdown and crash in QPainter::end()."""

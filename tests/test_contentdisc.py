@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_contentdisc.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Kim, Oda, Kwan, Lida, Naly, Buri, Vatanny
+# Authors: Kim, Oda, Kwan, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Content discovery: against a local HTTP server with a soft-404, it finds the real paths and suppresses the
 soft-404 noise; it enforces the engagement scope, the request ceiling, and the rate clamp (all offline)."""

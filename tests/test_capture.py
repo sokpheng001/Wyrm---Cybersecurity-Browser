@@ -2,7 +2,7 @@
 # Wyrm — tests/test_capture.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """F1 + B1: a page must not be able to forge Traffic/API capture rows, genuine fetch/XHR/WebSocket rows must
 still arrive, and capture must handle URL/Request inputs, request bodies and headers, rejected fetches and

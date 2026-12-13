@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_bundled_assets.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Guard: every asset loaded at runtime via scripts._load("name") must be bundled in wyrm.spec, and must exist
 on disk. This catches the 'works in dev (reads from the source tree) but missing from the built app' crash class

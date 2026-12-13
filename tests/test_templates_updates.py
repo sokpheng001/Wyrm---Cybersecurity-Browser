@@ -2,7 +2,7 @@
 # Wyrm — tests/test_templates_updates.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """B3 + speed-ups: template paths are normalized when packaging (no look-alike "‎http" folder), only a
 complete updated template set is used, katana/nuclei run with the faster presets, and updates can be frozen."""

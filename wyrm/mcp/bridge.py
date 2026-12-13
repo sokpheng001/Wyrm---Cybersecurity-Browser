@@ -2,7 +2,7 @@
 # Wyrm — wyrm/mcp/bridge.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """stdio ↔ HTTP relay for MCP clients that only launch local (stdio) servers, e.g. Claude Desktop.
 

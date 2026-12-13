@@ -2,7 +2,7 @@
 # Wyrm — tests/test_pageinfo.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """B2: page info sees postMessage handlers added with addEventListener("message"), and a page that replaced
 JSON.stringify / added toJSON can't rewrite the snapshot. Runs in a real QtWebEngine tab on 127.0.0.1."""

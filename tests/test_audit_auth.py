@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_audit_auth.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Auth-aware scanning: the Audit panel carries the browser's in-scope session into probe/spider requests, and
 only ever back to the same host, so a scan reaches logged-in pages without ever leaking a cookie cross-origin."""

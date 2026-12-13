@@ -2,7 +2,7 @@
 # Wyrm — wyrm/docs.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Per-tool user documentation shown at wyrm://docs (one section per Security-panel tool)."""
 from __future__ import annotations

@@ -2,7 +2,7 @@
 # Wyrm — examples/addons/permissions-policy-check/main.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Example Wyrm add-on: register a custom scanner check via ctx.add_scan_check().
 

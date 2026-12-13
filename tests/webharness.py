@@ -2,7 +2,7 @@
 # Wyrm — tests/webharness.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Tiny test harness: load a local page in a real QtWebEngine (Chromium) tab with Wyrm's injected scripts and
 collect its console messages. Everything is served from 127.0.0.1 — no third-party hosts are ever contacted.

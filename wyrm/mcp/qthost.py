@@ -2,7 +2,7 @@
 # Wyrm — wyrm/mcp/qthost.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """The browser side of the MCP server: runs tool requests (arriving on HTTP worker threads) against the Qt UI
 on the main thread, asks the tester to approve active tools, keeps an audit log, and starts/stops the server

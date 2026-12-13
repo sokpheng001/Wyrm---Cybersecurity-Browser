@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_takeover.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Kim, Oda, Kwan, Lida, Naly, Buri, Vatanny
+# Authors: Kim, Oda, Kwan, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Subdomain takeover: with monkeypatched DNS and HTTP, a CNAME to an unclaimed service is flagged high, a
 claimed one is info, a dangling CNAME is medium, and a plain host is ignored (fully offline)."""

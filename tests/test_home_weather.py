@@ -2,7 +2,7 @@
 # Wyrm — tests/test_home_weather.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """W1: the start-page weather never runs words together ("Clear · Feels like 2°", not "ClearFeels like"), and it
 reads like an Apple Weather widget: a glass card with a big icon and temperature beside the city, the condition with

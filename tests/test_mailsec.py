@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_mailsec.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Kim, Oda, Kwan, Lida, Naly, Buri, Vatanny
+# Authors: Kim, Oda, Kwan, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Email spoofing posture: SPF/DMARC/DKIM/MTA-STS findings from monkeypatched DNS answers (fully offline)."""
 import pytest

@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_tlsaudit.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Kim, Oda, Kwan, Lida, Naly, Buri, Vatanny
+# Authors: Kim, Oda, Kwan, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """TLS/SSL audit: input parsing, and (against a local self-signed TLS server, fully offline) that it detects a
 self-signed/untrusted chain, a hostname mismatch, and an expired certificate, and parses a healthy cert cleanly."""

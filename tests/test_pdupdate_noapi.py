@@ -1,7 +1,7 @@
 #------------------------------------------------------------------------------
 # Wyrm — tests/test_pdupdate_noapi.py
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Security-tool auto-update: versions/files come from GitHub's download servers (not the rate-limited API),
 every checksum naming ProjectDiscovery uses is understood, a check that couldn't reach GitHub is retried soon,

@@ -2,7 +2,7 @@
 # Wyrm — wyrm/security/triage.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """AI Triage: a scope-gated, human-in-the-loop, non-destructive AppSec analysis assistant.
 

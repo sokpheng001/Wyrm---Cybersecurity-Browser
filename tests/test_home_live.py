@@ -2,7 +2,7 @@
 # Wyrm — tests/test_home_live.py
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """W2: feed/weather updates patch the open start page in place (no reload, no flash, scroll and typed text kept),
 and the patch script refuses to touch any page that isn't Wyrm's own start page."""

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Wyrm — installer/entitlements.plist · Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+<!-- Wyrm — installer/entitlements.plist · Authors: Oda, Kwan, Kim, Lida, Naly, Buri
      Hardened-runtime exceptions PyInstaller + QtWebEngine (V8 JIT, unsigned bundled libraries) need. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

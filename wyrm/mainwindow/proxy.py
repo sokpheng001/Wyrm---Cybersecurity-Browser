@@ -3,7 +3,7 @@
 # Part of Wyrm, the privacy & security browser by ByKh R&D Group (https://bykh.org)
 # Developers: Kwan and Oda (intercepting HTTPS proxy)
 # Copyright (c) 2023-present ByKh R&D Group. Licensed under the MIT License (see LICENSE).
-# Authors: Oda, Kwan, Kim, Lida, Naly, Buri, Vatanny
+# Authors: Oda, Kwan, Kim, Lida, Naly, Buri
 #------------------------------------------------------------------------------
 """Enable/disable the startup MITM proxy (wyrm/security/mitm.py). The flow history + response interception UI
 lives in the ProxyTab panel. (Mixed into MainWindow.)"""
