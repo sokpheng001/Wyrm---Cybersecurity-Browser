@@ -4,6 +4,11 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.4
+
+- **Cleaner help-card icons.** The "How to use the security tools" / "How to use Wyrm" cards now use a crisp
+  line-art **help** icon (the standard question-in-a-circle) drawn in Wyrm's own icon style, instead of an emoji.
+
 ## v0.6.3
 
 - **Red team is the default workspace.** Wyrm is offense-first, so a fresh launch now opens in **Red** (the full

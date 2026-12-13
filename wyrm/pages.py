@@ -1875,14 +1875,22 @@ GUIDE_LINK_CSS = """
 .help .guide{display:flex;align-items:center;gap:16px;padding:16px 18px;margin:8px 0 18px;border:1px solid var(--line);
   border-left:3px solid var(--btn);border-radius:6px;background:var(--layer);color:var(--fg)}
 .help .guide:hover{text-decoration:none;background:var(--hover)}
-.help .guide .gi{font-size:26px;line-height:1}
+.help .guide .gi{display:flex;align-items:center;color:var(--btn)}
+.help .guide .gi svg{width:26px;height:26px;display:block}
 .help .guide b{display:block;font-size:15px;margin:0 0 2px}
 .help .guide span{font-size:13px;color:var(--muted)}
 .help .guide .go{margin-left:auto;font-size:13px;color:var(--link);white-space:nowrap}
 """
 
+# Guide-card icon: the standard "help" glyph browsers use — a question mark in a circle (house line-art style,
+# 24×24, currentColor, rounded strokes — never emoji). Both guide cards are "how to use" help, so both use it.
+GUIDE_ICON_SECURITY = _ico("<circle cx='12' cy='12' r='9'/>"
+                           "<path d='M9.4 9.3a2.7 2.7 0 1 1 3.9 2.5c-.8.5-1.3 1-1.3 1.9'/>"
+                           "<circle cx='12' cy='16.6' r='0.6' fill='currentColor' stroke='none'/>")
+GUIDE_ICON_WYRM = GUIDE_ICON_SECURITY
 
-def _guide_link(href: str, title: str, text: str, icon: str = "🛡️") -> str:
+
+def _guide_link(href: str, title: str, text: str, icon: str = GUIDE_ICON_SECURITY) -> str:
     return (f"<a class='guide' href='{href}'><span class='gi' aria-hidden='true'>{icon}</span>"
             f"<span><b>{title}</b><span>{text}</span></span><span class='go'>Open →</span></a>")
 
@@ -2065,7 +2073,8 @@ def render_docs(mac: bool = False) -> str:
     body.append(_docs_ai_section())
     nav.append("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://help'>How to use Wyrm →</a>")
     back = _guide_link("wyrm://help", "How to use Wyrm",
-                       "Everyday browsing, privacy, the start page, themes and every keyboard shortcut.", "📖")
+                       "Everyday browsing, privacy, the start page, themes and every keyboard shortcut.",
+                       GUIDE_ICON_WYRM)
     content = (f"<nav>{''.join(nav)}</nav><div id='top'><h1>How to use the security tools</h1>"
                "<p class='lead'>The Security panel, engagements and findings, and every tool step by step — for "
                "<b>authorized</b> testing only. Open a tool's section with the <b>?  How to use</b> button at the top "
