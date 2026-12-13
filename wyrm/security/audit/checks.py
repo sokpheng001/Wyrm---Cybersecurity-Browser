@@ -61,24 +61,116 @@ def _finding(check, point, payload, evidence, confidence, resp):
             "status": resp.get("status"), "url": resp.get("url", "")}
 
 
+def _reflection_indices(text: str, marker: str) -> list[int]:
+    """Every start index at which `marker` is reflected in the response text."""
+    out, i = [], text.find(marker)
+    while i != -1:
+        out.append(i)
+        i = text.find(marker, i + 1)
+    return out
+
+
+def _reflection_context(text: str, idx: int) -> str:
+    """Classify the HTML/JS context a reflection at `idx` lands in, so XSS confirmation can pick the breakout
+    characters that context actually requires (and only call it exploitable when those survive unescaped).
+    Returns one of: 'js', 'comment', 'attr-double', 'attr-single', 'attr-unquoted', 'html'."""
+    before = text[:idx]
+    s = before.rfind("<script")
+    if s != -1 and before.rfind("</script") < s:   # inside an open <script> block
+        return "js"
+    c = before.rfind("<!--")
+    if c != -1 and before.rfind("-->") < c:         # inside an open HTML comment
+        return "comment"
+    lt, gt = before.rfind("<"), before.rfind(">")
+    if lt > gt:                                      # after a '<' with no closing '>' -> inside a tag's attributes
+        tag = before[lt:]
+        eq = tag.rfind("=")
+        if eq != -1:
+            after = tag[eq + 1:].lstrip()
+            if after[:1] == '"':
+                return "attr-double"
+            if after[:1] == "'":
+                return "attr-single"
+        return "attr-unquoted"
+    return "html"                                    # element text content
+
+
+def _xss_breakouts(marker: str, ctx: str) -> list[tuple]:
+    """For a context, the (payload, needle, evidence) to confirm a *firm* XSS: the needle is the exact
+    context-breaking substring that must reflect UNESCAPED. If the app HTML-encodes the breaking character the
+    needle won't match, so a correctly-escaped (safe) reflection is never reported — that is the FP guard."""
+    sig = f"{marker}s"   # a unique injected-tag name, harmless but unmistakable in the response
+    if ctx == "js":
+        return [(f"{marker}</script><{sig}>", f"</script><{sig}>",
+                 "Reflected inside a <script> block and able to close it and inject markup — reflected XSS."),
+                (f"{marker}';x//", f"{marker}';x",
+                 "Reflected inside a JavaScript string with the quote surviving unescaped — reflected XSS.")]
+    if ctx == "comment":
+        return [(f"{marker}--><{sig}>", f"--><{sig}>",
+                 "Reflected inside an HTML comment and able to close it and inject markup — reflected XSS.")]
+    if ctx == "attr-double":
+        return [(f'{marker}"><{sig}>', f'"><{sig}>',
+                 "Reflected inside a double-quoted attribute with the quote and bracket unescaped — reflected XSS.")]
+    if ctx == "attr-single":
+        return [(f"{marker}'><{sig}>", f"'><{sig}>",
+                 "Reflected inside a single-quoted attribute with the quote and bracket unescaped — reflected XSS.")]
+    if ctx == "attr-unquoted":
+        return [(f"{marker} {sig}=1", f"{marker} {sig}=1",
+                 "Reflected inside an unquoted attribute; a space injects new attributes such as event handlers "
+                 "— reflected XSS.")]
+    return [(f"{marker}<{sig}>", f"<{sig}>",
+             "Reflected unescaped in HTML text and able to inject a new tag — reflected XSS.")]
+
+
+# priority order: try the most reliably-exploitable context first when a value reflects into several spots
+_XSS_CTX_PRIORITY = ("html", "attr-double", "attr-single", "attr-unquoted", "comment", "js")
+
+
 class ReflectedXSS:
     key, title, severity = "xss", "Reflected XSS", "high"
 
     def run(self, point, build, send, baseline, rand, oob=None):
         marker = f"wz{rand}"
-        payload = f"{marker}<img src=x onerror=alert(1)>"
-        r = send(*build(payload))
-        if r and payload in r["text"]:
-            return _finding(self, point, payload,
-                            "The payload was reflected unescaped in the response — HTML/JS can be injected.",
-                            "firm", r)
-        probe = f'{marker}"\'><svg/onload=1>'
-        r2 = send(*build(probe))
-        if r2 and probe in r2["text"]:
-            return _finding(self, point, probe,
-                            "Angle brackets and quotes were reflected unescaped; likely XSS (verify the context).",
-                            "tentative", r2)
-        return None
+        probe = send(*build(marker))                    # 1) benign marker: does the value reflect at all?
+        if not probe:
+            return None
+        ptext = probe.get("text", "") or ""
+        idxs = _reflection_indices(ptext, marker)
+        if not idxs:
+            return None                                 # not reflected -> no reflected-XSS here (also saves requests)
+
+        # distinct reflection contexts, strongest first
+        ctxs, seen_ctx = [], set()
+        for i in idxs:
+            ctx = _reflection_context(ptext, i)
+            if ctx not in seen_ctx:
+                seen_ctx.add(ctx)
+                ctxs.append(ctx)
+        ctxs.sort(key=lambda ctx: _XSS_CTX_PRIORITY.index(ctx) if ctx in _XSS_CTX_PRIORITY else 99)
+
+        attempts, saw_raw = [], False
+        for ctx in ctxs:
+            attempts.extend(_xss_breakouts(marker, ctx))
+        for payload, needle, why in attempts[:3]:       # bound the probing (politeness)
+            r = send(*build(payload))
+            if not r:
+                continue
+            rtext = r.get("text", "") or ""
+            if needle in rtext:                         # the context-breaking chars survived unescaped -> firm
+                return _finding(self, point, payload, why, "firm", r)
+            # The breakout payload places its injected breaking char right AFTER the marker. If that exact char
+            # survived unescaped (vs the app's own following markup), the reflection is dangerous but we couldn't
+            # confirm a full break-out -> tentative. Only the char immediately after the marker counts, so the
+            # page's native tags (a following </h2> etc.) never trip this.
+            for j in _reflection_indices(rtext, marker):
+                if rtext[j + len(marker): j + len(marker) + 1] in ("<", ">", '"', "'"):
+                    saw_raw = True
+                    break
+        if saw_raw:
+            return _finding(self, point, marker,
+                            "Input is reflected and special characters appear unescaped, but a working injection "
+                            "could not be confirmed for this context — verify manually.", "tentative", probe)
+        return None                                     # reflected only when safely encoded -> stay quiet (no FP)
 
 
 class SqlError:

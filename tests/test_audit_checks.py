@@ -1910,6 +1910,59 @@ def test_cookie_injection_clean_when_not_reflected():
     assert c.run({"loc": "query", "name": "x", "value": "1"}, build, send, None, "abc") is None
 
 
+# ---- active: reflected XSS (context-aware: firm only when the context-breaking chars survive unescaped) ----
+def _xss_target(render):
+    """Fake app that reflects the injected 'x' value through `render(value)` into a chosen HTML context."""
+    def send(u, h, b):
+        val = u.split("x=", 1)[-1]
+        return {"status": 200, "headers": {}, "text": render(val), "url": u}
+    return send
+
+_XSS_BUILD = lambda v: (f"http://t/p?x={v}", {}, None)
+_XSS_POINT = {"loc": "query", "name": "x", "value": "hi"}
+
+def test_xss_html_text_context_firm():
+    c = chk.ReflectedXSS()
+    send = _xss_target(lambda v: f"<html><body><div>{v}</div></body></html>")
+    f = c.run(_XSS_POINT, _XSS_BUILD, send, None, "abc")
+    assert f is not None and f["check"] == "xss" and f["confidence"] == "firm"
+
+def test_xss_double_quoted_attribute_context_firm():
+    # the OLD <img>-in-body check could not see this; the quote must survive unescaped to be firm
+    c = chk.ReflectedXSS()
+    send = _xss_target(lambda v: f'<input type=text value="{v}">')
+    f = c.run(_XSS_POINT, _XSS_BUILD, send, None, "abc")
+    assert f is not None and f["confidence"] == "firm"
+    assert "attribute" in f["evidence"].lower()
+
+def test_xss_js_string_context_firm():
+    c = chk.ReflectedXSS()
+    send = _xss_target(lambda v: f"<script>var q='{v}';render(q);</script>")
+    f = c.run(_XSS_POINT, _XSS_BUILD, send, None, "abc")
+    assert f is not None and f["confidence"] == "firm"
+
+def test_xss_encoded_reflection_stays_quiet():
+    # correct output-encoding (the safe case) must NOT be reported -> false-positive guard
+    import html as _html
+    c = chk.ReflectedXSS()
+    send = _xss_target(lambda v: f"<h2>Results: {_html.escape(v)}</h2>")
+    assert c.run(_XSS_POINT, _XSS_BUILD, send, None, "abc") is None
+
+def test_xss_not_reflected_stays_quiet():
+    c = chk.ReflectedXSS()
+    send = _xss_target(lambda v: "<h2>static page, nothing reflected</h2>")
+    assert c.run(_XSS_POINT, _XSS_BUILD, send, None, "abc") is None
+
+def test_xss_quote_only_breakout_is_tentative():
+    # app strips angle brackets but leaves a double-quote raw: dangerous, but a full break-out can't be confirmed
+    c = chk.ReflectedXSS()
+    def render(v):
+        v = v.replace("<", "").replace(">", "")   # strips brackets, keeps quotes
+        return f'<input value="{v}">'
+    f = c.run(_XSS_POINT, _XSS_BUILD, _xss_target(render), None, "abc")
+    assert f is not None and f["confidence"] == "tentative"
+
+
 # ---- active: induced verbose error / stack trace ----
 def test_induced_error_detected():
     c = chk.InducedError()

@@ -262,7 +262,8 @@ Security panel → **Audit**. Right-click a Proxy flow or use Repeater's **Activ
 Scope-gated, concurrent and rate-limited; results stream into **Findings**.
 
 **Active checks** (fuzz each parameter, URL path segment, cookie and header):
-reflected XSS · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
+context-aware reflected XSS (HTML / attribute / JS-string / comment, firm only when the breaking chars survive
+unescaped) · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
 open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS misconfiguration
 &amp; **allow-list bypass** · host-header injection · **web cache poisoning** (unkeyed-header reflection into a
 cacheable response) · GraphQL introspection · **GraphQL batching / alias amplification** (rate-limit bypass for
