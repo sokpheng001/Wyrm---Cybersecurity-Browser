@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -17,6 +17,60 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 
 from .. import theme
 from ..ui.common import make_icon
+
+
+class _DevToolsShortcutFilter(QObject):
+    """Let the embedded Chromium DevTools own its search/zoom keys while it has focus.
+
+    Wyrm registers Ctrl+F, Ctrl+G, F3, Ctrl+P and the Ctrl+ +/-/0 zoom keys as
+    window-context QActions (chrome.py). Those fire whenever the window — or any
+    child, including the DevTools dock's web view — has keyboard focus, so pressing
+    Ctrl+F inside DevTools opened Wyrm's page-find instead of the Elements-panel
+    search; it never reached DevTools at all. Key events for a QWebEngineView are
+    delivered to an internal child widget, so an app-level filter is the reliable
+    way to see them. When the focus target is inside the DevTools view we accept
+    the ShortcutOverride probe Qt sends before firing a shortcut, which tells Qt to
+    skip the QAction and deliver the keystroke straight to DevTools."""
+
+    def __init__(self, view):
+        super().__init__(view)
+        self._view = view
+
+    def eventFilter(self, obj, event):
+        if event.type() != QEvent.Type.ShortcutOverride:
+            return False
+        view = self._view
+        if view is None:
+            return False
+        # Is the event target the DevTools view or one of its internal descendants?
+        w = obj
+        inside = False
+        while w is not None:
+            if w is view:
+                inside = True
+                break
+            w = w.parent()
+        if not inside:
+            return False
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        mods = event.modifiers() & (
+            Qt.KeyboardModifier.ControlModifier
+            | Qt.KeyboardModifier.ShiftModifier
+            | Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.MetaModifier
+        )
+        key = event.key()
+        own = (
+            (mods == ctrl and key in (
+                Qt.Key.Key_F, Qt.Key.Key_G, Qt.Key.Key_P,
+                Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_0,
+            ))
+            or (mods == Qt.KeyboardModifier.NoModifier and key == Qt.Key.Key_F3)
+        )
+        if own:
+            event.accept()
+            return True
+        return False
 
 
 class DocksMixin:
@@ -217,6 +271,10 @@ class DocksMixin:
         # no Wyrm close X: Chromium's DevTools has its own close. Wire that close to our dock so one button works.
         self._dock_titlebar(self.devtools_dock, "Developer Tools", closable=False)
         self.devtools_view.page().windowCloseRequested.connect(self.devtools_dock.close)
+        # Let DevTools own its own search/zoom keys while it has focus (see _DevToolsShortcutFilter).
+        from PySide6.QtWidgets import QApplication
+        self._devtools_key_filter = _DevToolsShortcutFilter(self.devtools_view)
+        QApplication.instance().installEventFilter(self._devtools_key_filter)
         self.apply_theme(self.theme_mode)  # recolor the new title-bar icons
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.devtools_dock)
         self.resizeDocks([self.devtools_dock], [340], Qt.Orientation.Vertical)

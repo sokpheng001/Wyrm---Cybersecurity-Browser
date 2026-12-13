@@ -121,10 +121,13 @@ if(_perf&&!_reduce){var cost=_perf.now()-t0;  // >14ms/frame means this machine 
 if(cost>14&&_min<_slow)_min+=2;else if(cost<6&&_min>_fast)_min-=2;}
 }else{requestAnimationFrame(cb);}});};
 document.addEventListener('visibilitychange',function(){run=!document.hidden;if(run)requestAnimationFrame(frame);});
-// Also stop when the window loses focus (user alt-tabbed to another app): visibilitychange doesn't fire for that,
-// so the loop would otherwise keep burning CPU while nobody is looking at the start page.
-addEventListener('blur',function(){run=false;});
-addEventListener('focus',function(){if(!run&&!document.hidden){run=true;requestAnimationFrame(frame);}});
+// Pause ONLY when the page is genuinely not on screen (tab switched away, window minimised) via
+// visibilitychange above. We deliberately do NOT pause on window 'blur': blur also fires when another
+// widget in the SAME window takes focus (the security panel, the address bar, the DevTools dock) while
+// the start page is still fully visible. Pausing there froze the wallpaper, and a later zoom resized the
+// canvas (innerWidth changes with zoom) -> size() cleared it via reinit() with the loop stopped, leaving
+// the bare dark page base showing until the page was clicked again. Keeping the loop running while visible
+// costs little (adaptive ~30fps cap + scroll hold) and keeps the background correct across focus changes.
 // ---- shared helpers for realistic weather scenes ----
 function skyGrad(a,b){var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H);}
 // Natural, Apple-Weather-style clouds: each cloud is painted once into an offscreen sprite from dozens of
