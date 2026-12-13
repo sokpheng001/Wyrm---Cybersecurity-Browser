@@ -25,3 +25,6 @@ wyrm/_buildinfo.py
 wyrm/_buildchanges.txt
 # QA fixture request log
 tests/fixtures/*.log
+
+# local UI scratch (icon exports, not shipped)
+uitmp/
