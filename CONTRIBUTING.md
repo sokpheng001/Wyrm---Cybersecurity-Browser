@@ -111,5 +111,51 @@ These are enforced in review (some by tests). Match them in every change.
   without review. **Every push to `wyrm-browser` builds and releases for all platforms** (see
   [README](README.md#releases-are-automatic)) — so keep that branch releasable, and run the tests before you push.
 
+## 7. Building the installers locally (all OSes, without CI)
+
+You don't need GitHub Actions to produce installers — the same two scripts CI runs work on your own machine. The
+one hard rule: **PyInstaller cannot cross-compile.** A Windows `.exe` must be built *on* Windows, a macOS `.dmg`
+*on* macOS, a Linux `.tar.gz` *on* Linux. "Build for all OSes locally" therefore means running the matching script
+on each target — on real machines, or on VMs you keep around (a Windows VM, a Linux VM, and a Mac for the two
+`.dmg` arches). Each script bootstraps its own `.venv`, fetches filter lists + the ProjectDiscovery tools, stamps
+the build info, and runs PyInstaller — so a clean checkout is all you need.
+
+**Windows** (PowerShell) → `dist\Wyrm\Wyrm.exe` (portable), `dist\Wyrm-windows.zip`, `dist\Wyrm-Setup-<ver>.exe`:
+
+```powershell
+winget install JRSoftware.InnoSetup      # once; without it the installer step is skipped (portable zip still built)
+./build_windows.ps1
+# Reproduce CI's own-bootloader build (fewer AV false positives; needs MSVC Build Tools):
+$env:WYRM_OWN_BOOTLOADER = "1"; ./build_windows.ps1
+```
+
+**macOS** (per CPU arch — run on an Apple Silicon Mac for `arm64`, on an Intel Mac for `intel`) →
+`dist/Wyrm Browser.app` + `dist/Wyrm-macos-<arm64|intel>.dmg`:
+
+```bash
+bash build_unix.sh
+```
+
+**Linux** → `dist/Wyrm-linux.tar.gz` (contains `install.sh`, a per-user install needing no root):
+
+```bash
+# the Qt/Chromium runtime libs CI installs (Debian/Ubuntu names):
+sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libnss3 libxcomposite1 \
+                        libxdamage1 libxrandr2 libxtst6 libasound2t64
+bash build_unix.sh
+```
+
+Everything lands in `dist/`. To assemble a full cross-OS set by hand, build on each OS and collect the four
+artifacts (`*Setup*.exe`, both `*.dmg`, `*.tar.gz`) into one folder — that is exactly the set CI's release job
+gathers and ships.
+
+**Code signing is optional and off by default** (unsigned builds run locally fine; they just trip SmartScreen /
+Gatekeeper warnings on other machines). To sign your own build, set the same env vars CI reads before running the
+script: Windows `SIGN_PFX` + `SIGN_PFX_PASSWORD`; macOS `MACOS_SIGN_IDENTITY` (plus `APPLE_ID` / `APPLE_TEAM_ID` /
+`APPLE_APP_PASSWORD` to notarize). Leave them unset to get a clean unsigned/ad-hoc build.
+
+> CI only does this on every push so you don't *have* to — but building locally is the fastest way to smoke-test a
+> frozen build (e.g. that every data file is bundled and the app actually launches) before you push.
+
 Thanks for contributing. When in doubt, read a nearby module in the same area and mirror it — consistency with the
 surrounding code matters more than any rule written here.
