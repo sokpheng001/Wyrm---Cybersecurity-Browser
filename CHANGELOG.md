@@ -4,10 +4,11 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
-## v0.6.5
+## v0.6.6
 
-- **Performance and interface improvements.** General polish across the Security panel — cleaner line-art help
-  icons and a simpler **How to use** link on each tool header.
+- **Clearer help icons and buttons.** The help cards no longer use emoji — they now show a clean line-art help
+  icon (a question mark in a circle) drawn in Wyrm's own icon style. Each tool's help button is now a plain
+  **How to use** link instead of a stray "?" character.
 
 ## v0.6.4
 
