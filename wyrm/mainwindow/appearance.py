@@ -39,6 +39,39 @@ class AppearanceMixin:
         self.toast("Dark mode for websites: ON — reload pages to apply" if on
                    else "Dark mode for websites: OFF")
 
+    # ---- festive app icon (Christmas, Khmer New Year, Water Festival…) ----
+    def _apply_app_icon(self):
+        """Set the application/taskbar icon: the festive variant during a festival (unless turned off), else base."""
+        from pathlib import Path
+
+        from PySide6.QtGui import QIcon
+        base = str(Path(__file__).resolve().parent.parent / "assets" / "icon.png")
+        icon = QIcon(base)
+        try:
+            if bool(self.settings.value("appearance/festive_icon", True, type=bool)):
+                from .. import festival
+                fest = festival.current_festival()
+                if fest is not None:
+                    icon = festival.festival_icon(base, fest)
+        except Exception:  # noqa: BLE001 — a decorative icon must never break the app
+            pass
+        app = QApplication.instance()
+        if app is not None:
+            app.setWindowIcon(icon)
+
+    def _toggle_festive_icon(self):
+        on = not bool(self.settings.value("appearance/festive_icon", True, type=bool))
+        self.settings.setValue("appearance/festive_icon", on)
+        self._apply_app_icon()
+        from .. import festival
+        fest = festival.current_festival()
+        if on and fest is not None:
+            self.toast(f"Festive app icon: ON — {fest.name}")
+        elif on:
+            self.toast("Festive app icon: ON — the icon dresses up during festivals")
+        else:
+            self.toast("Festive app icon: OFF")
+
     # ================================================================ theme / settings
     def _effective_theme(self) -> str:
         if self.theme_mode in ("dark", "light", "hacker"):

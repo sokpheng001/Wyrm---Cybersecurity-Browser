@@ -185,7 +185,18 @@ def main():
     register_scheme()  # must happen before QApplication exists
     app = QApplication(argv)
     app.setApplicationDisplayName("Wyrm Browser")  # shown name; data folder stays "Wyrm"
-    app.setWindowIcon(QIcon(str(HERE / "wyrm" / "assets" / "icon.png")))
+    _base_icon = str(HERE / "wyrm" / "assets" / "icon.png")
+    _icon = QIcon(_base_icon)
+    try:  # festive app icon (Christmas, Khmer New Year, Water Festival…); never let it block startup
+        from PySide6.QtCore import QSettings
+        if QSettings().value("appearance/festive_icon", True, type=bool):   # HackPi/Wyrm store (set above)
+            from wyrm import festival
+            _fest = festival.current_festival()
+            if _fest is not None:
+                _icon = festival.festival_icon(_base_icon, _fest)
+    except Exception:  # noqa: BLE001
+        pass
+    app.setWindowIcon(_icon)
     if sys.platform == "win32":  # own taskbar group + icon instead of python.exe's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HackPi.Wyrm")

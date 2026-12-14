@@ -1666,7 +1666,8 @@ page</i>, and previous tabs are never kept. Tor and private windows are never sa
 page from your history — e.g. <i>Copy all tab URLs</i>, <i>Copy page as Markdown link</i>,
 <i>Add this site to engagement scope</i>.</li>
 <li><b>Reader mode</b> ({k(mod, alt, "R")}): a clean article view with adjustable text size.
-<b>Dark mode on websites</b>: ⋮ → Theme.</li>
+<b>Dark mode on websites</b>: ⋮ → Theme. <b>Festive app icon</b> (⋮ → Theme): the taskbar icon dresses up for
+festivals — Khmer New Year, the Water Festival, Christmas and more — and undresses on its own; turn it off here.</li>
 <li><b>Picture in picture</b> ({k(mod, alt, "P")}, ⋮ → Tools, right-click a video or a tab): the video pops out into
 a small floating window that stays on top while you browse or use other apps — drag it by its bar, resize it from
 the corner, ▶/⏸ to play or pause (or Space), <i>Back to tab</i> to continue in the tab from the same moment, ✕
