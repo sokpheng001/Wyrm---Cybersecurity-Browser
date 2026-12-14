@@ -584,13 +584,17 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     if relaunch:
         args.append("/RELAUNCH")
     arglist = ",".join("'" + a + "'" for a in args)
-    # Fallback relaunch, after the installer has fully exited (files in place): the installer's own /RELAUNCH
-    # ShellExec normally reopens Wyrm, so wait a moment and start it ourselves ONLY if it isn't already back — that
-    # way the two relaunch paths never open two windows. A detached child survives this helper exiting.
+    # Reliable relaunch, after the installer has fully exited (files in place). This helper runs in the user's own
+    # session at normal integrity, so the window comes back owned by the user (not the elevated installer). We start
+    # the new Wyrm UNCONDITIONALLY rather than first probing Get-Process -Name 'Wyrm': that probe was the bug behind
+    # "updated but never reopened" — a lingering/renamed helper process (or an installer /RELAUNCH child that then
+    # exited) made the check see "Wyrm" and skip the relaunch, leaving no window. run.py's single-instance guard
+    # (the WyrmBrowser-instance QLocalServer) makes a double-launch safe: if the installer's /RELAUNCH also started
+    # the app, this second launch simply hands off to it and exits, so the user never gets two windows. A detached
+    # child survives this helper exiting.
     relaunch_cmd = (
-        "Start-Sleep -Milliseconds 2500; "
-        f"if (-not (Get-Process -Name 'Wyrm' -ErrorAction SilentlyContinue)) {{ "
-        f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}} }}; "
+        "Start-Sleep -Milliseconds 1200; "
+        f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}}; "
     ) if relaunch else ""
     # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
     # it, delete the downloaded file, then relaunch. Every step is guarded so a stray error never leaves a half state.

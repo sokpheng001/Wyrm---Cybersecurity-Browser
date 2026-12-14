@@ -27,10 +27,11 @@ def test_windows_update_waits_for_exit_then_installs_and_relaunches(monkeypatch)
     assert "wyrm-setup.exe" in cmd                 # then runs the downloaded installer
     assert "/VERYSILENT" in cmd
     # Relaunch is belt-and-suspenders so the app reliably reopens: (1) the installer's own /RELAUNCH ShellExec, and
-    # (2) a guarded fallback Start-Process from THIS helper that only fires if Wyrm isn't already back (so the two
-    # paths never open two windows). A single mechanism had failed on real machines (updated but never reopened).
+    # (2) an UNCONDITIONAL fallback Start-Process from THIS helper after the installer exits. The fallback no longer
+    # probes "is Wyrm already running?" first — that Get-Process guard was the 'updated but never reopened' bug (a
+    # lingering/renamed process made it skip the relaunch). run.py's single-instance guard dedupes a double-launch.
     assert "/RELAUNCH" in cmd                         # the installer itself relaunches (its CurStepChanged ShellExec)
-    assert "Get-Process -Name 'Wyrm'" in cmd          # fallback relaunch only if the app isn't already running
+    assert "Get-Process" not in cmd                   # no fragile 'already running?' probe — the fallback always fires
     assert cmd.count("Start-Process") >= 2            # installer + the fallback relaunch
     assert updater._ps_quote(sys.executable) in cmd   # the app's own exe is restarted after the installer exits
     # It must NOT spawn the installer .exe directly (that launched it while the app was still alive -> crash).
