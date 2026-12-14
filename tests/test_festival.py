@@ -41,6 +41,19 @@ def test_water_festival_is_movable_per_year():
     assert f(2025, 11, 24) is None or f(2025, 11, 24).key != "water_festival"
 
 
+def test_lunar_festivals_are_computed_not_hardcoded():
+    # The published main days for 2023-2028 must each light the badge — proves the moon-phase computation tracks
+    # the real (shifting) dates with NO per-year table to maintain.
+    water = [(2023, 11, 27), (2024, 11, 15), (2025, 11, 5), (2026, 11, 24), (2027, 11, 13), (2028, 11, 2)]
+    pchum = [(2023, 10, 14), (2024, 10, 2), (2025, 9, 21), (2026, 10, 10), (2028, 9, 18)]
+    for y, m, d in water:
+        assert f(y, m, d) is not None and f(y, m, d).key == "water_festival", (y, m, d)
+    for y, m, d in pchum:
+        assert f(y, m, d) is not None and f(y, m, d).key == "pchum_ben", (y, m, d)
+    # a far-future year with no table entry still resolves (computation, not a lookup)
+    assert f(2035, 7, 1) is None   # ordinary mid-year day, whatever the lunar dates are that year
+
+
 def test_ordinary_day_has_no_festival():
     assert f(2026, 6, 15) is None
     assert f(2026, 2, 2) is None

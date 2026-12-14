@@ -79,8 +79,9 @@
   Windows).
 - **Festive app icon** — like Mobile Legends dresses its launcher, the taskbar/window icon picks up a small badge
   during a festival (Happy New Year, Khmer New Year, the Water Festival/Bon Om Touk, Pchum Ben, Cambodia
-  Independence Day, Christmas…) and takes it off on its own afterwards. Khmer and international celebrations only —
-  no Thai events. Toggle it in ⋮ → **Theme → Festive app icon**.
+  Independence Day, Christmas…) and takes it off on its own afterwards. Dates are worked out **automatically every
+  year** — the lunar festivals (Water Festival, Pchum Ben) are computed from the moon phase, so nothing needs
+  updating. Khmer and international celebrations only — no Thai events. Toggle it in ⋮ → **Theme → Festive app icon**.
 - **Customize the start page** — rotating cybersecurity wallpapers, a live-weather wallpaper (natural, softly lit
   clouds that drift slowly; rain, snow, fog, storms, and a bright sunny sky that follows the time of day), animated
   wallpapers (**Wyrm**, our own hexagon grid and WYRM wordmark, in a dark or a clean white **Wyrm light** version
