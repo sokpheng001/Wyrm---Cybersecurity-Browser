@@ -15,31 +15,8 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QTextOption
 from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QTabBar, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, mono
-
-# HTTP methods recognised as the first token of a raw request line ("POST https://… ")
-_HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT"}
-
-
-def split_request(text: str) -> tuple[str, str, str]:
-    """Parse a Burp-style raw request editor into (method, url, headers_text). Line 1 is 'METHOD url' (method
-    optional — a bare URL defaults to GET); every following line is a header. Pure, so it is unit-tested."""
-    nl = text.find("\n")
-    first = (text if nl < 0 else text[:nl]).strip()
-    rest = "" if nl < 0 else text[nl + 1:]
-    parts = first.split(None, 1)
-    if parts and parts[0].upper() in _HTTP_METHODS:
-        method = parts[0].upper()
-        url = parts[1].strip() if len(parts) > 1 else ""
-    else:
-        method, url = "GET", first   # no method token: treat the whole first line as the URL
-    return method, url, rest.strip("\n")
-
-
-def compose_request(method: str, url: str, headers: str) -> str:
-    """Inverse of split_request: build the request-editor text from a (method, url, headers) triple."""
-    line = f"{method or 'GET'} {url}".rstrip()
-    return line + ("\n" + headers if headers else "")
+# split_request / compose_request are shared (also used by Intruder and the Proxy intercept editor).
+from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, compose_request, mono, split_request
 from ..security import reqexport, tools
 from ..widgets import SkeletonOverlay, WrapRow
 

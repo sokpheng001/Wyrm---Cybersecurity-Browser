@@ -52,3 +52,17 @@ def test_round_trips():
 
 def test_compose_empty_method_defaults_to_get():
     assert compose_request("", "https://x/", "") == "GET https://x/"
+
+
+def test_intruder_marks_survive_in_url_and_headers():
+    # Intruder shares this parser; its §…§ payload positions must come through untouched.
+    m, u, h = split_request("POST https://t/search?q=§FUZZ§\nX-Api-Key: §KEY§")
+    assert m == "POST"
+    assert u == "https://t/search?q=§FUZZ§"
+    assert h == "X-Api-Key: §KEY§"
+
+
+def test_importable_from_common():
+    # The functions live in common.py and are re-exported from tools; both import paths resolve to one object.
+    from wyrm.panels.common import compose_request as cc, split_request as sc
+    assert sc is split_request and cc is compose_request

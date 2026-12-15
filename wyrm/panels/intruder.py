@@ -11,10 +11,10 @@ from html import escape
 from urllib.parse import urlparse
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QGuiApplication
-from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QTreeWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QTextOption
+from PySide6.QtWidgets import QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QTreeWidget, QVBoxLayout, QWidget
 
-from .common import STATUS_COLOR, _SortItem, _pane, mono
+from .common import BodyHighlighter, RawRequestHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, split_request
 from ..security import fuzzer, tools
 
 
@@ -44,28 +44,24 @@ class IntruderTab(QWidget):
         self.scope_lbl.setWordWrap(True)
         v.addWidget(self.scope_lbl)
 
-        row = QHBoxLayout()
-        self.method = QComboBox()
-        self.method.addItems(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
-        self.method.setEditable(True)
-        row.addWidget(self.method)
-        self.url = mono(QLineEdit())
-        self.url.setPlaceholderText("https://target/search?q=§FUZZ§")
-        self.url.textChanged.connect(self._update_positions)
-        row.addWidget(self.url, 1)
-        v.addLayout(row)
-
         split = QSplitter(Qt.Orientation.Vertical)
-        self.headers = mono(QPlainTextEdit())
-        self.headers.setPlaceholderText("Header: value (one per line) — may contain §marks§")
-        self.headers.textChanged.connect(self._update_positions)
+        # Burp-style raw request: the method + URL are the FIRST line of the request editor (no separate combo /
+        # field), with the headers below — the whole request reads as one raw message. §marks§ work anywhere.
+        self.req = mono(QPlainTextEdit())
+        self.req.setPlaceholderText("GET https://target/search?q=§FUZZ§\nHeader: value (one per line, may contain §marks§)")
+        self._req_hl = RawRequestHighlighter(self.req, marks=True)   # colour method/URL + header names, mark §…§
+        self.req.textChanged.connect(self._update_positions)
         self.body = mono(QPlainTextEdit())
         self.body.setPlaceholderText("Request body — may contain §marks§")
+        self._body_hl = BodyHighlighter(self.body, marks=True)       # colour JSON/XML/form payloads, mark §…§
         self.body.textChanged.connect(self._update_positions)
+        for _ed in (self.req, self.body):                            # soft-wrap long lines like Repeater
+            _ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+            _ed.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self.payloads = mono(QPlainTextEdit())
         self.payloads.setPlaceholderText("One payload per line")
         self.payloads.textChanged.connect(self._update_budget)
-        split.addWidget(_pane("Request headers", self.headers))
+        split.addWidget(_pane("Request", self.req))
         split.addWidget(_pane("Request body", self.body))
 
         def payload_tools(head):
@@ -182,10 +178,8 @@ class IntruderTab(QWidget):
     def load_request(self, method: str, url: str, headers: dict, body: str = ""):
         """Fill Intruder from another tool (Traffic, Intercept). Mark what to fuzz with §…§ (e.g. select a value
         and press the §-button), then Start."""
-        self.method.setCurrentText(method or "GET")
-        self.url.setText(url)
         lines = [f"{k}: {v}" for k, v in headers.items() if k.lower() not in ("content-length", "host")]
-        self.headers.setPlainText("\n".join(lines))
+        self.req.setPlainText(compose_request(method or "GET", url, "\n".join(lines)))
         self.body.setPlainText(body or "")
 
     def showEvent(self, e):
@@ -204,8 +198,16 @@ class IntruderTab(QWidget):
             self.scope_lbl.setText("No engagement selected. Active testing requires an authorized engagement with "
                                    "a target scope (toolbar, left of the address bar).")
 
+    def _live(self):
+        """Parse the raw request editor (line 1 = 'METHOD url', rest = headers) and the body pane.
+        Returns (method, url, headers_text, body)."""
+        method, url, headers = split_request(self.req.toPlainText())
+        return method, url, headers, self.body.toPlainText()
+
     def _templates(self):
-        return self.url.text(), self.headers.toPlainText(), self.body.toPlainText()
+        """The three fuzzable parts (url, headers, body) — each may carry §marks§."""
+        _m, url, headers, body = self._live()
+        return url, headers, body
 
     def _update_positions(self):
         n = sum(fuzzer.positions(t) for t in self._templates())
@@ -267,7 +269,8 @@ class IntruderTab(QWidget):
     def _start(self):
         if self._running:
             return
-        url = self.url.text().strip()
+        method, url, _hdrs, _body = self._live()
+        url = url.strip()
         host = urlparse(url).hostname or ""
         if not host:
             QMessageBox.information(self, "Intruder", "Enter a target URL first.")
@@ -312,7 +315,7 @@ class IntruderTab(QWidget):
         self.progress.setRange(0, eff)
         self.progress.setValue(0)
         self.summary.setText("Running…")
-        method, (u, h, b) = self.method.currentText(), self._templates()
+        u, h, b = self._templates()
         rate, maxreq = self.rate.value(), self.maxreq.value()
         px, verify = self.win.proxies(), self.win.verify_tls()
 
@@ -412,7 +415,8 @@ class IntruderTab(QWidget):
         if not r:
             return
         u, h, b = self._concrete(r)
-        self.win.security.tools_tab.load_request(self.method.currentText(), u, tools.parse_headers(h), b or "")
+        method, _u, _h, _b = self._live()
+        self.win.security.tools_tab.load_request(method, u, tools.parse_headers(h), b or "")
         self.win.security.show_tab("Tools")
 
     def _menu(self, pos):
@@ -428,7 +432,8 @@ class IntruderTab(QWidget):
 
     def _add_finding(self, r):
         u, h, b = self._concrete(r)
-        evidence = (f"Request: {self.method.currentText()} {u}\n{h}\n\n{b}\n\n"
+        method, _u, _h, _b = self._live()
+        evidence = (f"Request: {method} {u}\n{h}\n\n{b}\n\n"
                     f"Response: status={r.get('status')} length={r.get('length')} time={r.get('ms')}ms "
                     f"{r.get('location') or r.get('error') or ''}").strip()
         self.win.add_finding_dialog(title=f"Intruder result: payload {r.get('payload','')[:40]}",

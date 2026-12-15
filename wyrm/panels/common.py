@@ -63,6 +63,46 @@ class HeaderHighlighter:
 # syntax-highlight colors (readable on both light and dark response backgrounds)
 _HL = {"key": "#0f62fe", "str": "#24a148", "num": "#ff832b", "kw": "#8a3ffc", "pun": "#8d8d8d",
        "tag": "#0f62fe", "com": "#8d8d8d", "hdr": "#8a3ffc"}
+# Intruder payload positions wrapped in §…§ — shown with an amber highlight (Burp-style) wherever a raw request
+# is edited, so marked positions stand out.
+_MARK_BG, _MARK_FG = "#ffd79a", "#6f3800"
+_MARK_RE = re.compile(r"§[^§]*§")
+
+
+def _mark_fmt(QTextCharFormat, QColor):
+    """A QTextCharFormat for an Intruder §…§ payload position: amber highlight, dark text, bold."""
+    f = QTextCharFormat()
+    f.setBackground(QColor(_MARK_BG))
+    f.setForeground(QColor(_MARK_FG))
+    f.setFontWeight(700)
+    return f
+
+# ---------------------------------------------------------------- raw HTTP request parse / compose (shared)
+# A Burp/Caido-style raw request editor keeps the whole request in one box: the FIRST line is "METHOD url"
+# (the method is optional — a bare URL defaults to GET), and every following line is a header. These two pure
+# functions convert between that text and a (method, url, headers) triple, and are unit-tested.
+_HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT"}
+
+
+def split_request(text: str) -> tuple[str, str, str]:
+    """Parse a raw request editor into (method, url, headers_text). Line 1 is 'METHOD url' (method optional —
+    a bare URL defaults to GET); every following line is a header."""
+    nl = text.find("\n")
+    first = (text if nl < 0 else text[:nl]).strip()
+    rest = "" if nl < 0 else text[nl + 1:]
+    parts = first.split(None, 1)
+    if parts and parts[0].upper() in _HTTP_METHODS:
+        method = parts[0].upper()
+        url = parts[1].strip() if len(parts) > 1 else ""
+    else:
+        method, url = "GET", first   # no method token: treat the whole first line as the URL
+    return method, url, rest.strip("\n")
+
+
+def compose_request(method: str, url: str, headers: str) -> str:
+    """Inverse of split_request: build the request-editor text from a (method, url, headers) triple."""
+    line = f"{method or 'GET'} {url}".rstrip()
+    return line + ("\n" + headers if headers else "")
 
 
 class BodyHighlighter:
@@ -74,7 +114,7 @@ class BodyHighlighter:
     _TAG = re.compile(r'</?[A-Za-z][^>]*>')
     _FORM = re.compile(r'(?:^|&)([^=&\s]+)=')   # key in key=value&key2=value2
 
-    def __new__(cls, editor):
+    def __new__(cls, editor, marks=False):
         from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 
         def fmt(color, bold=False):
@@ -86,7 +126,8 @@ class BodyHighlighter:
 
         KEY, STR, NUM = fmt(_HL["key"], True), fmt(_HL["str"]), fmt(_HL["num"])
         KW, PUN, TAG = fmt(_HL["kw"]), fmt(_HL["pun"]), fmt(_HL["tag"], True)
-        tok, tag, form = cls._TOK, cls._TAG, cls._FORM
+        MARK = _mark_fmt(QTextCharFormat, QColor)
+        tok, tag, form, mark_re = cls._TOK, cls._TAG, cls._FORM, (_MARK_RE if marks else None)
 
         class _Impl(QSyntaxHighlighter):
             def highlightBlock(self, text):
@@ -108,6 +149,9 @@ class BodyHighlighter:
                 else:                                       # form-urlencoded (key=value&…): colour the keys
                     for m in form.finditer(text):
                         self.setFormat(m.start(1), m.end(1) - m.start(1), KEY)
+                if mark_re:                                 # overlay Intruder §…§ payload positions
+                    for m in mark_re.finditer(text):
+                        self.setFormat(m.start(), m.end() - m.start(), MARK)
         return _Impl(editor.document())
 
 
@@ -118,7 +162,7 @@ class RawRequestHighlighter:
     _HDR = re.compile(r"^([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*:")
     _LINE1 = re.compile(r"^(\S+)(\s+)(\S.*)?$")
 
-    def __new__(cls, editor):
+    def __new__(cls, editor, marks=False):
         from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 
         def fmt(color, bold=False):
@@ -129,7 +173,8 @@ class RawRequestHighlighter:
             return f
 
         METHOD, URLF, NAME = fmt(_HL["kw"], True), fmt(_HL["key"]), fmt(_HL["pun"], True)
-        hdr, line1 = cls._HDR, cls._LINE1
+        MARK = _mark_fmt(QTextCharFormat, QColor)
+        hdr, line1, mark_re = cls._HDR, cls._LINE1, (_MARK_RE if marks else None)
 
         class _Impl(QSyntaxHighlighter):
             def highlightBlock(self, text):
@@ -143,6 +188,9 @@ class RawRequestHighlighter:
                     m = hdr.match(text)
                     if m:
                         self.setFormat(0, m.end(1), NAME)
+                if mark_re:                                  # overlay Intruder §…§ payload positions
+                    for m in mark_re.finditer(text):
+                        self.setFormat(m.start(), m.end() - m.start(), MARK)
         return _Impl(editor.document())
 
 

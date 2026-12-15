@@ -164,8 +164,9 @@ DOCS: dict[str, dict] = {
             "Open <b>Proxy</b> and click <b>Turn on intercepting proxy</b>. Wyrm restarts with the proxy running.",
             "Browse the target; every request and response is captured. Search with "
             "<b>Search URL, method, status, headers, body…</b>.",
-            "Tick <b>Intercept requests</b> to pause each request (XHR and API calls too). Edit it, then click "
-            "<b>Forward</b>, <b>Drop</b> or <b>Send to Repeater</b>.",
+            "Tick <b>Intercept requests</b> to pause each request (XHR and API calls too). Edit it in the raw "
+            "<b>Request</b> editor — method and URL on the first line, highlighted headers below, Burp-style — then "
+            "click <b>Forward</b>, <b>Drop</b> or <b>Send to Repeater</b>.",
             "Tick <b>Intercept responses</b> to pause responses. Edit the response and click "
             "<b>Forward (edited)</b>, or <b>Forward unchanged</b>.",
             "Right-click a flow → <b>Send to Repeater</b>, <b>Send to Intruder</b>, <b>Scan this request</b> or "
@@ -605,8 +606,11 @@ DOCS: dict[str, dict] = {
         "needs": _SCOPE,
         "steps": [
             "Send a request here (right-click in <b>Traffic</b> or <b>Proxy</b> → <b>Send to Intruder</b>), or "
-            "fill in the method, URL, headers and body yourself.",
-            "Wrap each position to fuzz in <b>§</b> marks, e.g. <code>https://target/search?q=§FUZZ§</code>.",
+            "type it yourself in the raw <b>Request</b> editor — the first line is the method and URL "
+            "(<code>POST https://target/api</code>) with the headers below it, Burp-style; the body is the pane "
+            "underneath.",
+            "Wrap each position to fuzz in <b>§</b> marks, e.g. <code>https://target/search?q=§FUZZ§</code> — each "
+            "mark is highlighted in amber in the editor so you can see your positions at a glance.",
             "Enter payloads one per line, or use <b>Load from file…</b>, or <b>Add ▾</b> for a built-in set "
             "or <b>Numbers…</b>.",
             "Set the <b>Rate</b> (req/s) and <b>Max requests</b>.",

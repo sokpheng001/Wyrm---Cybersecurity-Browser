@@ -233,6 +233,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Repeater** — per-tab sessions, **Burp-style raw request editor** (method and URL on the first line, headers
   below — no separate method/URL fields), with **syntax highlighting** for the request line, header names and the
   body (JSON keys/strings/numbers, XML tags, form fields) and **soft word-wrap** so long payloads stay readable.
+  The same raw editor is used in **Intruder** (where it also highlights the `§…§` payload positions) and the
+  **Proxy** intercept editor, so a request looks and edits the same everywhere.
   Raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
   **Paste raw** (auto-detects a pasted `curl` command and imports it), **Import API** (load an **OpenAPI/Swagger**,
   **Postman** collection or **GraphQL** introspection description — paste or file — and turn every operation into a
@@ -258,7 +260,8 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 
 - **Intercepting proxy** (Proxy tab) — a local Burp/Caido-style proxy that terminates HTTPS with a local CA.
   Full request/response history **with bodies** and full-text search; **Intercept requests** to pause, edit or drop
-  *any* request (XHR and API calls too); **Intercept responses** to edit before the page sees them; right-click →
+  *any* request (XHR and API calls too), in the same **raw request editor** as Repeater (method + URL on the first
+  line, highlighted headers/body); **Intercept responses** to edit before the page sees them; right-click →
   Send to Repeater / Intruder / Session macro.
 - **WebSocket** — every frame over **wss://** is decoded and shown live; edit a text frame's payload and forward,
   forward unchanged, or drop it.

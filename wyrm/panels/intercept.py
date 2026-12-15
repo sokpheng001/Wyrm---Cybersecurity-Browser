@@ -16,12 +16,12 @@ from __future__ import annotations
 from html import escape
 
 from PySide6.QtCore import QByteArray, QUrl, Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PySide6.QtGui import QTextOption
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from .common import HeaderHighlighter, mono
+from .common import BodyHighlighter, RawRequestHighlighter, compose_request, mono, split_request
 
-METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 # Headers Chromium sets itself; sending them again from an edited request breaks the load
 _SKIP = {"host", "content-length", "connection", "accept-encoding", "cookie"}
 
@@ -73,22 +73,19 @@ class InterceptWindow(QWidget):
         ed = QWidget()
         e = QVBoxLayout(ed)
         e.setContentsMargins(8, 0, 0, 0)
-        line = QHBoxLayout()
-        self.method = QComboBox()
-        self.method.setEditable(True)
-        self.method.addItems(METHODS)
-        self.method.setFixedWidth(110)
-        line.addWidget(self.method)
-        self.url = mono(QLineEdit())
-        line.addWidget(self.url, 1)
-        e.addLayout(line)
-        e.addWidget(QLabel("Headers (one per line)"))
-        self.headers = mono(QPlainTextEdit())
-        self._hl = HeaderHighlighter(self.headers)
-        e.addWidget(self.headers, 2)
+        # Burp-style raw request: method + URL on the first line of the editor, headers below (no separate fields).
+        e.addWidget(QLabel("Request"))
+        self.req = mono(QPlainTextEdit())
+        self.req.setPlaceholderText("GET https://target/path\nHeader: value (one per line)")
+        self._req_hl = RawRequestHighlighter(self.req)
+        e.addWidget(self.req, 2)
         e.addWidget(QLabel("Body"))
         self.body = mono(QPlainTextEdit())
+        self._body_hl = BodyHighlighter(self.body)
         e.addWidget(self.body, 1)
+        for _ed in (self.req, self.body):                 # soft-wrap long lines like Repeater / Intruder
+            _ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+            _ed.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         split.addWidget(ed)
         split.setSizes([300, 680])
         v.addWidget(split, 1)
@@ -119,30 +116,29 @@ class InterceptWindow(QWidget):
         for b in (self.b_forward, self.b_drop, self.b_rep, self.b_intr, self.b_all):
             b.setEnabled(bool(n))
         if not n:
-            self.method.setCurrentText("GET")
-            for w in (self.url, self.headers, self.body):
+            for w in (self.req, self.body):
                 w.clear()
 
     def _show(self, row: int):
         if not (0 <= row < len(self._held)):
             return
         r = self._held[row]
-        self.method.setCurrentText(r["method"])
-        self.url.setText(r["url"])
-        self.headers.setPlainText("\n".join(f"{k}: {v}" for k, v in r["headers"].items()))
+        hdrs = "\n".join(f"{k}: {v}" for k, v in r["headers"].items())
+        self.req.setPlainText(compose_request(r["method"], r["url"], hdrs))
         self.body.setPlainText(r["body"].decode("utf-8", "replace") if r["body"] else "")
 
     def _current(self) -> int:
         return self.queue.currentRow()
 
     def _edited(self) -> dict:
+        method, url, headers_text = split_request(self.req.toPlainText())
         hdrs = {}
-        for line in self.headers.toPlainText().splitlines():
+        for line in headers_text.splitlines():
             if ":" in line:
                 k, _, val = line.partition(":")
                 if k.strip():
                     hdrs[k.strip()] = val.strip()
-        return {"method": self.method.currentText().strip().upper() or "GET", "url": self.url.text().strip(),
+        return {"method": method.strip().upper() or "GET", "url": url.strip(),
                 "headers": hdrs, "body": self.body.toPlainText().encode("utf-8")}
 
     def _take(self, row: int) -> dict:

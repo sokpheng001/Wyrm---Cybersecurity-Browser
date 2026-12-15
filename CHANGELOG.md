@@ -4,6 +4,14 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.10
+
+- **The Burp-style raw request editor is now everywhere requests are edited.** The method + URL on the first line,
+  highlighted headers below and a syntax-highlighted body — the look v0.6.9 brought to Repeater — now also power
+  **Intruder** and the **Proxy intercept editor**, so a request reads and edits the same in every tool.
+- **Intruder payload positions are highlighted.** Each `§…§` mark is shown with an amber highlight in the request
+  and body editors, so you can see exactly where payloads will be substituted. Long lines soft-wrap, too.
+
 ## v0.6.9
 
 - **Burp-style raw request editor in Repeater.** The method and URL are no longer a separate dropdown and text
