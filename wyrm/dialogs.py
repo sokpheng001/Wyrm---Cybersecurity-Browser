@@ -34,9 +34,17 @@ class EngagementDialog(QDialog):
         self.name.setPlaceholderText("e.g. ACME bug bounty, Client X web app pentest")
         f.addRow("Name", self.name)
         self.scope = QPlainTextEdit("\n".join(self.e.scope))
-        self.scope.setPlaceholderText("One per line:\nexample.com\n*.example.com\n10.0.0.0/24\n!admin.example.com   (exclude)")
+        self.scope.setPlaceholderText("One per line:\nexample.com\n*.example.com   (the domain AND every subdomain)\n"
+                                      "10.0.0.0/24\napi-*.example.com\n!admin.example.com   (exclude)")
         self.scope.setMinimumHeight(120)
         f.addRow("Scope", self.scope)
+        scope_hint = QLabel("One wildcard covers a whole target: <b>*.example.com</b> puts <b>example.com</b> itself "
+                            "<i>and</i> every subdomain (sub.example.com, a.b.example.com) in scope — no need to list "
+                            "them. Also supported: a bare host, a CIDR (10.0.0.0/24), a middle wildcard "
+                            "(api-*.example.com), and <b>!</b> to exclude (!admin.example.com).")
+        scope_hint.setWordWrap(True)
+        scope_hint.setStyleSheet("color: gray")
+        f.addRow("", scope_hint)
         self.block = QCheckBox("Block requests to out-of-scope hosts (strict mode; may break third-party assets)")
         self.block.setChecked(self.e.block_out_of_scope)
         f.addRow("", self.block)

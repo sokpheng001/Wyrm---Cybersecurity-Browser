@@ -65,6 +65,87 @@ _HL = {"key": "#0f62fe", "str": "#24a148", "num": "#ff832b", "kw": "#8a3ffc", "p
        "tag": "#0f62fe", "com": "#8d8d8d", "hdr": "#8a3ffc"}
 
 
+class BodyHighlighter:
+    """Live syntax colouring for an editable request-body box: JSON (object keys, strings, numbers, true/false/
+    null, punctuation), XML/HTML tags, and x-www-form-urlencoded keys — so a payload is readable while you edit
+    it. Line-based and parser-free, so it never fights the editor or chokes on an incomplete body."""
+
+    _TOK = re.compile(r'"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]')
+    _TAG = re.compile(r'</?[A-Za-z][^>]*>')
+    _FORM = re.compile(r'(?:^|&)([^=&\s]+)=')   # key in key=value&key2=value2
+
+    def __new__(cls, editor):
+        from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
+
+        def fmt(color, bold=False):
+            f = QTextCharFormat()
+            f.setForeground(QColor(color))
+            if bold:
+                f.setFontWeight(600)
+            return f
+
+        KEY, STR, NUM = fmt(_HL["key"], True), fmt(_HL["str"]), fmt(_HL["num"])
+        KW, PUN, TAG = fmt(_HL["kw"]), fmt(_HL["pun"]), fmt(_HL["tag"], True)
+        tok, tag, form = cls._TOK, cls._TAG, cls._FORM
+
+        class _Impl(QSyntaxHighlighter):
+            def highlightBlock(self, text):
+                head = self.document().firstBlock().text().lstrip()[:1]
+                if head in ("{", "["):                      # JSON body
+                    for m in tok.finditer(text):
+                        t, s, e = m.group(0), m.start(), m.end()
+                        if t[0] == '"':
+                            self.setFormat(s, e - s, KEY if text[e:].lstrip().startswith(":") else STR)
+                        elif t[0] in "tfn":
+                            self.setFormat(s, e - s, KW)
+                        elif t[0] == "-" or t[0].isdigit():
+                            self.setFormat(s, e - s, NUM)
+                        else:
+                            self.setFormat(s, e - s, PUN)
+                elif head == "<":                           # XML / SOAP / HTML body
+                    for m in tag.finditer(text):
+                        self.setFormat(m.start(), m.end() - m.start(), TAG)
+                else:                                       # form-urlencoded (key=value&…): colour the keys
+                    for m in form.finditer(text):
+                        self.setFormat(m.start(1), m.end(1) - m.start(1), KEY)
+        return _Impl(editor.document())
+
+
+class RawRequestHighlighter:
+    """Colours a Burp-style raw request editor: the first line is 'METHOD url' (method bold, url tinted), every
+    later line is a 'Header-Name: value' (name tinted). Kept fully editable."""
+
+    _HDR = re.compile(r"^([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*:")
+    _LINE1 = re.compile(r"^(\S+)(\s+)(\S.*)?$")
+
+    def __new__(cls, editor):
+        from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
+
+        def fmt(color, bold=False):
+            f = QTextCharFormat()
+            f.setForeground(QColor(color))
+            if bold:
+                f.setFontWeight(600)
+            return f
+
+        METHOD, URLF, NAME = fmt(_HL["kw"], True), fmt(_HL["key"]), fmt(_HL["pun"], True)
+        hdr, line1 = cls._HDR, cls._LINE1
+
+        class _Impl(QSyntaxHighlighter):
+            def highlightBlock(self, text):
+                if self.currentBlock().blockNumber() == 0:   # the request line: METHOD url
+                    m = line1.match(text)
+                    if m:
+                        self.setFormat(0, len(m.group(1)), METHOD)
+                        if m.group(3):
+                            self.setFormat(m.start(3), len(m.group(3)), URLF)
+                else:                                        # Header-Name: value
+                    m = hdr.match(text)
+                    if m:
+                        self.setFormat(0, m.end(1), NAME)
+        return _Impl(editor.document())
+
+
 _JSON_TOK = re.compile(r'"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]|\s+|[^"{}\[\],:\s]+')
 
 

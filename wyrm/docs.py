@@ -389,8 +389,10 @@ DOCS: dict[str, dict] = {
             "Or click <b>Import API</b> to load an <b>OpenAPI/Swagger</b>, <b>Postman</b> collection or <b>GraphQL</b> "
             "introspection description (paste or from a file): Wyrm turns every operation into a ready request — "
             "pick one to open it in a new Repeater tab.",
-            "Choose the method, edit the URL, the <b>Request headers</b> (one <code>Header: value</code> per "
-            "line) and the <b>Request body</b>.",
+            "Edit the <b>Request</b> raw, Burp-style: the first line is the method and URL "
+            "(<code>POST https://target/api</code>), with the headers below it (one <code>Header: value</code> "
+            "per line); the <b>Request body</b> is the pane underneath. The request line, header names and the "
+            "body (JSON, XML, form fields) are colour-highlighted, and long lines wrap so payloads stay readable.",
             "Click <b>Send</b>. The <b>Response</b> shows the raw reply; click <b>Preview</b> to render HTML "
             "with JavaScript off.",
             "Tick <b>Follow redirects</b> if you want redirects followed.",

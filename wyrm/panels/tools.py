@@ -12,10 +12,34 @@ from html import escape
 from urllib.parse import quote, urlparse
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QTextOption
 from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QTabBar, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import HeaderHighlighter, _format_response, _pane, mono
+from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, mono
+
+# HTTP methods recognised as the first token of a raw request line ("POST https://… ")
+_HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT"}
+
+
+def split_request(text: str) -> tuple[str, str, str]:
+    """Parse a Burp-style raw request editor into (method, url, headers_text). Line 1 is 'METHOD url' (method
+    optional — a bare URL defaults to GET); every following line is a header. Pure, so it is unit-tested."""
+    nl = text.find("\n")
+    first = (text if nl < 0 else text[:nl]).strip()
+    rest = "" if nl < 0 else text[nl + 1:]
+    parts = first.split(None, 1)
+    if parts and parts[0].upper() in _HTTP_METHODS:
+        method = parts[0].upper()
+        url = parts[1].strip() if len(parts) > 1 else ""
+    else:
+        method, url = "GET", first   # no method token: treat the whole first line as the URL
+    return method, url, rest.strip("\n")
+
+
+def compose_request(method: str, url: str, headers: str) -> str:
+    """Inverse of split_request: build the request-editor text from a (method, url, headers) triple."""
+    line = f"{method or 'GET'} {url}".rstrip()
+    return line + ("\n" + headers if headers else "")
 from ..security import reqexport, tools
 from ..widgets import SkeletonOverlay, WrapRow
 
@@ -106,7 +130,7 @@ class ToolsTab(QWidget):
         row = QHBoxLayout()
         b_load = QPushButton("Load last Repeater request")
         b_load.clicked.connect(lambda: self.tr_in.setPlainText(
-            f"{self.r_method.currentText()} {self.r_url.text()}\n{self.r_headers.toPlainText()}\n\n{self.r_body.toPlainText()}"))
+            (lambda m, u, h, b: f"{m} {u}\n{h}\n\n{b}")(*self._r_live())))
         self.tr_go = QPushButton("Analyze (non-destructive)")
         self.tr_go.setObjectName("Primary")
         self.tr_go.clicked.connect(self._do_triage)
@@ -760,14 +784,14 @@ class ToolsTab(QWidget):
         r_add.clicked.connect(lambda: self._r_new_session())
         tabrow.addWidget(r_add, 0)
         v.addLayout(tabrow)
+        # Burp/Caido-style: the method + URL live on the FIRST line of the request editor (no separate combo/field),
+        # so the whole HTTP request reads as one raw message. This row is just the actions.
         row = QHBoxLayout()
-        self.r_method = QComboBox()
-        self.r_method.addItems(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
-        self.r_method.setEditable(True)
-        row.addWidget(self.r_method)
-        self.r_url = mono(QLineEdit())
-        self.r_url.setPlaceholderText("https://target/api/…")
-        row.addWidget(self.r_url, 1)
+        row.setSpacing(8)
+        self.r_send = QPushButton("Send")
+        self.r_send.setObjectName("Primary")
+        self.r_send.clicked.connect(self._send)
+        row.addWidget(self.r_send)
         r_paste = QPushButton("Paste raw")
         r_paste.setToolTip("Fill this request from a raw HTTP request OR a curl command on the clipboard "
                            "(e.g. copied from Proxy/Burp, or the Network tab's 'Copy as cURL')")
@@ -778,20 +802,23 @@ class ToolsTab(QWidget):
                             "the Repeater")
         r_import.clicked.connect(self._r_import_api)
         row.addWidget(r_import)
-        self.r_send = QPushButton("Send")
-        self.r_send.setObjectName("Primary")
-        self.r_send.clicked.connect(self._send)
-        row.addWidget(self.r_send)
+        row.addStretch(1)
         v.addLayout(row)
 
         pane = _pane  # shared helper: same spacing everywhere
 
         split = QSplitter(Qt.Orientation.Vertical)
-        self.r_headers = mono(QPlainTextEdit())
-        self.r_headers.setPlaceholderText("Header: value (one per line)")
-        self._hdr_hl = HeaderHighlighter(self.r_headers)  # colorize header names
+        self.r_req = mono(QPlainTextEdit())   # line 1 = "METHOD url"; the rest = request headers (Burp-style)
+        self.r_req.setPlaceholderText("GET https://target/api/…\nHeader: value (one per line)")
+        self._req_hl = RawRequestHighlighter(self.r_req)   # colour the method/URL line and header names
         self.r_body = mono(QPlainTextEdit())
         self.r_body.setPlaceholderText("Request body")
+        self._body_hl = BodyHighlighter(self.r_body)       # colour JSON / XML / form payloads
+        # Soft-wrap long lines so a minified payload / long URL flows onto the next line (Burp-style) instead of
+        # scrolling off to the right. Wrap at a word boundary where possible, else anywhere.
+        for _ed in (self.r_req, self.r_body):
+            _ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+            _ed.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         # response area with a Raw / Preview toggle (Preview renders HTML with JavaScript OFF — safe)
         from PySide6.QtWebEngineWidgets import QWebEngineView
         from PySide6.QtWebEngineCore import QWebEngineSettings
@@ -827,28 +854,30 @@ class ToolsTab(QWidget):
             b.clicked.connect(self._r_beautify_body)
             head.addWidget(b)
 
-        split.addWidget(pane("Request headers", self.r_headers))
+        split.addWidget(pane("Request", self.r_req))
         split.addWidget(pane("Request body", self.r_body, body_tools))
         split.addWidget(pane("Response", self.r_resp_stack, resp_toggle))
-        split.setSizes([120, 80, 340])
+        split.setSizes([140, 80, 320])
         v.addWidget(split, 1)
         row2 = QHBoxLayout()
+        row2.setSpacing(8)
         self.r_follow = QCheckBox("Follow redirects")
         row2.addWidget(self.r_follow)
         row2.addStretch(1)
         scan = QPushButton("Active scan")
+        scan.setFixedHeight(28)
         scan.setToolTip("Audit this request for XSS / SQLi / SSTI / traversal / open redirect / CRLF (in-scope only)")
-        scan.clicked.connect(lambda: self.win.security.audit.scan_request(
-            self.r_method.currentText(), self.r_url.text(), tools.parse_headers(self.r_headers.toPlainText()),
-            self.r_body.toPlainText()))
+        scan.clicked.connect(lambda: self._r_active_scan())
         row2.addWidget(scan)
         self.r_race = QPushButton("Race ×20")
+        self.r_race.setFixedHeight(28)
         self.r_race.setToolTip("Fire 20 copies of this request at once to test for a race condition (TOCTOU) — "
                                "e.g. redeeming a single-use coupon twice. In-scope targets only.")
         self.r_race.clicked.connect(self._r_race)
         row2.addWidget(self.r_race)
         copy = QToolButton()
-        copy.setText("Copy as ")
+        copy.setText("Copy as")
+        copy.setFixedHeight(28)
         copy.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         copy.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         copy.setToolTip("Copy this request as code for another tool (cURL, Python, fetch, PowerShell)")
@@ -858,11 +887,25 @@ class ToolsTab(QWidget):
         copy.setMenu(cmenu)
         row2.addWidget(copy)
         v.addLayout(row2)
-        # relabel the active tab as the target changes, so tabs stay recognizable
-        self.r_url.editingFinished.connect(self._r_relabel)
-        self.r_method.currentTextChanged.connect(lambda *_: self._r_relabel())
+        # relabel the active tab as the request line changes, so tabs stay recognizable
+        self.r_req.textChanged.connect(self._r_relabel)
         self._r_new_session()  # start with one empty session
         return w
+
+    # ---------------------------------------------------------------- raw request parse / compose
+    def _r_live(self):
+        """Parse the raw request editor (line 1 = 'METHOD url', rest = headers) and the body pane.
+        Returns (method, url, headers_text, body)."""
+        method, url, headers = split_request(self.r_req.toPlainText())
+        return method, url, headers, self.r_body.toPlainText()
+
+    @staticmethod
+    def _r_compose(method, url, headers):
+        return compose_request(method, url, headers)
+
+    def _r_active_scan(self):
+        method, url, headers, body = self._r_live()
+        self.win.security.audit.scan_request(method, url, tools.parse_headers(headers), body)
 
     # ---------------------------------------------------------------- Repeater sessions
     def _r_label(self, method, url):
@@ -878,10 +921,7 @@ class ToolsTab(QWidget):
         """Write the live editors into the current session dict."""
         if 0 <= self.r_current < len(self.r_sessions):
             s = self.r_sessions[self.r_current]
-            s["method"] = self.r_method.currentText()
-            s["url"] = self.r_url.text()
-            s["headers"] = self.r_headers.toPlainText()
-            s["body"] = self.r_body.toPlainText()
+            s["method"], s["url"], s["headers"], s["body"] = self._r_live()
             s["follow"] = self.r_follow.isChecked()
             s["resp_html"] = self.r_resp.toHtml()
             s["last_body"] = getattr(self, "_last_body", "")
@@ -889,9 +929,7 @@ class ToolsTab(QWidget):
     def _r_restore(self, i):
         """Load session i into the live editors."""
         s = self.r_sessions[i]
-        self.r_method.setCurrentText(s["method"])
-        self.r_url.setText(s["url"])
-        self.r_headers.setPlainText(s["headers"])
+        self.r_req.setPlainText(self._r_compose(s["method"], s["url"], s["headers"]))
         self.r_body.setPlainText(s["body"])
         self.r_follow.setChecked(s["follow"])
         self._last_body = s["last_body"]
@@ -941,7 +979,8 @@ class ToolsTab(QWidget):
         if self._r_switching:
             return
         if 0 <= self.r_current < self.r_tabs.count():
-            self.r_tabs.setTabText(self.r_current, self._r_label(self.r_method.currentText(), self.r_url.text()))
+            method, url, _h, _b = self._r_live()
+            self.r_tabs.setTabText(self.r_current, self._r_label(method, url))
 
     # ---------------------------------------------------------------- Match & Replace
     def _rewrite(self):
@@ -1101,7 +1140,8 @@ class ToolsTab(QWidget):
     def _r_race(self, n: int = 20):
         """Fire n copies of the current request concurrently and report whether a single-use action raced."""
         from ..security import desync
-        url = self.r_url.text().strip()
+        method, url, headers_text, body = self._r_live()
+        url = url.strip()
         host = urlparse(url).hostname or ""
         if not host:
             return
@@ -1115,9 +1155,7 @@ class ToolsTab(QWidget):
             if ok != QMessageBox.StandardButton.Yes:
                 return
             self._confirmed_hosts.add(host)
-        method = self.r_method.currentText()
-        headers = tools.parse_headers(self.r_headers.toPlainText())
-        body = self.r_body.toPlainText()
+        headers = tools.parse_headers(headers_text)
         px, verify = self.win.proxies(), self.win.verify_tls()
         self.r_race.setEnabled(False)
         self.r_busy.start(f"Racing {n} parallel requests…")
@@ -1234,8 +1272,9 @@ class ToolsTab(QWidget):
                 self.win.toast(f"Couldn't read the file: {e}", 3000)
 
     def _r_copy_as(self, lang):
-        req = {"method": self.r_method.currentText(), "url": self.r_url.text().strip(),
-               "headers": tools.parse_headers(self.r_headers.toPlainText()), "body": self.r_body.toPlainText()}
+        method, url, headers_text, body = self._r_live()
+        req = {"method": method, "url": url.strip(),
+               "headers": tools.parse_headers(headers_text), "body": body}
         if not req["url"]:
             self.win.toast("Nothing to copy — enter a URL first.", 3000)
             return
@@ -1253,7 +1292,8 @@ class ToolsTab(QWidget):
         self._r_relabel()
 
     def _send(self):
-        url = self.r_url.text().strip()
+        method, url, headers_text, body = self._r_live()
+        url = url.strip()
         host = urlparse(url).hostname or ""
         if not host:
             return
@@ -1271,7 +1311,7 @@ class ToolsTab(QWidget):
         self.r_send.setEnabled(False)
         self.r_resp.clear()
         self.r_busy.start("Sending request…")
-        args = (self.r_method.currentText(), url, self.r_headers.toPlainText(), self.r_body.toPlainText(),
+        args = (method, url, headers_text, body,
                 self.win.proxies(), self.win.verify_tls(), self.r_follow.isChecked())
 
         def done(ok, r):
@@ -1293,10 +1333,14 @@ class ToolsTab(QWidget):
             b.setChecked(k == key)
         if key == "preview":
             if self.r_preview is None:
+                from PySide6.QtGui import QColor
                 from PySide6.QtWebEngineWidgets import QWebEngineView
                 from PySide6.QtWebEngineCore import QWebEngineSettings
                 self.r_preview = QWebEngineView()
                 self.r_preview.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, False)
+                # macOS composites an unpainted web-view surface as BLACK (Windows fills it): force an opaque white
+                # page background so a response with no background of its own renders white, like a browser.
+                self.r_preview.page().setBackgroundColor(QColor("white"))
                 self.r_preview.loadFinished.connect(self._preview_done)
                 self.r_resp_stack.addWidget(self.r_preview)
             self.r_resp_stack.setCurrentWidget(self.r_preview)

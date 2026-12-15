@@ -1793,6 +1793,9 @@ open <b>Proxy</b> and click <i>Turn on intercepting proxy</i> (it installs a loc
 <p>An <b>engagement</b> is a security test of a target you are authorized to test. Choose <b>New engagement…</b>
 from the dropdown left of the address bar and enter the scope (domains). Each engagement has its own isolated
 session (cookies, storage) and its own findings. An <b>IN SCOPE / OUT OF SCOPE</b> badge shows where you are.</p>
+<p>One scope entry can cover a lot: <code>*.example.com</code> puts the domain <b>and every subdomain</b> in scope
+(no need to list each host), and you can also use CIDR ranges, a middle wildcard like <code>api-*.example.com</code>,
+and <code>!host</code> to exclude a host the wildcard would otherwise include.</p>
 <p><b>Your open tabs stay open</b> when you create an engagement, switch to another one or go back to Personal —
 nothing reloads or closes. Tabs you open afterwards use the active engagement's isolated session; for a fully clean
 test, open the target in a new tab after switching. To add the site you're on to the scope, use

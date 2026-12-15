@@ -166,7 +166,9 @@ screen for a big working view — press `Esc` or the button again to restore its
 - **Engagements** — per-target scope with isolated sessions and an authorization gate; IN/OUT-of-scope badge.
   Creating, switching or leaving an engagement **keeps your open tabs** (no reload); new tabs use the active
   engagement's isolated session. *Add this site to engagement scope* adds the current host — or, with no engagement
-  yet, opens New engagement with it filled in.
+  yet, opens New engagement with it filled in. **Scope wildcards** keep the list short: one `*.example.com` entry
+  puts the domain **and** every subdomain in scope (no need to list each host); plus CIDR ranges, middle wildcards
+  (`api-*.example.com`) and `!host` exclusions.
 - **Overview** — passive security grade (headers, CSP, TLS, cookies, tech + CVE lookup, JS secrets/endpoints,
   **auth-flow review** — OAuth2/OIDC implicit flow, tokens in the URL, missing `state`/PKCE, loose `redirect_uri`,
   and unsigned SAML assertions, read straight from the authorize/callback URL). **Client-side scan** is the one
@@ -228,7 +230,10 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   encoding) — the proof that a weak secret, or a server that trusts the token's `alg`, means anyone can forge tokens.
 - **Hash** — multi-algorithm hashing, HMAC, hash-format identification (incl. bcrypt, Argon2, SHA-256/512 crypt,
   phpass, Werkzeug/Django, Cisco IOS type 8/9, apr1, scrypt, LDAP, MySQL), and a weak-password hint.
-- **Repeater** — per-tab sessions, raw edit, raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
+- **Repeater** — per-tab sessions, **Burp-style raw request editor** (method and URL on the first line, headers
+  below — no separate method/URL fields), with **syntax highlighting** for the request line, header names and the
+  body (JSON keys/strings/numbers, XML tags, form fields) and **soft word-wrap** so long payloads stay readable.
+  Raw/preview, **Copy as** cURL/Python/fetch/Node.js (axios)/Go (net/http)/Rust (reqwest)/PHP (cURL)/HTTPie/PowerShell/raw HTTP,
   **Paste raw** (auto-detects a pasted `curl` command and imports it), **Import API** (load an **OpenAPI/Swagger**,
   **Postman** collection or **GraphQL** introspection description — paste or file — and turn every operation into a
   ready-to-fire request, with query/body skeletons filled from the schema), **Race ×20** (fire 20 copies at once to

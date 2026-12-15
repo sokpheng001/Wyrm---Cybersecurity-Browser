@@ -4,6 +4,20 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.9
+
+- **Burp-style raw request editor in Repeater.** The method and URL are no longer a separate dropdown and text
+  field — they sit on the first line of the request, just like a raw HTTP request in Burp (`POST https://target/api`
+  followed by the headers). The method, URL and header names are colour-highlighted, and long lines soft-wrap at
+  word boundaries so JSON and other payloads stay readable without a horizontal scrollbar.
+- **Syntax highlighting for request bodies and payloads.** The request-body pane colours JSON keys, strings and
+  numbers (and XML tags, and form-urlencoded fields) so payloads are easy to scan while you edit them.
+- **Scope wildcards made clear.** One `*.example.com` entry already covers the domain **and** every subdomain —
+  no need to list each host. The Engagement scope dialog now spells this out, with hints for CIDR ranges,
+  middle wildcards (`api-*.example.com`) and `!` exclusions.
+- **macOS: Repeater Preview no longer shows a black background** when you zoom in — the preview now renders on a
+  white page like it already did on Windows.
+
 ## v0.6.8
 
 - **Windows update reliably reopens the app.** The post-update relaunch no longer races two launches (the
