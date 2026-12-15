@@ -4,6 +4,13 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.8
+
+- **Windows update reliably reopens the app.** The post-update relaunch no longer races two launches (the
+  installer's own relaunch *and* the helper's) — which, on a per-machine install, could open the browser twice at
+  different privilege levels, clash over the profile and leave no window. Now a single helper reopens the app at
+  your own privilege level once the installer has fully finished, retrying briefly if the new file is still locked.
+
 ## v0.6.7
 
 - **Request bodies in Traffic — no proxy needed (Burp-style).** The Traffic list is fed by Chromium's request

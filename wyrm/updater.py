@@ -564,13 +564,13 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     closed the still-running browser while it was overwriting files mid-shutdown — which is what produced the
     crash dialog right after clicking Update. Waiting for a clean exit first removes the race.
 
-    Relaunch is belt-and-suspenders, because a single mechanism has failed on real machines (the app updated but
-    never reopened):
-      1. We pass /RELAUNCH, so the installer's own CurStepChanged ShellExec restarts the app (its native code — the
-         windows.iss comment vouches this is more reliable than a [Run] nowait entry).
-      2. THIS helper also Start-Processes the app once the installer has fully exited.
-    Whichever fires first opens the window; run.py's single-instance guard makes the other one hand off and exit, so
-    the user never sees two windows. If one path is blocked (AV, policy, timing), the other still brings it back."""
+    Relaunch is done by THIS helper alone — a single Start-Process at the user's own integrity level once the
+    installer has fully exited. We deliberately do NOT also pass the installer's /RELAUNCH flag: that made the
+    installer reopen the app too, and the two launches race. When they run at different integrity levels — a
+    per-machine (elevated) install reopens the app elevated while this helper reopens it normally — run.py's
+    single-instance guard (the WyrmBrowser-instance QLocalServer) can't see across the integrity boundary, so BOTH
+    open the on-disk Chromium profile at once, which crashes QtWebEngine and leaves no window at all. One launch,
+    at the right time and integrity, reopens the app reliably with no race and no second window."""
     import os
     import subprocess
     import sys
@@ -579,22 +579,18 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
     workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
     # /CLOSEAPPLICATIONS is a safety net for any lingering QtWebEngine child process (the main app is already gone by
-    # the time the installer runs). /RELAUNCH (only when relaunching) makes the installer itself reopen the app.
+    # the time the installer runs). No /RELAUNCH — this helper owns the relaunch (see docstring).
     args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
-    if relaunch:
-        args.append("/RELAUNCH")
     arglist = ",".join("'" + a + "'" for a in args)
-    # Reliable relaunch, after the installer has fully exited (files in place). This helper runs in the user's own
-    # session at normal integrity, so the window comes back owned by the user (not the elevated installer). We start
-    # the new Wyrm UNCONDITIONALLY rather than first probing Get-Process -Name 'Wyrm': that probe was the bug behind
-    # "updated but never reopened" — a lingering/renamed helper process (or an installer /RELAUNCH child that then
-    # exited) made the check see "Wyrm" and skip the relaunch, leaving no window. run.py's single-instance guard
-    # (the WyrmBrowser-instance QLocalServer) makes a double-launch safe: if the installer's /RELAUNCH also started
-    # the app, this second launch simply hands off to it and exits, so the user never gets two windows. A detached
-    # child survives this helper exiting.
+    # Relaunch at the user's integrity once the installer has fully exited (files in place). Retry a few times in
+    # case the freshly written exe is momentarily locked (AV scan / file-handle release): -PassThru tells a real
+    # launch from a thrown error WITHOUT a process-name probe (that 'is Wyrm already running?' probe was the old
+    # "updated but never reopened" bug — a lingering/renamed process made it skip the relaunch). A detached child
+    # survives this helper exiting.
     relaunch_cmd = (
-        "Start-Sleep -Milliseconds 1200; "
-        f"try {{ Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' }} catch {{}}; "
+        "Start-Sleep -Milliseconds 1000; $p=$null; "
+        f"for ($i=0; $i -lt 4 -and -not $p; $i++) {{ try {{ $p = Start-Process -FilePath '{exe}' "
+        f"-WorkingDirectory '{workdir}' -PassThru }} catch {{ Start-Sleep -Milliseconds 800 }} }}; "
     ) if relaunch else ""
     # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
     # it, delete the downloaded file, then relaunch. Every step is guarded so a stray error never leaves a half state.

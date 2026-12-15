@@ -26,13 +26,14 @@ def test_windows_update_waits_for_exit_then_installs_and_relaunches(monkeypatch)
     assert "Wait-Process -Id" in cmd               # it waits for our PID to exit FIRST (the fix)
     assert "wyrm-setup.exe" in cmd                 # then runs the downloaded installer
     assert "/VERYSILENT" in cmd
-    # Relaunch is belt-and-suspenders so the app reliably reopens: (1) the installer's own /RELAUNCH ShellExec, and
-    # (2) an UNCONDITIONAL fallback Start-Process from THIS helper after the installer exits. The fallback no longer
-    # probes "is Wyrm already running?" first — that Get-Process guard was the 'updated but never reopened' bug (a
-    # lingering/renamed process made it skip the relaunch). run.py's single-instance guard dedupes a double-launch.
-    assert "/RELAUNCH" in cmd                         # the installer itself relaunches (its CurStepChanged ShellExec)
-    assert "Get-Process" not in cmd                   # no fragile 'already running?' probe — the fallback always fires
-    assert cmd.count("Start-Process") >= 2            # installer + the fallback relaunch
+    # Relaunch is done by THIS helper alone: one Start-Process at the user's integrity after the installer exits.
+    # We do NOT pass the installer's /RELAUNCH — a second, installer-driven launch races this one and, across
+    # integrity levels (per-machine install), both open the Chromium profile at once and crash QtWebEngine (no
+    # window). No Get-Process probe either — that 'already running?' guard was the 'updated but never reopened' bug.
+    assert "/RELAUNCH" not in cmd                      # no racing installer-driven relaunch
+    assert "Get-Process" not in cmd                   # no fragile 'already running?' probe — the relaunch always fires
+    assert cmd.count("Start-Process") >= 2            # installer + the helper's relaunch
+    assert "-PassThru" in cmd                          # relaunch retries on a brief lock, detecting success w/o a probe
     assert updater._ps_quote(sys.executable) in cmd   # the app's own exe is restarted after the installer exits
     # It must NOT spawn the installer .exe directly (that launched it while the app was still alive -> crash).
     assert not str(argv[0]).lower().endswith(".exe") or argv[0] == "powershell"
