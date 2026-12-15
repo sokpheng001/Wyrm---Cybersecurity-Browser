@@ -15,7 +15,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .common import mono
+from .common import HDR_COLOR, color_item, highlight_body, keep_cell_colors, method_color, mono, status_color
 from ..security import reqexport
 
 
@@ -53,6 +53,7 @@ class CaptureTab(QWidget):
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Type", "Method/Event", "URL", "Status", "Source"])
+        keep_cell_colors(self.tree)   # keep the method/status colours on the selected row
         self.tree.setRootIsDecorated(False)
         self.tree.header().setStretchLastSection(False)
         self.tree.setColumnWidth(0, 60)
@@ -84,6 +85,10 @@ class CaptureTab(QWidget):
         it.setToolTip(4, "Reported by a hook running inside the page — not independently verified (use the "
                          "intercepting proxy for trusted traffic).")
         it.setData(0, Qt.ItemDataRole.UserRole, rec)
+        if k != "ws":   # colour the method verb and the status code by class (WS rows carry neither)
+            color_item(it, 1, method_color(method))
+            if status:
+                color_item(it, 3, status_color(status))
         self.tree.addTopLevelItem(it)
         self._filter_item(it)
         if self.tree.topLevelItemCount() == 1:
@@ -97,22 +102,45 @@ class CaptureTab(QWidget):
         if not rec:
             self.detail.clear()
             return
-        lines = [f"{rec.get('method', rec.get('ev', ''))}  {rec.get('url', '')}",
-                 f"Source: {rec.get('source', 'page-reported')} (from a hook inside the page — not verified)"]
+        from html import escape
+        MUTED = "#8d8d8d"
+
+        def _hdr(label):   # a muted "--- section ---" separator
+            return f"<div style='margin-top:8px;color:{MUTED}'>--- {escape(label)} ---</div>"
+
+        method = rec.get("method", rec.get("ev", ""))
+        out = [f"<div><span style='color:{method_color(method)};font-weight:700'>{escape(method)}</span>"
+               f"&nbsp;<span style='color:#0f62fe'>{escape(rec.get('url', ''))}</span></div>",
+               f"<div style='color:{MUTED}'>Source: {escape(rec.get('source', 'page-reported'))} "
+               "(from a hook inside the page — not verified)</div>"]
         if rec.get("page"):
-            lines.append(f"Page: {rec['page']}")
+            out.append(f"<div style='color:{MUTED}'>Page: {escape(str(rec['page']))}</div>")
         if rec.get("k") != "ws":
-            lines.append(f"Status: {rec.get('status', 0)}" + ("  (no response)" if not rec.get("status") else ""))
+            st = rec.get("status", 0)
+            if st:
+                out.append(f"<div>Status: <span style='color:{status_color(st)};font-weight:700'>"
+                           f"{escape(str(st))}</span></div>")
+            else:
+                out.append(f"<div>Status: <span style='color:{MUTED}'>(no response)</span></div>")
         if rec.get("error"):
-            lines.append(f"Error: {rec['error']}")
+            out.append(f"<div style='color:#da1e28'>Error: {escape(str(rec['error']))}</div>")
+        ctype = ""
         if rec.get("headers"):
-            lines.append("\n--- Request headers ---\n" + "\n".join(f"{k}: {v}" for k, v in rec["headers"].items()))
+            rows = []
+            for k, v in rec["headers"].items():
+                if str(k).lower() == "content-type":
+                    ctype = str(v).lower()
+                rows.append(f"<span style='color:{HDR_COLOR};font-weight:600'>{escape(str(k))}:</span> "
+                            f"{escape(str(v))}")
+            out.append(_hdr("Request headers") + "<div style='line-height:1.5'>" + "<br>".join(rows) + "</div>")
         if rec.get("req"):
-            lines.append("\n--- Request body ---\n" + rec["req"])
+            out.append(_hdr("Request body")
+                       + f"<pre style='white-space:pre-wrap;margin:0'>{highlight_body(rec['req'], ctype)}</pre>")
         if rec.get("res"):
             label = "Frame" if rec.get("k") == "ws" else "Response body"
-            lines.append(f"\n--- {label} ---\n" + rec["res"])
-        self.detail.setPlainText("\n".join(lines))
+            out.append(_hdr(label)
+                       + f"<pre style='white-space:pre-wrap;margin:0'>{highlight_body(rec['res'], '')}</pre>")
+        self.detail.setHtml("".join(out))
 
     def _menu(self, pos):
         it = self.tree.itemAt(pos)

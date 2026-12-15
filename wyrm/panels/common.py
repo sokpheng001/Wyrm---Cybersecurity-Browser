@@ -63,6 +63,66 @@ class HeaderHighlighter:
 # syntax-highlight colors (readable on both light and dark response backgrounds)
 _HL = {"key": "#0f62fe", "str": "#24a148", "num": "#ff832b", "kw": "#8a3ffc", "pun": "#8d8d8d",
        "tag": "#0f62fe", "com": "#8d8d8d", "hdr": "#8a3ffc"}
+HDR_COLOR = _HL["hdr"]   # header-name tint, shared by every request/response view
+
+# Per-method colours for the HTTP verb wherever a request is listed or shown — safe reads green, writes warmer,
+# destructive red — so the method stands out at a glance and reads the same across every panel.
+METHOD_COLOR = {
+    "GET": "#24a148",       # green  — safe / read-only
+    "POST": "#0f62fe",      # blue   — create / submit
+    "PUT": "#ff832b",       # orange — replace
+    "PATCH": "#8a3ffc",     # purple — modify
+    "DELETE": "#da1e28",    # red    — destructive
+    "HEAD": "#007d79",      # teal   — read, headers only
+    "OPTIONS": "#6f6f6f",   # grey   — preflight / metadata
+    "CONNECT": "#6f6f6f",
+    "TRACE": "#6f6f6f",
+}
+_GREY = "#8d8d8d"
+
+
+def method_color(method: str) -> str:
+    """The colour for an HTTP method name (grey for anything unrecognised)."""
+    return METHOD_COLOR.get((method or "").strip().upper(), _GREY)
+
+
+def status_color(status) -> str:
+    """The colour for an HTTP status code by its class (2xx green … 5xx red; grey for non-numeric/unknown)."""
+    try:
+        code = int(str(status).strip())
+    except (TypeError, ValueError):
+        return _GREY
+    return STATUS_COLOR.get(code // 100, _GREY)
+
+
+def color_item(item, col: int, hexcolor: str) -> None:
+    """Tint one column of a QTreeWidgetItem (used to colour method/status cells in the traffic tables)."""
+    from PySide6.QtGui import QBrush, QColor
+    item.setForeground(col, QBrush(QColor(hexcolor)))
+
+
+def keep_cell_colors(view) -> None:
+    """Make a tree/table view keep each cell's own foreground colour even on the selected row. Qt paints a
+    selected row's text in the palette's *HighlightedText* colour, so a per-item foreground (method / status /
+    severity colour) is otherwise washed out to the selection colour the moment the row is selected."""
+    from PySide6.QtCore import Qt as _Qt
+    from PySide6.QtGui import QColor, QPalette
+    from PySide6.QtWidgets import QStyledItemDelegate
+
+    class _KeepColor(QStyledItemDelegate):
+        def initStyleOption(self, option, index):
+            super().initStyleOption(option, index)
+            brush = index.data(_Qt.ItemDataRole.ForegroundRole)
+            if brush is not None:
+                col = brush.color() if hasattr(brush, "color") else QColor(brush)
+                option.palette.setColor(QPalette.ColorRole.HighlightedText, col)
+
+    view.setItemDelegate(_KeepColor(view))
+
+
+def highlight_body(body: str, ctype: str = "") -> str:
+    """Public wrapper: syntax-highlight a response/request body as HTML (JSON / markup / generic)."""
+    return _highlight_body(body, ctype)
 # Intruder payload positions wrapped in §…§ — shown with an amber highlight (Burp-style) wherever a raw request
 # is edited, so marked positions stand out.
 _MARK_BG, _MARK_FG = "#ffd79a", "#6f3800"
@@ -172,7 +232,10 @@ class RawRequestHighlighter:
                 f.setFontWeight(600)
             return f
 
-        METHOD, URLF, NAME = fmt(_HL["kw"], True), fmt(_HL["key"]), fmt(_HL["pun"], True)
+        URLF, NAME = fmt(_HL["key"]), fmt(_HL["pun"], True)
+        # one bold format per known method, in its own colour, so the verb reads the same here as in the tables
+        method_fmts = {mth: fmt(col, True) for mth, col in METHOD_COLOR.items()}
+        method_default = fmt(_HL["kw"], True)
         MARK = _mark_fmt(QTextCharFormat, QColor)
         hdr, line1, mark_re = cls._HDR, cls._LINE1, (_MARK_RE if marks else None)
 
@@ -181,7 +244,8 @@ class RawRequestHighlighter:
                 if self.currentBlock().blockNumber() == 0:   # the request line: METHOD url
                     m = line1.match(text)
                     if m:
-                        self.setFormat(0, len(m.group(1)), METHOD)
+                        self.setFormat(0, len(m.group(1)),
+                                       method_fmts.get(m.group(1).upper(), method_default))
                         if m.group(3):
                             self.setFormat(m.start(3), len(m.group(3)), URLF)
                 else:                                        # Header-Name: value
@@ -191,6 +255,37 @@ class RawRequestHighlighter:
                 if mark_re:                                  # overlay Intruder §…§ payload positions
                     for m in mark_re.finditer(text):
                         self.setFormat(m.start(), m.end() - m.start(), MARK)
+        return _Impl(editor.document())
+
+
+class ResponseHighlighter:
+    """Colours a raw HTTP response in an editable pane: the status line (tinted by its status class) and each
+    'Header-Name: value' (name tinted); body lines are left plain. Kept fully editable, so it works on the
+    Proxy's response box whether or not a held response is being edited."""
+
+    _HDR = re.compile(r"^([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*:")
+    _STATUS = re.compile(r"\b([1-5]\d{2})\b")
+
+    def __new__(cls, editor):
+        from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
+
+        NAME = QTextCharFormat()
+        NAME.setForeground(QColor(_HL["pun"]))
+        NAME.setFontWeight(600)
+        hdr, stat = cls._HDR, cls._STATUS
+
+        class _Impl(QSyntaxHighlighter):
+            def highlightBlock(self, text):
+                if self.currentBlock().blockNumber() == 0:   # the status line: HTTP/1.1 200 OK (or "HTTP 200")
+                    m = stat.search(text)
+                    f = QTextCharFormat()
+                    f.setForeground(QColor(status_color(m.group(1)) if m else _GREY))
+                    f.setFontWeight(700)
+                    self.setFormat(0, len(text), f)
+                else:                                        # Header-Name: value (body lines won't match)
+                    m = hdr.match(text)
+                    if m:
+                        self.setFormat(0, m.end(1), NAME)
         return _Impl(editor.document())
 
 

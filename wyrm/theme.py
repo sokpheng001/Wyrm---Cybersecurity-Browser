@@ -288,12 +288,17 @@ QPushButton:disabled { background: $layer2; color: $placeholder; }
 QPushButton#Primary { background: $button; color: #ffffff; font-weight: 600; }
 QPushButton#Primary:hover { background: $button_hover; }
 QPushButton#Primary:disabled { background: $layer2; color: $placeholder; }
+/* a QPushButton that owns a drop-down menu (e.g. Repeater's "Copy as") gets a clean chevron on the right,
+   matching the combo-box arrow, instead of the platform's default triangle */
+QPushButton::menu-indicator { image: url("$chevron"); subcontrol-origin: padding; subcontrol-position: right center;
+    width: 11px; height: 11px; left: -8px; }
 #FindBar { background: $layer; border: 1px solid $border; border-radius: $r_md; }
 #FindBar QLineEdit { background: transparent; color: $text; }
 #FindBar QToolButton { background: transparent; border: none; border-radius: $r_sm; color: $text; min-width: 24px; min-height: 24px; }
 #FindBar QToolButton:hover { background: $hover; }
 QPushButton#Danger { background: #da1e28; color: #ffffff; font-weight: 600; }
 QPushButton#Danger:hover { background: #b81922; }
+QPushButton#Danger:disabled { background: $layer2; color: $placeholder; }
 QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid $strong; border-radius: $r_xs; background: transparent; }
 QCheckBox::indicator:checked { background: $interactive; border-color: $interactive; image: url("$check"); }
@@ -447,17 +452,36 @@ class _MenuInWindow(QObject):
 
 class _RoundedWindow(QObject):
     """Paints the rounded background and 1px edge of a see-through pop-up window (dialogs, message boxes, the
-    command palette...) before its children draw; the corners outside the radius stay transparent."""
+    command palette...) before its children draw; the corners outside the radius stay transparent. A rounded
+    mask is kept in step with the window size so a child widget's square corner (or the stylesheet's own 1px
+    border) can't poke out past the rounded edge — the stray square corners users were seeing."""
+
+    @staticmethod
+    def _radius(w):
+        return 8 if w.objectName() in ("CmdPalette", "TabSearchPopup") else 6
+
+    def _apply_mask(self, w):
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QPainterPath, QRegion
+        if w.width() <= 0 or w.height() <= 0:
+            return
+        r = self._radius(w)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(0, 0, w.width(), w.height()), r, r)
+        w.setMask(QRegion(path.toFillPolygon().toPolygon()))
 
     def eventFilter(self, w, ev):
         try:
-            if ev.type() == QEvent.Type.Paint:
+            t = ev.type()
+            if t in (QEvent.Type.Resize, QEvent.Type.Show):
+                self._apply_mask(w)
+            elif t == QEvent.Type.Paint:
                 from PySide6.QtGui import QPainter, QPen
                 pal = w.palette()
                 bg, fg = pal.color(QPalette.ColorRole.Window), pal.color(QPalette.ColorRole.WindowText)
                 edge = QColor(fg)
                 edge.setAlpha(60)
-                r = 8.0 if w.objectName() in ("CmdPalette", "TabSearchPopup") else 6.0
+                r = float(self._radius(w))
                 with QPainter(w) as qp:
                     qp.setRenderHint(QPainter.RenderHint.Antialiasing)
                     qp.setPen(QPen(edge, 1))

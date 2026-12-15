@@ -211,6 +211,7 @@ class ScannerTab(QWidget):
         self.tool_run.setObjectName("Primary")
         self.tool_run.clicked.connect(self.run_tool)
         self.tool_stop = QPushButton("Stop")
+        self.tool_stop.setObjectName("Danger")   # red while a tool is running (greys out when disabled)
         self.tool_stop.setEnabled(False)
         self.tool_stop.clicked.connect(self._stop_active)
         runstop = QWidget()
@@ -304,6 +305,8 @@ class ScannerTab(QWidget):
             b.setEnabled(not on)
         self.tool_box.setEnabled(not on)
         self.tool_run.setEnabled(not on)
+        # Stop is styled danger-red (objectName "Danger"); it greys out via the theme's disabled rule when there
+        # is nothing to cancel, so it is red exactly while a tool is actually running.
         self.tool_stop.setEnabled(bool(on and stopper))
 
     def _busy_start(self, label: str, stopper=None):
@@ -315,7 +318,18 @@ class ScannerTab(QWidget):
         self._set_scanning(False)
 
     def _stop_active(self):
-        if self._active_stopper:
+        if not self._active_stopper:
+            return
+        # Stopping a running tool throws away whatever it has found so far, so make the user confirm rather than
+        # cancelling on a single stray click.
+        if QMessageBox.question(
+                self, "Stop the running tool?",
+                "Are you sure you want to stop this service?\n\n"
+                "The tool will be cancelled and any results still in progress will be discarded.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        if self._active_stopper:   # may have finished on its own while the dialog was open
             self._active_stopper()
 
     # ---------------------------------------------------------------- checks

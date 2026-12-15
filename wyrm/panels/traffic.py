@@ -11,7 +11,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyMod
 from PySide6.QtGui import QBrush, QColor, QGuiApplication
 from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton, QTableView, QVBoxLayout, QWidget
 
-from .common import mono
+from .common import keep_cell_colors, method_color, mono
 from ..linkguard import registered_domain
 from ..security import reqexport
 
@@ -63,6 +63,8 @@ class TrafficModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ForegroundRole:
             if r["blocked"]:
                 return QBrush(QColor("#ea4335"))
+            if c == 1:   # Method column — colour the verb (GET green, POST blue, DELETE red, …)
+                return QBrush(QColor(method_color(r["method"])))
             if c == 5 and r["in_scope"] is True:
                 return QBrush(QColor("#1e8e3e"))
             if c == 5 and r["in_scope"] is False:
@@ -152,6 +154,7 @@ class TrafficTab(QWidget):
         v.addLayout(row)
         self.table = mono(QTableView())
         self.table.setModel(self.proxy)
+        keep_cell_colors(self.table)   # keep the method colour on the selected row
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().hide()

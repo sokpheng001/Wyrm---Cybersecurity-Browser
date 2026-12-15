@@ -193,6 +193,11 @@ screen for a big working view — press `Esc` or the button again to restore its
   an upstream proxy (Settings → Network) — **SOCKS5** or HTTP, to change the IP/country a site sees, or chain to
   **Burp/ZAP**. (Browser VPN/proxy *extensions* can't do this on Wyrm's engine — the `proxy` extension API isn't
   available — so Wyrm warns you when you add one and points you here.)
+- **Colour-coded at a glance** — across Traffic, Proxy, API &amp; WebSocket and Site map the **HTTP method** is
+  tinted by verb (GET green, POST blue, PUT orange, PATCH purple, DELETE red) and the **status code** by class
+  (2xx green, 3xx blue, 4xx orange, 5xx red); the Findings list tints each **severity**. The colour stays put
+  on the selected row. Request/response detail panes are **syntax-highlighted** (method/URL, status line tinted
+  by class, header names, and a JSON/XML/form body).
 - **Site map** — host/path tree built from observed traffic.
 - **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
   **ProjectDiscovery Chaos** (search public bug-bounty programs and load their published subdomains; no API key).

@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import SEV_COLOR
+from .common import SEV_COLOR, keep_cell_colors
 from ..dialogs import FindingDialog
 from ..security import report
 
@@ -31,6 +31,7 @@ class FindingsTab(QWidget):
         v.addWidget(self.header)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Severity", "Finding", "URL"])
+        keep_cell_colors(self.tree)   # keep the severity colour on the selected row
         self.tree.setRootIsDecorated(False)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tree.itemDoubleClicked.connect(lambda *_: self._edit())

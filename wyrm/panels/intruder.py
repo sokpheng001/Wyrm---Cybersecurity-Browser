@@ -101,8 +101,13 @@ class IntruderTab(QWidget):
         FIELD_W, FIELD_H = 140, 30
 
         def _role_style(color: str) -> str:
-            return (f"QAbstractSpinBox{{border:1px solid {color};border-left:3px solid {color};border-radius:6px;"
-                    "padding:2px 6px;}"
+            # Round only the left corners (the role-colour accent side). The native +/- stepper buttons sit flush
+            # in the top-right/bottom-right corners, and a full border-radius made their square corners poke out
+            # past the rounded border. Styling the buttons themselves blanks the +/- glyphs (see theme.py note),
+            # so we keep the right edge square instead and let the steppers sit cleanly inside the border.
+            return (f"QAbstractSpinBox{{border:1px solid {color};border-left:3px solid {color};"
+                    "border-top-left-radius:6px;border-bottom-left-radius:6px;"
+                    "border-top-right-radius:0;border-bottom-right-radius:0;padding:2px 6px;}"
                     f"QAbstractSpinBox:focus{{border:2px solid {color};border-left:3px solid {color};}}")
 
         rate_lbl = QLabel("Rate")

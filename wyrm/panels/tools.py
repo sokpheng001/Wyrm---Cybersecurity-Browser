@@ -852,11 +852,10 @@ class ToolsTab(QWidget):
                                "e.g. redeeming a single-use coupon twice. In-scope targets only.")
         self.r_race.clicked.connect(self._r_race)
         row2.addWidget(self.r_race)
-        copy = QToolButton()
-        copy.setText("Copy as")
+        # A themed QPushButton (not a bare QToolButton) so it matches the other buttons and gets a clean chevron
+        # drop-down arrow (QPushButton::menu-indicator in the theme) instead of the platform's default triangle.
+        copy = QPushButton("Copy as")
         copy.setFixedHeight(28)
-        copy.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        copy.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         copy.setToolTip("Copy this request as code for another tool (cURL, Python, fetch, PowerShell)")
         cmenu = QMenu(copy)
         for lang in reqexport.LANGS:

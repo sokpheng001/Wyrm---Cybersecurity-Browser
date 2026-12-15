@@ -14,6 +14,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from .common import keep_cell_colors, method_color, status_color
+
 
 # JS run after a page loads: the page's <a href> targets (resolved by the browser), capped.
 LINKS_JS = ("(function(){var o=[],s={};var a=document.querySelectorAll('a[href]');"
@@ -86,6 +88,7 @@ class SiteMapTab(QWidget):
         self._cleared_after = None  # last traffic row at the moment of "Clear"; only newer rows are mapped
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Path", "Status", "Methods", "Source"])
+        keep_cell_colors(self.tree)   # keep the status/method colours on the selected row
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tree.itemDoubleClicked.connect(self._open)
         v.addWidget(self.tree, 1)
@@ -186,13 +189,14 @@ class SiteMapTab(QWidget):
             for path in sorted(paths):
                 e = paths[path]
                 st = e["status"]
-                it = QTreeWidgetItem([path, str(st) if st else "", ",".join(sorted(m for m in e["methods"] if m)),
+                methods = sorted(m for m in e["methods"] if m)
+                it = QTreeWidgetItem([path, str(st) if st else "", ",".join(methods),
                                       ", ".join(sorted(e["sources"]))])
-                if st >= 400:   # 404s etc. stand out from pages that loaded
-                    it.setForeground(1, QColor("#da1e28"))
+                if st:   # status by class: 2xx green, 3xx blue, 4xx orange, 5xx red (standard response colours)
+                    it.setForeground(1, QColor(status_color(st)))
                     it.setToolTip(1, f"HTTP {st}")
-                elif 300 <= st < 400:
-                    it.setForeground(1, QColor("#b28600"))
+                if methods:   # colour the Methods cell by the primary (first) verb
+                    it.setForeground(2, QColor(method_color(methods[0])))
                 it.setData(0, Qt.ItemDataRole.UserRole, e["url"])
                 it.setToolTip(0, escape(e["url"]))  # tooltips auto-render rich text; keep target URLs inert (SEC-6)
                 top.addChild(it)

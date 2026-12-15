@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLin
                                QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..security import mitm, reqexport
-from .common import mono
+from .common import (RawRequestHighlighter, ResponseHighlighter, color_item, keep_cell_colors, method_color,
+                     mono, status_color)
 
 
 class ProxyTab(QWidget):
@@ -111,6 +112,7 @@ class ProxyTab(QWidget):
         split = QSplitter(Qt.Orientation.Vertical)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Time", "Method", "Status", "Proto", "URL"])
+        keep_cell_colors(self.tree)   # keep the method/status colours on the selected row
         self.tree.setRootIsDecorated(False)
         self.tree.setColumnWidth(0, 70)
         self.tree.setColumnWidth(1, 60)
@@ -125,6 +127,10 @@ class ProxyTab(QWidget):
         self.req.setReadOnly(True)
         self.resp = mono(QPlainTextEdit())  # editable when a response is held
         self.resp.setReadOnly(True)
+        # Syntax-colour both panes (method/url + header names on the request, status line + header names on the
+        # response) so the request and response structure is readable at a glance. Stays editable for held responses.
+        RawRequestHighlighter(self.req)
+        ResponseHighlighter(self.resp)
         pair.addWidget(self.req)
         pair.addWidget(self.resp)
         split.addWidget(pair)
@@ -228,6 +234,8 @@ class ProxyTab(QWidget):
         it = QTreeWidgetItem([fl.get("time", ""), fl.get("method", ""), str(fl.get("status", "")),
                               fl.get("client_proto", ""), fl.get("url", "")[:300]])
         it.setData(0, Qt.ItemDataRole.UserRole, fl)
+        color_item(it, 1, method_color(fl.get("method", "")))
+        color_item(it, 2, status_color(fl.get("status")))
         self.tree.addTopLevelItem(it)
         self._filter_item(it)
         bar = self.tree.verticalScrollBar()
@@ -243,6 +251,8 @@ class ProxyTab(QWidget):
         it = QTreeWidgetItem([fl.get("time", ""), fl.get("method", ""), "HELD",
                               fl.get("client_proto", ""), fl.get("url", "")[:300]])
         it.setData(0, Qt.ItemDataRole.UserRole, fl)
+        color_item(it, 1, method_color(fl.get("method", "")))
+        color_item(it, 2, "#f1620e")   # HELD — amber, matches the intercept accent
         self.tree.addTopLevelItem(it)
         self.tree.setCurrentItem(it)
         self.resp.setReadOnly(False)
