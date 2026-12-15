@@ -36,7 +36,8 @@ def _ver(s: str) -> tuple:
 _LIBS = [
     ("jQuery",
      re.compile(r"(?i)\bjquery(?:\.min)?[-@/ ]v?(\d+\.\d+\.\d+)"),
-     "3.5.0", "jQuery < 3.5.0 is affected by XSS via htmlPrefilter (CVE-2020-11022 / CVE-2020-11023)."),
+     "3.5.0", "jQuery < 3.5.0 has XSS via htmlPrefilter (CVE-2020-11022 / CVE-2020-11023); "
+              "< 3.4.0 also has prototype pollution in $.extend (CVE-2019-11358)."),
     ("jQuery UI",
      re.compile(r"(?i)\bjquery[.\-]ui[-@/ ]v?(\d+\.\d+\.\d+)"),
      "1.13.0", "jQuery UI < 1.13.0 has XSS in several widgets (CVE-2021-41182/41183/41184)."),
@@ -58,6 +59,19 @@ _LIBS = [
     ("DOMPurify",
      re.compile(r"(?i)\bdompurify(?:\.min)?[-@/ ]v?(\d+\.\d+\.\d+)"),
      "2.4.0", "DOMPurify < 2.4.0 has known mutation-XSS sanitizer bypasses."),
+    ("Axios",
+     re.compile(r"(?i)\baxios(?:\.min)?[-@/ ]v?(\d+\.\d+\.\d+)"),
+     "1.6.0", "Axios < 1.6.0 leaks credentials / is open to SSRF by following cross-host redirects "
+              "(CVE-2023-45857); older 0.x also has SSRF and ReDoS (CVE-2020-28168 / CVE-2021-3749)."),
+    ("Underscore.js",
+     re.compile(r"(?i)\bunderscore(?:\.min)?[-@/ ]v?(\d+\.\d+\.\d+)"),
+     "1.12.1", "Underscore < 1.12.1 allows arbitrary code execution via its template function (CVE-2021-23358)."),
+    ("Highlight.js",
+     re.compile(r"(?i)\bhighlight\.?js[-@/ ]v?(\d+\.\d+\.\d+)"),
+     "10.4.1", "Highlight.js < 10.4.1 is affected by prototype pollution (CVE-2020-26237)."),
+    ("Marked",
+     re.compile(r"(?i)\bmarked(?:\.min)?[-@/ ]v?(\d+\.\d+\.\d+)"),
+     "4.0.10", "Marked < 4.0.10 has regular-expression denial of service (CVE-2022-21680 / CVE-2022-21681)."),
 ]
 
 # Banners sometimes write "jQuery v3.4.1" with a space and capital name — also catch that generic form.

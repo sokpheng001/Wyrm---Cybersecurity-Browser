@@ -54,6 +54,20 @@ def test_lowest_version_wins_per_library():
     assert jq[0]["version"] == "3.2.1"   # worst (lowest) version reported
 
 
+def test_flags_axios_underscore_highlight_marked():
+    hits = jslibs.scan('axios/0.21.0/axios.min.js underscore-1.9.1.min.js '
+                       'highlight.js/10.1.0/highlight.min.js marked-3.0.0.min.js')
+    libs = {h["library"]: h for h in hits}
+    assert libs["Axios"]["version"] == "0.21.0" and "CVE-2023-45857" in libs["Axios"]["note"]
+    assert libs["Underscore.js"]["version"] == "1.9.1" and "CVE-2021-23358" in libs["Underscore.js"]["note"]
+    assert libs["Highlight.js"]["version"] == "10.1.0" and "prototype pollution" in libs["Highlight.js"]["note"]
+    assert libs["Marked"]["version"] == "3.0.0"
+
+
+def test_does_not_flag_patched_new_libs():
+    assert jslibs.scan("axios@1.6.2 underscore@1.13.1 highlight.js/11.9.0/ marked-4.0.12.min.js") == []
+
+
 def test_passive_scanner_surfaces_vulnerable_library():
     from wyrm.security.audit import passive
     out = passive.check_response(

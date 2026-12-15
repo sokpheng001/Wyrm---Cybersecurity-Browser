@@ -311,7 +311,7 @@ a broad parent domain** (`Domain=.example.com`) · dangerous CORS response
 headers · **CORS allowed-origin without `Vary: Origin`** (cache-poisoning risk) · third-party scripts/styles without Subresource Integrity (SRI) · directory listing ·
 mixed content · insecure WebSocket (`ws://`) · **reverse tabnabbing** (`target=_blank` without `rel=noopener`) ·
 **password fields with autocomplete enabled** · **secrets &amp; sensitive developer notes in HTML comments** ·
-session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · **known-vulnerable JS libraries** (retire.js-style — jQuery/AngularJS/Bootstrap/Lodash/Moment/Handlebars/DOMPurify with CVE notes) · exposed JS source maps · server/framework/CMS version
+session token stored in localStorage/sessionStorage · forms posting over plaintext HTTP · password fields served over HTTP · subdomain takeover · secrets &amp; weak JWTs · **known-vulnerable JS libraries** (retire.js-style — jQuery/jQuery UI/AngularJS/Bootstrap/Lodash/Moment/Handlebars/DOMPurify/Axios/Underscore/Highlight.js/Marked with CVE notes) · exposed JS source maps · server/framework/CMS version
 disclosure · private-IP disclosure · filesystem path disclosure · SQL error-message disclosure · sensitive data in
 URL parameters · cacheable responses that set a session cookie · exposed debug endpoints (e.g. Symfony profiler) ·
 exposed API docs/schema (Swagger UI / OpenAPI / ReDoc / GraphQL Playground / Spring Actuator) · exposed Prometheus `/metrics` ·
