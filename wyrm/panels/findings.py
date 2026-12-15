@@ -158,6 +158,7 @@ class FindingsTab(QWidget):
             def done(ok, info):
                 if ok:
                     self.win.toast(f"Report saved: {info}")
+                    self.win.register_local_download(path)   # show it in Downloads like any file
                 else:
                     QMessageBox.warning(self, "Export report", f"Could not render the PDF: {info}")
             html_to_pdf(report.to_html(eng, rows), path, done)
@@ -176,3 +177,4 @@ class FindingsTab(QWidget):
         if low.endswith(".html"):
             self.win.open_url(Path(path).as_uri(), new_tab=True)
         self.win.toast(f"Report saved: {path}")
+        self.win.register_local_download(path)   # show it in Downloads like any file

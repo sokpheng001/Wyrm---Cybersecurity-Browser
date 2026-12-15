@@ -242,6 +242,25 @@ class DownloadsMixin:
         pop.activateWindow()
         self._refresh_downloads()
 
+    def register_local_download(self, path, *, url: str = ""):
+        """Register a file Wyrm created itself (an exported report, a saved response, …) as a completed
+        download, so it shows up in the Downloads popup and history exactly like a browser download."""
+        import os
+        self._init_downloads()
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            size = 0
+        rec = {"name": os.path.basename(path), "path": str(path), "url": url, "state": "done",
+               "received": size, "total": size, "risky": False, "digest": "",
+               "dl": None, "paused": False, "speed": 0.0}
+        self.downloads.insert(0, rec)
+        del self.downloads[40:]
+        self._record_history(rec)
+        self._refresh_downloads()
+        self.show_downloads()   # surface it the same way a finished browser download is surfaced
+        return rec
+
     # ---------------------------------------------------------------- full download history (persisted)
     def _dl_history_file(self):
         return self.data_dir / "downloads.json"
