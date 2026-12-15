@@ -56,11 +56,21 @@ PROVIDERS = {
     "Slack token": {"method": "POST", "url": "https://slack.com/api/auth.test",
                     "headers": {"Authorization": "Bearer {key}"}, "live": (200,),
                     "live_body": '"ok":true', "dead_body": '"ok":false'},
+    "Figma personal access token": {"method": "GET", "url": "https://api.figma.com/v1/me",
+                                    "headers": {"X-Figma-Token": "{key}"}, "live": (200,), "dead": (401, 403)},
+    "Discord bot token": {"method": "GET", "url": "https://discord.com/api/v10/users/@me",
+                          "headers": {"Authorization": "Bot {key}"}, "live": (200,), "dead": (401,)},
+    "Doppler token": {"method": "GET", "url": "https://api.doppler.com/v3/me",
+                      "headers": {"Authorization": "Bearer {key}"}, "live": (200,), "dead": (401,)},
+    "xAI (Grok) API key": {"method": "GET", "url": "https://api.x.ai/v1/api-key",
+                           "headers": {"Authorization": "Bearer {key}"}, "live": (200,), "dead": (401,)},
 }
 
 # Several detector labels share one provider endpoint.
 _ALIASES = {
     "GitHub fine-grained token": "GitHub token",
+    "Stripe restricted key": "Stripe secret key",   # same /v1/account identity call (a valid but narrowly-scoped
+    #                                                  restricted key may return 403 -> 'unknown', never a false dead)
 }
 
 

@@ -20,7 +20,7 @@ def test_liveness_request_targets_only_the_providers_own_domain():
         assert any(host.endswith(d) for d in (
             "github.com", "gitlab.com", "stripe.com", "openai.com", "anthropic.com", "groq.com",
             "huggingface.co", "sendgrid.com", "digitalocean.com", "npmjs.org", "getpostman.com",
-            "replicate.com", "slack.com")), (label, host)
+            "replicate.com", "slack.com", "figma.com", "discord.com", "doppler.com", "x.ai")), (label, host)
         # the key is substituted into the headers and appears nowhere in the URL
         assert "SECRET123" in "".join(req["headers"].values())
         assert "SECRET123" not in req["url"]
@@ -47,6 +47,25 @@ def test_alias_maps_to_the_same_endpoint():
     a = sl.liveness_request("GitHub fine-grained token", "k")
     b = sl.liveness_request("GitHub token", "k")
     assert a["url"] == b["url"]
+
+
+def test_new_providers_wired_and_interpreted():
+    # each new validator: live on 200, dead on its rejection status, and header-based (key never in the URL)
+    for label, dead in [("Figma personal access token", 403), ("Discord bot token", 401),
+                        ("Doppler token", 401), ("xAI (Grok) API key", 401)]:
+        req = sl.liveness_request(label, "KEY")
+        assert req is not None and "KEY" not in req["url"] and "KEY" in "".join(req["headers"].values())
+        assert sl.interpret(label, 200) == "live"
+        assert sl.interpret(label, dead) == "dead"
+    # Discord sends the bot-token scheme
+    assert sl.liveness_request("Discord bot token", "K")["headers"]["Authorization"] == "Bot K"
+
+
+def test_stripe_restricted_aliases_to_account_endpoint():
+    a = sl.liveness_request("Stripe restricted key", "rk_live_x")
+    b = sl.liveness_request("Stripe secret key", "rk_live_x")
+    assert a["url"] == b["url"]
+    assert sl.interpret("Stripe restricted key", 403) == "unknown"   # valid-but-scoped key is never a false 'dead'
 
 
 def test_check_drives_the_http_callback():

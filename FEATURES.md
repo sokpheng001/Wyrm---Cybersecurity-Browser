@@ -253,8 +253,10 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   before extracting. One-click **Add to findings** with the evidence.
 - **Secrets** — detects API keys/tokens in traffic (AWS, GitHub, GitLab, Google, Slack, Stripe, npm, OpenAI,
   Anthropic, Hugging Face, Groq, xAI/Grok, Perplexity, Replicate, LangSmith, Postman, Databricks, DigitalOcean,
-  PyPI, Shopify, Square, Telegram, private keys, **crypto/web3 wallet keys** (Bitcoin WIF, BIP32 `xprv`, labelled
-  Ethereum private keys), and more).
+  PyPI, Shopify, Square, Telegram, Figma, Linear, Doppler, Grafana, Sentry DSNs, Discord, private keys,
+  **crypto/web3 wallet keys** (Bitcoin WIF, BIP32 `xprv`, labelled Ethereum private keys), and more). Opt-in
+  **liveness validation** then tells a *live* key from a revoked one with one read-only call to the key's own
+  provider (GitHub, Stripe, OpenAI, Anthropic, Slack, Figma, Discord, Doppler, xAI… — the key never goes anywhere else).
 
 ### Proxy, WebSocket &amp; Workflows
 
