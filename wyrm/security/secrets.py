@@ -48,6 +48,16 @@ PATTERNS: list[tuple[str, "re.Pattern[str]", str, int]] = [
     ("Perplexity API key", re.compile(r"\bpplx-[0-9A-Za-z]{40,}\b"), "high", 0),
     ("Replicate API token", re.compile(r"\br8_[0-9A-Za-z]{37,40}\b"), "high", 0),
     ("LangSmith API key", re.compile(r"\blsv2_(?:pt|sk)_[0-9a-f]{32}_[0-9a-f]{10}\b"), "high", 0),
+    ("Stripe restricted key", re.compile(r"\brk_(?:live|test)_[0-9A-Za-z]{20,}\b"), "high", 0),
+    ("Slack app-level token", re.compile(r"\bxapp-[0-9]+-[A-Z0-9]+-[0-9]+-[a-f0-9]+\b"), "high", 0),
+    ("Figma personal access token", re.compile(r"\bfigd_[0-9A-Za-z_\-]{40,}\b"), "high", 0),
+    ("Linear API key", re.compile(r"\blin_api_[0-9A-Za-z]{40,}\b"), "high", 0),
+    ("Doppler token", re.compile(r"\bdp\.(?:pt|st|ct|sa|scim|audit)\.[0-9A-Za-z]{40,44}\b"), "high", 0),
+    ("Grafana service-account token", re.compile(r"\bglsa_[0-9A-Za-z]{32}_[0-9A-Fa-f]{8}\b"), "high", 0),
+    ("Sentry DSN", re.compile(r"https://[0-9a-f]{32}@(?:o\d+\.ingest\.)?(?:[a-z0-9\-]+\.)?sentry\.io/\d+"), "medium", 0),
+    # Discord bot token: three base64url parts; first starts M/N/O (a base64 snowflake), so it can't collide with a
+    # JWT (those start 'eyJ') — the leading-char + segment lengths keep this from matching ordinary dotted tokens.
+    ("Discord bot token", re.compile(r"\b[MNO][A-Za-z\d_\-]{23}\.[A-Za-z\d_\-]{6}\.[A-Za-z\d_\-]{27,38}\b"), "medium", 0),
     ("Private key block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "high", 0),
     # Crypto / web3 wallet secrets. These formats are self-delimiting enough to avoid matching ordinary hashes.
     ("Bitcoin WIF private key", re.compile(r"\b5[HJK][1-9A-HJ-NP-Za-km-z]{49}\b"), "high", 0),          # uncompressed WIF (51 chars)

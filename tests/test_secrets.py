@@ -95,6 +95,30 @@ def test_newer_token_brands_detected():
         assert hits[0][2] == "high"
 
 
+def test_additional_provider_tokens_detected():
+    cases = {
+        "rk_live_" + "a" * 24: ("Stripe restricted key", "high"),
+        "xapp-1-A0123ABC-456789012-" + "f" * 16: ("Slack app-level token", "high"),
+        "figd_" + "A" * 43: ("Figma personal access token", "high"),
+        "lin_api_" + "B" * 40: ("Linear API key", "high"),
+        "dp.pt." + "C" * 42: ("Doppler token", "high"),
+        "glsa_" + "0" * 32 + "_0a1b2c3d": ("Grafana service-account token", "high"),
+        "https://" + "a" * 32 + "@o123456.ingest.sentry.io/4509": ("Sentry DSN", "medium"),
+        # built from parts on purpose: a contiguous literal trips secret-scanning push protection
+        "M" + "x" * 23 + "." + "y" * 6 + "." + "z" * 30: ("Discord bot token", "medium"),
+    }
+    for token, (name, sev) in cases.items():
+        hits = secrets.find_secrets(f"const k = '{token}'")
+        assert hits, f"missed {name}: {token}"
+        assert hits[0][0] == name, f"{token} -> {hits[0][0]!r}, expected {name!r}"
+        assert hits[0][2] == sev
+
+
+def test_jwt_not_misread_as_discord_token():
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJVabc123"
+    assert all(n != "Discord bot token" for n, _v, _s in secrets.find_secrets(jwt))
+
+
 def test_modern_token_brands_detected_by_all_tools():
     token = "glpat-" + "a" * 20
     assert secrets.find_secrets(token)[0][0] == "GitLab personal access token"
