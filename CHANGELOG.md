@@ -4,6 +4,15 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.7
+
+- **Request bodies in Traffic — no proxy needed (Burp-style).** The Traffic list is fed by Chromium's request
+  interceptor, which can't see request bodies. Now, for **fetch / XHR** API calls, the full request body (a
+  POST's JSON, for example) is captured in-page and carried along when you **Send to Repeater / Intruder /
+  Comparer** or **Copy as code** — so you can replay an API request straight away without turning on the
+  intercepting proxy. The in-page capture that powers this is now **on by default** (toggle it in the **API &
+  WebSocket** tab). Full-page form submits (navigations) aren't fetch/XHR, so their bodies still need the proxy.
+
 ## v0.6.6
 
 - **Clearer help icons and buttons.** The help cards no longer use emoji — they now show a clean line-art help

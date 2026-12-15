@@ -135,7 +135,9 @@ DOCS: dict[str, dict] = {
             "Open <b>Traffic</b> and browse; each request appears as a row.",
             "Pick a site in the <b>Site</b> box, or click <b>Focus current site</b> to show only the open site.",
             "Type in <b>Filter URL / method…</b>, and tick <b>In-scope only</b> or <b>Hide static</b> to cut noise.",
-            "Right-click a row → <b>Send to Repeater</b>, <b>Send to Intruder</b> or <b>Send to Comparer</b>.",
+            "Right-click a row → <b>Send to Repeater</b>, <b>Send to Intruder</b> or <b>Send to Comparer</b>. "
+            "For <b>fetch / XHR</b> API calls the full request <b>body</b> (e.g. a POST's JSON) rides along "
+            "automatically — no proxy needed — so you can replay it straight away.",
             "Click <b>Intercept…</b> to hold page requests: with <b>Intercept is ON</b> ticked, edit a held "
             "request and click <b>Forward</b> or <b>Drop</b> (or <b>Forward all</b>).",
             "Click <b>Clear</b> to empty the log.",
@@ -147,6 +149,9 @@ DOCS: dict[str, dict] = {
             "<b>Copy URL</b> and <b>Open in new tab</b> are there too.",
             "Intercept here holds page loads only (links, typed URLs, forms). To hold XHR/API calls too, use "
             "<b>Intercept requests</b> in <b>Proxy</b>.",
+            "Request bodies come from the in-page <b>fetch/XHR capture</b> (on by default — toggle it in <b>API &amp; "
+            "WebSocket</b>). A <b>full-page form submit</b> (a navigation) isn't a fetch/XHR call, so its body only "
+            "shows with the intercepting <b>Proxy</b> on.",
         ],
         "safety": "Edited or forwarded requests go to the real site. " + _AUTH,
     },
@@ -196,11 +201,13 @@ DOCS: dict[str, dict] = {
     },
     "API & WebSocket": {
         "slug": "api-websocket",
-        "summary": "Opt-in, read-only capture of fetch/XHR calls (with request and response bodies) and WebSocket "
-                   "messages from the pages you browse, with no proxy needed.",
+        "summary": "Read-only capture of fetch/XHR calls (with request and response bodies) and WebSocket "
+                   "messages from the pages you browse, with no proxy needed. On by default — it also supplies the "
+                   "request bodies that <b>Traffic</b> sends to Repeater.",
         "needs": "",
         "steps": [
-            "Open <b>API &amp; WebSocket</b> and tick <b>Capture API &amp; WebSocket traffic</b>.",
+            "Capture is <b>on by default</b>; browse and API calls appear here (untick <b>Capture API &amp; "
+            "WebSocket traffic</b> to stop it).",
             "Use the site; API calls and WebSocket frames appear as rows. Select one to see its bodies.",
             "Type in <b>Filter by URL…</b> to narrow the list.",
             "Right-click an API call → <b>Send to Repeater</b> to replay or modify it.",

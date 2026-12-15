@@ -16,6 +16,25 @@ from ..linkguard import registered_domain
 from ..security import reqexport
 
 
+def match_body(method: str, url: str, flows, captures):
+    """Find the request body for a Traffic row (method, url) without re-sending it. Chromium's request
+    interceptor — which feeds the Traffic list — can't see request bodies, so we fill them in from two sources,
+    most-recent match first:
+      1. the intercepting proxy's flows (trusted MITM capture), if the proxy is on;
+      2. the in-page fetch/XHR capture hook (page-reported, needs no proxy) — this is what lets a plain POST's
+         JSON body reach Repeater the Burp way, with nothing switched on.
+    Returns (headers_override, body, source) where source is "proxy", "page", or "" (nothing found)."""
+    for fl in reversed(list(flows or [])):
+        if fl.get("method") == method and fl.get("url") == url:
+            rb = fl.get("req_body", b"")
+            body = rb.decode("utf-8", "replace") if isinstance(rb, (bytes, bytearray)) else str(rb or "")
+            return dict(fl.get("req_headers") or []), body, "proxy"
+    for rec in reversed(list(captures or [])):
+        if rec.get("method") == method and rec.get("url") == url:
+            return dict(rec.get("headers") or {}), rec.get("req", "") or "", "page"
+    return {}, "", ""
+
+
 # =================================================================== Traffic
 class TrafficModel(QAbstractTableModel):
     COLS = ["Time", "Method", "Type", "Host", "Path", "Scope"]
@@ -240,45 +259,40 @@ class TrafficTab(QWidget):
         m.exec(self.table.viewport().mapToGlobal(pos))
 
     def _copy_as(self, r, lang):
-        method, url, headers, body, from_proxy = self._full_request(r)
+        method, url, headers, body, source = self._full_request(r)
         req = {"method": method, "url": url, "headers": headers, "body": body}
         try:
             QGuiApplication.clipboard().setText(reqexport.to_code(req, lang))
         except ValueError as e:
             self.win.toast(str(e), 3000)
             return
-        self._body_hint(method, body, from_proxy)
+        self._body_hint(method, body, source)
         self.win.toast(f"Copied request as {lang}", 3000)
 
     def _full_request(self, r):
-        """Best-effort full request (method, url, headers dict, body). The Traffic list comes from Chromium's
-        request interceptor, which can't see request bodies and only some headers — so when the intercepting
-        proxy is on, pull the matching flow (full headers + body) from it. Returns (method, url, headers, body,
-        from_proxy)."""
+        """Best-effort full request (method, url, headers dict, body, source). The Traffic list comes from
+        Chromium's request interceptor, which can't see request bodies — so the body is filled in from the
+        intercepting proxy (if on) or the passive in-page fetch/XHR capture (no proxy needed). See match_body."""
         method, url = r["method"], r["url"]
         headers = dict(r.get("headers") or {})
-        body, from_proxy = "", False
+        flows = []
         try:
             from ..security import mitm
             if mitm.ACTIVE is not None:
-                for fl in reversed(mitm.ACTIVE.flows):   # most recent matching request wins
-                    if fl.get("method") == method and fl.get("url") == url:
-                        fh = dict(fl.get("req_headers") or [])
-                        if fh:
-                            headers = fh
-                        rb = fl.get("req_body", b"")
-                        body = rb.decode("utf-8", "replace") if isinstance(rb, (bytes, bytearray)) else str(rb or "")
-                        from_proxy = True
-                        break
+                flows = mitm.ACTIVE.flows
         except Exception:  # noqa: BLE001 - enrichment is best-effort
             pass
-        return method, url, headers, body, from_proxy
+        override, body, source = match_body(method, url, flows, getattr(self.win, "captures", None))
+        if override:
+            headers = override if source == "proxy" else {**headers, **override}
+        return method, url, headers, body, source
 
-    def _body_hint(self, method, body, from_proxy):
-        """Warn once when a body-bearing method is sent on without its body (proxy off / no matching flow)."""
-        if not from_proxy and not body and method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
-            self.win.toast("Request body isn't captured from the Traffic list — turn on the intercepting proxy "
-                           "(Proxy tab) to capture and replay full request bodies.", 6000)
+    def _body_hint(self, method, body, source):
+        """Hint once when a body-bearing request had no body to capture. fetch/XHR (API) calls are captured
+        automatically by the in-page hook; a full-page form submit (navigation) still needs the proxy."""
+        if not source and not body and method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
+            self.win.toast("No request body captured for this one. fetch/XHR API calls are captured automatically; "
+                           "a full-page form submit needs the intercepting proxy (Proxy tab).", 6000)
 
     def _send_to_comparer(self, r):
         method, url, headers, body, _ = self._full_request(r)
@@ -288,13 +302,13 @@ class TrafficTab(QWidget):
         self.win.security.show_tab("Tools")
 
     def _send_to_intruder(self, r):
-        method, url, headers, body, from_proxy = self._full_request(r)
+        method, url, headers, body, source = self._full_request(r)
         self.win.security.intruder.load_request(method, url, headers, body)
-        self._body_hint(method, body, from_proxy)
+        self._body_hint(method, body, source)
         self.win.security.show_tab("Intruder")
 
     def _send_to_repeater(self, r):
-        method, url, headers, body, from_proxy = self._full_request(r)
+        method, url, headers, body, source = self._full_request(r)
         self.win.security.tools_tab.load_request(method, url, headers, body)
-        self._body_hint(method, body, from_proxy)
+        self._body_hint(method, body, source)
         self.win.security.show_tab("Tools")

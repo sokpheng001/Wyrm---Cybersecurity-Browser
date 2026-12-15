@@ -184,10 +184,13 @@ screen for a big working view — press `Esc` or the button again to restore its
   exploited right now** panel is pulled above the list: the CVEs that are on CISA KEV or carry a high EPSS score,
   each labelled with *why* it's trending (confirmed exploited in the wild, used in ransomware, newly weaponised,
   or high exploit probability). It's computed live from those feeds — not a static list that goes stale.
-- **Traffic** — every request, filterable, with per-site focus; route the whole browser through an upstream proxy
-  (Settings → Network) — **SOCKS5** or HTTP, so a VPN/proxy provider's endpoint changes the IP and country a site
-  sees, or chain to **Burp/ZAP**. (Browser VPN/proxy *extensions* can't do this on Wyrm's engine — the `proxy`
-  extension API isn't available — so Wyrm warns you when you add one and points you here.)
+- **Traffic** — every request, filterable, with per-site focus. Right-click → **Send to Repeater / Intruder /
+  Comparer**, and for **fetch / XHR** API calls the full request **body** (a POST's JSON, say) comes along
+  automatically — captured in-page, **no proxy needed** — so you can replay it like Burp. (A full-page form
+  submit isn't fetch/XHR, so its body needs the intercepting Proxy.) You can also route the whole browser through
+  an upstream proxy (Settings → Network) — **SOCKS5** or HTTP, to change the IP/country a site sees, or chain to
+  **Burp/ZAP**. (Browser VPN/proxy *extensions* can't do this on Wyrm's engine — the `proxy` extension API isn't
+  available — so Wyrm warns you when you add one and points you here.)
 - **Site map** — host/path tree built from observed traffic.
 - **Recon** — subdomains (crt.sh with a Cert Spotter fallback), Wayback URLs, robots/sitemap/security.txt, and
   **ProjectDiscovery Chaos** (search public bug-bounty programs and load their published subdomains; no API key).

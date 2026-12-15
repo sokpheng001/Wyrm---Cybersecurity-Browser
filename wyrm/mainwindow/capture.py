@@ -25,7 +25,9 @@ class CaptureMixin:
             self.captures: list = []
 
     def capture_enabled(self) -> bool:
-        return self.settings.value("capture/enabled", False, type=bool)
+        # On by default: the fetch/XHR hook needs no proxy and gives Traffic/Repeater real request bodies for API
+        # calls (the Burp workflow). Passive and read-only; the user can turn it off in the API & WebSocket tab.
+        return self.settings.value("capture/enabled", True, type=bool)
 
     def set_capture_enabled(self, on: bool):
         self._init_capture()

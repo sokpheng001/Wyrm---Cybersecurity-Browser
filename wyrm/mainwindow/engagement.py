@@ -105,8 +105,8 @@ class EngagementMixin:
         install_background_play(prof, background_play_on(self.settings))   # YouTube keeps playing in the background
         if self.shields.enabled("antifp"):  # anti-fingerprinting (PriVaricator-style), runs in all frames
             inject("wyrm-antifp", FINGERPRINT_JS, subframes=True)
-        if self.settings.value("capture/enabled", False, type=bool):
-            inject("wyrm-capture", CAPTURE_JS, subframes=True)  # in-page API & WebSocket capture (opt-in)
+        if self.settings.value("capture/enabled", True, type=bool):
+            inject("wyrm-capture", CAPTURE_JS, subframes=True)  # in-page fetch/XHR+WS body capture (on by default)
         if not getattr(self, "tor", None):   # B2: postMessage listener count for passive page info (not in Tor)
             inject("wyrm-pagehook", PAGEHOOK_JS, subframes=True)
         geo_mode = self.settings.value("privacy/geo_mode", "", type=str)

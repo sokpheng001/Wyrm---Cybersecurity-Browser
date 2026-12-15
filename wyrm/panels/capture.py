@@ -28,9 +28,11 @@ class CaptureTab(QWidget):
         v = QVBoxLayout(self)
         intro = QLabel("<b>API &amp; WebSocket</b> — captures <b>fetch</b> / <b>XHR</b> calls (with request and "
                        "response bodies) and <b>WebSocket</b> frames from the pages you browse, no proxy needed. "
-                       "Top-level pages and static files aren't included (that needs a proxy). "
-                       "These rows are <b>page-reported</b>: the hook runs inside the page, so a hostile page "
-                       "can shape what it reports. Rows from the intercepting proxy are the trusted source.")
+                       "<b>On by default</b>, so a POST's JSON body is ready to <b>Send to Repeater</b> here or "
+                       "straight from the <b>Traffic</b> list. Top-level pages and static files aren't included "
+                       "(that needs a proxy). These rows are <b>page-reported</b>: the hook runs inside the page, "
+                       "so a hostile page can shape what it reports. Rows from the intercepting proxy are the "
+                       "trusted source.")
         intro.setWordWrap(True)
         v.addWidget(intro)
 
