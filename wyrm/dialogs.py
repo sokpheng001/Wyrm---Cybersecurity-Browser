@@ -41,7 +41,8 @@ class EngagementDialog(QDialog):
         scope_hint = QLabel("One wildcard covers a whole target: <b>*.example.com</b> puts <b>example.com</b> itself "
                             "<i>and</i> every subdomain (sub.example.com, a.b.example.com) in scope — no need to list "
                             "them. Also supported: a bare host, a CIDR (10.0.0.0/24), a middle wildcard "
-                            "(api-*.example.com), and <b>!</b> to exclude (!admin.example.com).")
+                            "(api-*.example.com), and <b>!</b> to exclude (!admin.example.com). You can put several "
+                            "on one line separated by commas or spaces, too.")
         scope_hint.setWordWrap(True)
         scope_hint.setStyleSheet("color: gray")
         f.addRow("", scope_hint)
@@ -62,7 +63,9 @@ class EngagementDialog(QDialog):
         v.addWidget(bb)
 
     def _accept(self):
-        scope = [s.strip() for s in self.scope.toPlainText().splitlines() if s.strip()]
+        from .security.store import scope_tokens
+        # split on newlines AND commas/spaces/semicolons so "*.a.com, *.b.com" becomes two real entries
+        scope = scope_tokens(self.scope.toPlainText().splitlines())
         if not self.name.text().strip() or not scope:
             QMessageBox.warning(self, "Engagement", "Give the engagement a name and at least one in-scope target.")
             return

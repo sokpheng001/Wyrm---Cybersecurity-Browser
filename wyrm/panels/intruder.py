@@ -10,8 +10,8 @@ from __future__ import annotations
 from html import escape
 from urllib.parse import urlparse
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QGuiApplication, QTextOption
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QTextCursor, QTextOption
 from PySide6.QtWidgets import QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QTreeWidget, QVBoxLayout, QWidget
 
 from .common import BodyHighlighter, RawRequestHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, split_request
@@ -33,7 +33,8 @@ class IntruderTab(QWidget):
         self._n = 0
         v = QVBoxLayout(self)
         intro = QLabel("Responsible <b>Intruder</b>: mark payload positions with <b>§</b>…<b>§</b> in the URL, "
-                       "headers or body. One payload per line is substituted at every mark. The backend enforces "
+                       "headers or body — select the text and click <b>Add §</b> (no need to type the symbol). "
+                       "One payload per line is substituted at every mark. The backend enforces "
                        "<b>in-scope-only</b> targets, a maximum request rate, and a hard request budget — there is "
                        "no unthrottled / credential-stuffing / brute-force mode.")
         intro.setWordWrap(True)
@@ -55,13 +56,30 @@ class IntruderTab(QWidget):
         self.body.setPlaceholderText("Request body — may contain §marks§")
         self._body_hl = BodyHighlighter(self.body, marks=True)       # colour JSON/XML/form payloads, mark §…§
         self.body.textChanged.connect(self._update_positions)
+        self._last_mark_editor = self.req   # which editor the § buttons act on when nothing is selected
         for _ed in (self.req, self.body):                            # soft-wrap long lines like Repeater
             _ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
             _ed.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+            _ed.installEventFilter(self)                             # track focus for the § buttons
         self.payloads = mono(QPlainTextEdit())
         self.payloads.setPlaceholderText("One payload per line")
         self.payloads.textChanged.connect(self._update_budget)
-        split.addWidget(_pane("Request", self.req))
+        def mark_tools(head):
+            addb = QPushButton("Add §")
+            addb.setObjectName("Segment")
+            addb.setFixedHeight(24)
+            addb.setToolTip("Mark a payload position: select text in the request or body and click to wrap it in "
+                            "§…§ (like Burp's 'Add §'). With nothing selected, drops a §FUZZ§ position at the cursor.")
+            addb.clicked.connect(self._wrap_mark)
+            head.addWidget(addb)
+            clearb = QPushButton("Clear §")
+            clearb.setObjectName("Segment")
+            clearb.setFixedHeight(24)
+            clearb.setToolTip("Remove every § payload marker from the request and body")
+            clearb.clicked.connect(self._clear_marks)
+            head.addWidget(clearb)
+
+        split.addWidget(_pane("Request", self.req, mark_tools))
         split.addWidget(_pane("Request body", self.body))
 
         def payload_tools(head):
@@ -214,6 +232,39 @@ class IntruderTab(QWidget):
         lines = [f"{k}: {v}" for k, v in headers.items() if k.lower() not in ("content-length", "host")]
         self.req.setPlainText(compose_request(method or "GET", url, "\n".join(lines)))
         self.body.setPlainText(body or "")
+
+    def eventFilter(self, obj, event):
+        """Remember which editor last had focus so the § buttons know where to drop a mark."""
+        if event.type() == QEvent.Type.FocusIn and obj in (self.req, self.body):
+            self._last_mark_editor = obj
+        return super().eventFilter(obj, event)
+
+    def _wrap_mark(self):
+        """Burp-style 'Add §': wrap the current selection (in whichever editor holds it) in §…§, or drop a
+        ready-made §FUZZ§ position at the cursor when nothing is selected."""
+        for ed in (self.req, self.body):
+            cur = ed.textCursor()
+            if cur.hasSelection():
+                cur.insertText(f"§{cur.selectedText()}§")
+                ed.setFocus()
+                self._update_positions()
+                return
+        ed = self._last_mark_editor or self.req
+        cur = ed.textCursor()
+        start = cur.position()
+        cur.insertText("§FUZZ§")
+        cur.setPosition(start + 1)                                   # select the "FUZZ" so it's easy to rename
+        cur.setPosition(start + 5, QTextCursor.MoveMode.KeepAnchor)
+        ed.setTextCursor(cur)
+        ed.setFocus()
+        self._update_positions()
+
+    def _clear_marks(self):
+        """Strip every § payload marker from the request and body editors."""
+        for ed in (self.req, self.body):
+            if "§" in ed.toPlainText():
+                ed.setPlainText(ed.toPlainText().replace("§", ""))
+        self._update_positions()
 
     def showEvent(self, e):
         super().showEvent(e)

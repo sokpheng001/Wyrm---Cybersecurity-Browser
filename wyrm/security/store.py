@@ -10,6 +10,7 @@ from __future__ import annotations
 import fnmatch
 import ipaddress
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -58,13 +59,33 @@ def _match(host: str, pattern: str) -> bool:
     return fnmatch.fnmatch(host, pattern)
 
 
+# A scope entry may bundle several targets on one line separated by commas, semicolons or spaces
+# (many tools accept that) — split them so "*.a.com, *.b.com" isn't treated as one broken pattern.
+_SCOPE_SEP = re.compile(r"[\s,;]+")
+
+
+def scope_tokens(scope) -> list[str]:
+    """Flatten scope entries into individual patterns. Accepts a list of lines or a single string;
+    splits each on commas / semicolons / whitespace so comma- or space-separated targets all work."""
+    if isinstance(scope, str):
+        scope = [scope]
+    out: list[str] = []
+    for entry in scope or []:
+        for tok in _SCOPE_SEP.split((entry or "").strip()):
+            if tok:
+                out.append(tok)
+    return out
+
+
 def host_in_scope(host: str, scope: list[str]) -> bool:
-    """Scope entries: example.com, *.example.com, 10.0.0.0/24, api-*.example.com; prefix ! to exclude."""
+    """Scope entries: example.com, *.example.com, 10.0.0.0/24, api-*.example.com; prefix ! to exclude.
+    Several entries may share one line (comma/space/semicolon separated)."""
     host = (host or "").lower().strip(".")
     if not host:
         return False
-    excluded = any(_match(host, p[1:]) for p in scope if p.strip().startswith("!"))
-    included = any(_match(host, p) for p in scope if p.strip() and not p.strip().startswith("!"))
+    tokens = scope_tokens(scope)
+    excluded = any(_match(host, p[1:]) for p in tokens if p.startswith("!"))
+    included = any(_match(host, p) for p in tokens if not p.startswith("!"))
     return included and not excluded
 
 
@@ -94,7 +115,8 @@ class Store:
         return self._eng(r) if r else None
 
     def save_engagement(self, e: Engagement) -> Engagement:
-        scope = json.dumps([s.strip() for s in e.scope if s.strip()])
+        e.scope = scope_tokens(e.scope)   # split any comma/space-separated lines into clean single patterns
+        scope = json.dumps(e.scope)
         if e.id:
             self.db.execute("UPDATE engagements SET name=?, scope=?, block=?, notes=? WHERE id=?",
                             (e.name, scope, int(e.block_out_of_scope), e.notes, e.id))

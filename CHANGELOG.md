@@ -4,6 +4,18 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.13
+
+- **Scope fix: several targets on one line now work.** If you typed scope entries separated by commas or spaces
+  (e.g. `*.example.com, *.test.com`) — as many tools accept — Wyrm was treating the whole line as one broken
+  pattern, so an in-scope host like `sub.example.com` was wrongly rejected as "not in scope" in Intruder,
+  Repeater and the scope badge. Entries now split on commas, spaces and semicolons, and this also repairs scopes
+  you already saved. One entry per line still works exactly as before.
+- **Click to mark payload positions in Intruder (no more hunting for the § symbol).** Above the request there are
+  now **Add §** and **Clear §** buttons: select the text you want to fuzz and click **Add §** to wrap it in
+  `§…§`, just like Burp's "Add §" (with nothing selected it drops a ready-made `§FUZZ§` at the cursor).
+  **Clear §** removes every marker.
+
 ## v0.6.12
 
 - **Hover tooltips on every action button.** Point at any button in Repeater, Intruder, the Session/auth panel,

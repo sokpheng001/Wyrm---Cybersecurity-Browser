@@ -609,8 +609,9 @@ DOCS: dict[str, dict] = {
             "type it yourself in the raw <b>Request</b> editor — the first line is the method and URL "
             "(<code>POST https://target/api</code>) with the headers below it, Burp-style; the body is the pane "
             "underneath.",
-            "Wrap each position to fuzz in <b>§</b> marks, e.g. <code>https://target/search?q=§FUZZ§</code> — each "
-            "mark is highlighted in amber in the editor so you can see your positions at a glance.",
+            "Wrap each position to fuzz in <b>§</b> marks, e.g. <code>https://target/search?q=§FUZZ§</code> — the "
+            "easiest way is to <b>select the text and click Add §</b> above the request (no need to type the symbol); "
+            "<b>Clear §</b> removes them all. Each mark is highlighted in amber so you can see your positions at a glance.",
             "Enter payloads one per line, or use <b>Load from file…</b>, or <b>Add ▾</b> for a built-in set "
             "or <b>Numbers…</b>.",
             "Set the <b>Rate</b> (req/s) and <b>Max requests</b>.",

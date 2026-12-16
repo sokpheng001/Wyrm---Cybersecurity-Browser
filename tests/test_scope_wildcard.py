@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from wyrm.security.store import host_in_scope
+from wyrm.security.store import host_in_scope, scope_tokens
 
 
 def test_wildcard_covers_apex_and_all_subdomains():
@@ -38,3 +38,21 @@ def test_exclusion_overrides_wildcard():
 def test_middle_wildcard():
     assert host_in_scope("api-2.domain.com", ["api-*.domain.com"])
     assert not host_in_scope("web.domain.com", ["api-*.domain.com"])
+
+
+def test_several_targets_on_one_line():
+    """A user who types scope entries separated by commas/spaces/semicolons (like other tools accept) must still
+    match — the whole line used to become one broken pattern that matched nothing."""
+    assert host_in_scope("sub.example.com", ["*.example.com, *.test.com"])
+    assert host_in_scope("api.test.com", ["*.example.com, *.test.com"])
+    assert host_in_scope("api.test.com", ["*.example.com *.test.com"])        # spaces
+    assert host_in_scope("api.test.com", ["*.example.com;*.test.com"])        # semicolons
+    # exclusion still wins when bundled on one line
+    assert not host_in_scope("admin.example.com", ["*.example.com, !admin.example.com"])
+    assert host_in_scope("app.example.com", ["*.example.com, !admin.example.com"])
+
+
+def test_scope_tokens_splits_and_keeps_cidr():
+    assert scope_tokens(["*.a.com, *.b.com"]) == ["*.a.com", "*.b.com"]
+    assert scope_tokens(["10.0.0.0/24"]) == ["10.0.0.0/24"]          # CIDR slash is not a separator
+    assert scope_tokens("*.a.com *.b.com") == ["*.a.com", "*.b.com"]  # accepts a bare string too
