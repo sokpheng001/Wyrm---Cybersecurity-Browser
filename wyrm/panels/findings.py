@@ -35,6 +35,7 @@ class FindingsTab(QWidget):
         self.tree.setRootIsDecorated(False)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tree.itemDoubleClicked.connect(lambda *_: self._edit())
+        self.tree.itemSelectionChanged.connect(self._sync_buttons)   # grey out actions that can't act right now
         v.addWidget(self.tree, 1)
         # A flow layout so this cluster of actions wraps neatly to the next line on a narrow panel instead of
         # overflowing or forcing the panel wider — the primary action stays first, destructive/export read by colour.
@@ -57,12 +58,23 @@ class FindingsTab(QWidget):
         v.addLayout(row)
         self.refresh()
 
+    def _sync_buttons(self):
+        """Enable each action only when it can actually do something, so no button silently no-ops:
+        Add needs an engagement; Edit / Delete / Explain need a finding selected; Export needs at least one
+        finding to put in the report. Called after every refresh and whenever the selection changes."""
+        eng = self.win.engagement
+        has_rows = bool(eng) and self.tree.topLevelItemCount() > 0
+        has_sel = self.tree.currentItem() is not None
+        self.b_add.setEnabled(bool(eng))
+        self.b_export.setEnabled(has_rows)   # nothing to export with no findings
+        for b in (self.b_edit, self.b_del, self.b_ai):
+            b.setEnabled(has_sel)            # act on the selected finding only
+
     def refresh(self):
         eng = self.win.engagement
         self.tree.clear()
-        for b in (self.b_add, self.b_edit, self.b_del, self.b_ai, self.b_export):
-            b.setEnabled(bool(eng))
         if not eng:
+            self._sync_buttons()
             self.header.setText("<span style='color:gray'>Select or create an engagement (toolbar) to record "
                                 "findings and export a report.</span>")
             return
@@ -78,6 +90,7 @@ class FindingsTab(QWidget):
             if f.get("screenshot"):
                 it.setToolTip(1, "Has screenshot")
             self.tree.addTopLevelItem(it)
+        self._sync_buttons()   # list rebuilt (selection cleared): re-evaluate which actions are usable
 
     def _selected(self):
         it = self.tree.currentItem()

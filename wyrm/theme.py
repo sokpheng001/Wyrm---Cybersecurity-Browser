@@ -508,6 +508,27 @@ class _RoundedWindow(QObject):
         return False
 
 
+class _RoundMask(QObject):
+    """Clips a translucent pop-up (a QMenu, whose stylesheet rounds it with border-radius: $r_pop) to that same
+    rounded rectangle, so the square top-level window behind it can't show at the corners — the dark square behind
+    the rounded menu users were still seeing. Mask only: it never paints over the menu's own stylesheet background
+    or items, and is kept in step with the menu's size on Show/Resize."""
+
+    _R = 6   # matches QMenu's border-radius ($r_pop on rounded-popup platforms)
+
+    def eventFilter(self, w, ev):
+        try:
+            if ev.type() in (QEvent.Type.Resize, QEvent.Type.Show) and w.width() > 0 and w.height() > 0:
+                from PySide6.QtCore import QRectF
+                from PySide6.QtGui import QPainterPath, QRegion
+                path = QPainterPath()
+                path.addRoundedRect(QRectF(0, 0, w.width(), w.height()), self._R, self._R)
+                w.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        except Exception:  # noqa: BLE001 - never let an error escape into Qt
+            pass
+        return False
+
+
 class AppStyle(QProxyStyle):
     """Fusion everywhere (same look on every OS); every clickable control (buttons, checkboxes, tabs, dropdowns)
     gets the pointing-hand cursor, and dropdown lists a visible scrollbar. Done in polish(), which Qt calls once per widget; an app-wide event filter is NOT safe here
@@ -517,6 +538,7 @@ class AppStyle(QProxyStyle):
         super().__init__("Fusion")
 
     _menu_filter = None
+    _menu_mask = None
     _round_filter = None
 
     def polish(self, *args):
@@ -548,6 +570,11 @@ class AppStyle(QProxyStyle):
             try:
                 w.removeEventFilter(AppStyle._menu_filter)
                 w.installEventFilter(AppStyle._menu_filter)
+                if ROUNDED_POPUPS:   # clip the (translucent) menu to its rounded shape so no square shows behind it
+                    if AppStyle._menu_mask is None or not shiboken6.isValid(AppStyle._menu_mask):
+                        AppStyle._menu_mask = _RoundMask()
+                    w.removeEventFilter(AppStyle._menu_mask)
+                    w.installEventFilter(AppStyle._menu_mask)
             except RuntimeError:  # the menu itself is being destroyed
                 pass
         if isinstance(w, QComboBox):

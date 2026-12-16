@@ -331,33 +331,84 @@ class RawRequestHighlighter:
 
 
 class ResponseHighlighter:
-    """Colours a raw HTTP response in an editable pane: the status line (tinted by its status class) and each
-    'Header-Name: value' (name tinted); body lines are left plain. Kept fully editable, so it works on the
-    Proxy's response box whether or not a held response is being edited."""
+    """Colours a raw HTTP response in an editable pane with full structure: the status line (tinted by its status
+    class), each 'Header-Name: value' (name tinted), and — after the blank line that separates headers from body —
+    the body itself (JSON keys/strings/numbers, XML/HTML tags, or form-urlencoded keys). Block-state driven so it
+    stays fast and fully editable; used by the Proxy response box and the Intruder result response pane."""
 
     _HDR = re.compile(r"^([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*:")
     _STATUS = re.compile(r"\b([1-5]\d{2})\b")
+    _TOK = re.compile(r'"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]')
+    _TAG = re.compile(r'</?[A-Za-z][^>]*>')
+    _FORM = re.compile(r'(?:^|&)([^=&\s]+)=')
+    # block states carried from one line to the next: in the header section, past the blank separator, or inside a
+    # body of a known shape (so every body line is coloured the same way without re-sniffing the type each time).
+    _HEADERS, _PENDING, _JSON, _XML, _FORMB, _GEN = 0, 10, 1, 2, 3, 4
 
     def __new__(cls, editor):
         from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 
-        NAME = QTextCharFormat()
-        NAME.setForeground(QColor(_HL["pun"]))
-        NAME.setFontWeight(600)
-        hdr, stat = cls._HDR, cls._STATUS
+        def fmt(color, bold=False):
+            f = QTextCharFormat()
+            f.setForeground(QColor(color))
+            if bold:
+                f.setFontWeight(600)
+            return f
+
+        NAME = fmt(_HL["pun"], True)
+        KEY, STR, NUM = fmt(_HL["key"], True), fmt(_HL["str"]), fmt(_HL["num"])
+        KW, PUN, TAG = fmt(_HL["kw"]), fmt(_HL["pun"]), fmt(_HL["tag"], True)
+        hdr, stat, tok, tag, form = cls._HDR, cls._STATUS, cls._TOK, cls._TAG, cls._FORM
+        HEADERS, PENDING, JSON, XML, FORMB, GEN = cls._HEADERS, cls._PENDING, cls._JSON, cls._XML, cls._FORMB, cls._GEN
 
         class _Impl(QSyntaxHighlighter):
             def highlightBlock(self, text):
+                prev = self.previousBlockState()
                 if self.currentBlock().blockNumber() == 0:   # the status line: HTTP/1.1 200 OK (or "HTTP 200")
                     m = stat.search(text)
                     f = QTextCharFormat()
                     f.setForeground(QColor(status_color(m.group(1)) if m else _GREY))
                     f.setFontWeight(700)
                     self.setFormat(0, len(text), f)
-                else:                                        # Header-Name: value (body lines won't match)
-                    m = hdr.match(text)
-                    if m:
-                        self.setFormat(0, m.end(1), NAME)
+                    self.setCurrentBlockState(HEADERS)
+                    return
+                if prev in (-1, HEADERS):                     # still in the header section
+                    if text.strip() == "":
+                        self.setCurrentBlockState(PENDING)    # blank line → body begins on the next non-blank line
+                    else:
+                        m = hdr.match(text)
+                        if m:
+                            self.setFormat(0, m.end(1), NAME)
+                        self.setCurrentBlockState(HEADERS)
+                    return
+                # body region: decide the body's shape once (on its first line), then carry it on every line
+                if prev == PENDING:
+                    if text.strip() == "":
+                        self.setCurrentBlockState(PENDING)
+                        return
+                    head = text.lstrip()[:1]
+                    btype = JSON if head in "{[" else XML if head == "<" else (FORMB if "=" in text else GEN)
+                else:
+                    btype = prev
+                self.setCurrentBlockState(btype)
+                if btype == JSON:
+                    for m in tok.finditer(text):
+                        t, s, e = m.group(0), m.start(), m.end()
+                        if t[0] == '"':
+                            self.setFormat(s, e - s, KEY if text[e:].lstrip().startswith(":") else STR)
+                        elif t[0] in "tfn":
+                            self.setFormat(s, e - s, KW)
+                        elif t[0] == "-" or t[0].isdigit():
+                            self.setFormat(s, e - s, NUM)
+                        else:
+                            self.setFormat(s, e - s, PUN)
+                elif btype == XML:
+                    for m in tag.finditer(text):
+                        self.setFormat(m.start(), m.end() - m.start(), TAG)
+                elif btype == FORMB:
+                    for m in form.finditer(text):
+                        self.setFormat(m.start(1), m.end(1) - m.start(1), KEY)
+                # GEN: plain text body — left uncoloured
         return _Impl(editor.document())
 
 

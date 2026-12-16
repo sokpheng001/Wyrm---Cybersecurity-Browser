@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QGuiApplication, QTextCursor, QTextOption
 from PySide6.QtWidgets import QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QTreeWidget, QVBoxLayout, QWidget
 
-from .common import BodyHighlighter, RawRequestHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, split_request
+from .common import BodyHighlighter, RawRequestHighlighter, ResponseHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, split_request
 from ..security import fuzzer, tools
 
 
@@ -201,7 +201,7 @@ class IntruderTab(QWidget):
         self.detail_resp.setReadOnly(True)
         self.detail_resp.setObjectName("ResultPaneR")  # rounds only its right corners; the splitter handle is the divider
         self.detail_resp.setPlaceholderText("…and the response it returned (status, headers and body).")
-        self._detail_resp_hl = BodyHighlighter(self.detail_resp)
+        self._detail_resp_hl = ResponseHighlighter(self.detail_resp)   # colour the status line, headers AND body
         for _d in (self.detail_req, self.detail_resp):
             _d.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
             _d.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
