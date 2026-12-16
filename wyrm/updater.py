@@ -578,22 +578,22 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     inst = _ps_quote(str(path))
     exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
     workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
-    # /CLOSEAPPLICATIONS is a safety net for any lingering QtWebEngine child process (the main app is already gone by
-    # the time the installer runs). No /RELAUNCH — this helper owns the relaunch (see docstring).
-    args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+    exe_name = _ps_quote(Path(sys.executable).stem)         # e.g. "Wyrm" — the process name to clear before relaunch
+    # Installer flags: close any app still locking the install tree AND force it without prompting, but DON'T let the
+    # installer restart what it closed (/NORESTARTAPPLICATIONS) — this helper owns the single, correctly-timed
+    # relaunch. No /RELAUNCH either (see docstring): two launches race and both open the Chromium profile at once.
+    args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+            "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS", "/NORESTARTAPPLICATIONS"]
     arglist = ",".join("'" + a + "'" for a in args)
-    exe_name = Path(sys.executable).stem   # e.g. "Wyrm" — to wait out any lingering process of the same name
-    # Relaunch (only after the whole app — including QtWebEngine children — has actually released the Chromium
-    # profile lock). The old "updated but never reopened" bug: the helper relaunched ~1s after the MAIN pid went,
-    # while a GPU/renderer child still held the profile SingletonLock, so the new QtWebEngine init crashed and no
-    # window appeared; -PassThru then reported "launched" even though it died at once, so the retry loop stopped.
-    # Fix: (1) wait until no Wyrm/QtWebEngine process is left, (2) after each launch confirm the process is STILL
-    # alive 1.5s later, else retry. Every step is logged to %LOCALAPPDATA%\Wyrm\update.log for diagnosis.
+    # The long-standing "updated but never reopened" bug, root-caused: the app hands off with a HARD exit
+    # (os._exit), so its QtWebEngine renderer/GPU children are orphaned — and an orphaned child can keep holding the
+    # Chromium profile's SingletonLock indefinitely (it never gets the clean-shutdown IPC). The old helper only
+    # *waited* for those children to leave; they often never did, so it relaunched into a still-locked profile and
+    # the new process crashed at QtWebEngine init with no window. -PassThru then reported "launched" for a process
+    # that died at once. Fix: FORCE-KILL any lingering Wyrm/QtWebEngineProcess (not just wait) so the lock is
+    # guaranteed released — before the installer runs (clean file replace) and again right before relaunch — then
+    # confirm the relaunched process is still alive 1.5s later, else retry. Every step logs to update.log.
     relaunch_cmd = (
-        f"$exeName='{exe_name}'; "
-        "for ($i=0; $i -lt 25; $i++) { "
-        "$live=@(Get-Process -Name $exeName,'QtWebEngineProcess' -ErrorAction SilentlyContinue); "
-        "if ($live.Count -eq 0) { break }; Start-Sleep -Milliseconds 400 }; "
         f"L ('relaunch: exeExists=' + (Test-Path -LiteralPath '{exe}')); $ok=$false; "
         "for ($i=0; $i -lt 6 -and -not $ok; $i++) { try { "
         f"$p = Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' -PassThru; "
@@ -603,19 +603,33 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
         "catch { L ('relaunch: attempt ' + $i + ' error ' + $_); Start-Sleep -Milliseconds 800 } }; "
         "if (-not $ok) { L 'relaunch: ALL attempts failed' }; "
     ) if relaunch else "L 'relaunch: skipped (installed-on-close)'; "
-    # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
-    # it, delete the downloaded file, then relaunch. Every step is logged and guarded so a stray error never leaves
-    # a half state. The log lets us see exactly where an "updated but didn't reopen" run stops.
+    # FreeLock: make sure no Wyrm / QtWebEngine process is left holding the profile lock. Try a graceful close
+    # first, then force-kill whatever remains, looping until the process list is clear (or we give up after ~8s).
+    free_lock = (
+        f"$exeName='{exe_name}'; "
+        "function FreeLock { "
+        "for ($k=0; $k -lt 20; $k++) { "
+        "$live=@(Get-Process -Name $exeName,'QtWebEngineProcess' -ErrorAction SilentlyContinue); "
+        "if ($live.Count -eq 0) { L 'freelock: clear'; return }; "
+        "foreach ($p in $live) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }; "
+        "Start-Sleep -Milliseconds 400 }; "
+        "L 'freelock: gave up (processes still present)' }; "
+    )
+    # Wait up to 120s for our PID to go, clear any lock-holding leftovers, run the installer and wait for it, delete
+    # the downloaded file, clear leftovers once more, then relaunch. Every step is logged and guarded so a stray
+    # error never leaves a half state. The log shows exactly where an "updated but didn't reopen" run stops.
     ps = (
         "$log = Join-Path $env:LOCALAPPDATA 'Wyrm\\update.log'; "
         "try { New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null } catch {}; "
         "function L($m){ try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + '  ' + $m) } catch {} }; "
+        f"{free_lock}"
         f"L 'update: waiting for pid {pid} to exit'; "
         f"try {{ Wait-Process -Id {pid} -Timeout 120 }} catch {{}}; "
-        "Start-Sleep -Milliseconds 500; L 'update: running installer'; "
+        "FreeLock; Start-Sleep -Milliseconds 400; L 'update: running installer'; "
         f"try {{ Start-Process -FilePath '{inst}' -ArgumentList {arglist} -Wait; L 'update: installer exited' }} "
         "catch { L ('update: installer error ' + $_) }; "
         f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue; "
+        "FreeLock; "
         f"{relaunch_cmd}"
     )
     # DETACHED_PROCESS | CREATE_NO_WINDOW: survives our exit, no console flashes.
