@@ -582,22 +582,39 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     # the time the installer runs). No /RELAUNCH — this helper owns the relaunch (see docstring).
     args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
     arglist = ",".join("'" + a + "'" for a in args)
-    # Relaunch at the user's integrity once the installer has fully exited (files in place). Retry a few times in
-    # case the freshly written exe is momentarily locked (AV scan / file-handle release): -PassThru tells a real
-    # launch from a thrown error WITHOUT a process-name probe (that 'is Wyrm already running?' probe was the old
-    # "updated but never reopened" bug — a lingering/renamed process made it skip the relaunch). A detached child
-    # survives this helper exiting.
+    exe_name = Path(sys.executable).stem   # e.g. "Wyrm" — to wait out any lingering process of the same name
+    # Relaunch (only after the whole app — including QtWebEngine children — has actually released the Chromium
+    # profile lock). The old "updated but never reopened" bug: the helper relaunched ~1s after the MAIN pid went,
+    # while a GPU/renderer child still held the profile SingletonLock, so the new QtWebEngine init crashed and no
+    # window appeared; -PassThru then reported "launched" even though it died at once, so the retry loop stopped.
+    # Fix: (1) wait until no Wyrm/QtWebEngine process is left, (2) after each launch confirm the process is STILL
+    # alive 1.5s later, else retry. Every step is logged to %LOCALAPPDATA%\Wyrm\update.log for diagnosis.
     relaunch_cmd = (
-        "Start-Sleep -Milliseconds 1000; $p=$null; "
-        f"for ($i=0; $i -lt 4 -and -not $p; $i++) {{ try {{ $p = Start-Process -FilePath '{exe}' "
-        f"-WorkingDirectory '{workdir}' -PassThru }} catch {{ Start-Sleep -Milliseconds 800 }} }}; "
-    ) if relaunch else ""
+        f"$exeName='{exe_name}'; "
+        "for ($i=0; $i -lt 25; $i++) { "
+        "$live=@(Get-Process -Name $exeName,'QtWebEngineProcess' -ErrorAction SilentlyContinue); "
+        "if ($live.Count -eq 0) { break }; Start-Sleep -Milliseconds 400 }; "
+        f"L ('relaunch: exeExists=' + (Test-Path -LiteralPath '{exe}')); $ok=$false; "
+        "for ($i=0; $i -lt 6 -and -not $ok; $i++) { try { "
+        f"$p = Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' -PassThru; "
+        "Start-Sleep -Milliseconds 1500; "
+        "if ($p -and -not $p.HasExited) { $ok=$true; L 'relaunch: started and alive' } "
+        "else { L ('relaunch: attempt ' + $i + ' exited early') } } "
+        "catch { L ('relaunch: attempt ' + $i + ' error ' + $_); Start-Sleep -Milliseconds 800 } }; "
+        "if (-not $ok) { L 'relaunch: ALL attempts failed' }; "
+    ) if relaunch else "L 'relaunch: skipped (installed-on-close)'; "
     # Wait up to 120s for our PID to go, pause briefly for file handles to release, run the installer and wait for
-    # it, delete the downloaded file, then relaunch. Every step is guarded so a stray error never leaves a half state.
+    # it, delete the downloaded file, then relaunch. Every step is logged and guarded so a stray error never leaves
+    # a half state. The log lets us see exactly where an "updated but didn't reopen" run stops.
     ps = (
+        "$log = Join-Path $env:LOCALAPPDATA 'Wyrm\\update.log'; "
+        "try { New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null } catch {}; "
+        "function L($m){ try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + '  ' + $m) } catch {} }; "
+        f"L 'update: waiting for pid {pid} to exit'; "
         f"try {{ Wait-Process -Id {pid} -Timeout 120 }} catch {{}}; "
-        "Start-Sleep -Milliseconds 500; "
-        f"try {{ Start-Process -FilePath '{inst}' -ArgumentList {arglist} -Wait }} catch {{}}; "
+        "Start-Sleep -Milliseconds 500; L 'update: running installer'; "
+        f"try {{ Start-Process -FilePath '{inst}' -ArgumentList {arglist} -Wait; L 'update: installer exited' }} "
+        "catch { L ('update: installer error ' + $_) }; "
         f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue; "
         f"{relaunch_cmd}"
     )
