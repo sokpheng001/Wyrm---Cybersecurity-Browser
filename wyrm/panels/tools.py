@@ -21,21 +21,6 @@ from ..security import reqexport, tools
 from ..widgets import SkeletonOverlay, WrapRow
 
 
-def _accent_button(text: str, color: str, hover: str) -> QPushButton:
-    """A filled, colour-coded action button — used to tell the Repeater request actions apart at a glance
-    (e.g. amber Active scan, purple Race ×20). White label on the role colour, darker on hover. The padding /
-    radius / min-height mirror the themed default button (theme.py) so it sits at the SAME full height as Send
-    and Copy as, just in its own colour."""
-    b = QPushButton(text)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(
-        f"QPushButton{{background:{color};color:#ffffff;border:none;border-radius:6px;"
-        "padding:9px 18px;min-height:15px;font-weight:600;}"
-        f"QPushButton:hover{{background:{hover};}}"
-        f"QPushButton:disabled{{background:#c6c6c6;color:#ffffff;}}")
-    return b
-
-
 class _Cancelled(Exception):
     """Raised inside an exploit oracle when the user presses Stop, to unwind the extraction loop."""
 
@@ -121,10 +106,12 @@ class ToolsTab(QWidget):
         v.addWidget(self.tr_in, 1)
         row = QHBoxLayout()
         b_load = QPushButton("Load last Repeater request")
+        b_load.setToolTip("Copy the request currently open in the Repeater into the box above")
         b_load.clicked.connect(lambda: self.tr_in.setPlainText(
             (lambda m, u, h, b: f"{m} {u}\n{h}\n\n{b}")(*self._r_live())))
         self.tr_go = QPushButton("Analyze (non-destructive)")
         self.tr_go.setObjectName("Primary")
+        self.tr_go.setToolTip("Ask the configured AI model to triage this input — reads only, sends no requests")
         self.tr_go.clicked.connect(self._do_triage)
         row.addWidget(b_load)
         row.addStretch(1)
@@ -201,6 +188,7 @@ class ToolsTab(QWidget):
         self.exp_mode.currentIndexChanged.connect(lambda i: self.exp_stack.setCurrentIndex(i))
         top.addWidget(self.exp_mode)
         use = QPushButton("Use current page")
+        use.setToolTip("Fill the URL below from the page open in the active browser tab")
         use.clicked.connect(self._exp_use_current)
         top.addWidget(use)
         top.addStretch(1)
@@ -234,12 +222,15 @@ class ToolsTab(QWidget):
         run = QHBoxLayout()
         self.exp_run = QPushButton("Run proof")
         self.exp_run.setObjectName("Primary")
+        self.exp_run.setToolTip("Send the benign proof-of-impact probes against the §-marked point (scope-gated)")
         self.exp_run.clicked.connect(self._exp_run)
         self.exp_stop = QPushButton("Stop")
         self.exp_stop.setEnabled(False)
+        self.exp_stop.setToolTip("Stop the running proof")
         self.exp_stop.clicked.connect(lambda: setattr(self, "_exp_cancel", True))
         self.exp_add = QPushButton("Add to findings")
         self.exp_add.setEnabled(False)
+        self.exp_add.setToolTip("Record this proven result as a finding in the report")
         self.exp_add.clicked.connect(self._exp_add_finding)
         run.addWidget(self.exp_run)
         run.addWidget(self.exp_stop)
@@ -474,6 +465,7 @@ class ToolsTab(QWidget):
         row = QHBoxLayout()
         b = QPushButton("Compare")
         b.setObjectName("Primary")
+        b.setToolTip("Diff the two sides and highlight what changed")
         b.clicked.connect(self._do_compare)
         row.addWidget(b)
         row.addWidget(QLabel("View"))
@@ -539,6 +531,7 @@ class ToolsTab(QWidget):
         v.addWidget(self.seq_in, 1)
         b = QPushButton("Analyze randomness")
         b.setObjectName("Primary")
+        b.setToolTip("Estimate the entropy / predictability of the pasted tokens")
         b.clicked.connect(self._do_sequence)
         v.addWidget(b)
         self.seq_out = QTextBrowser()
@@ -570,8 +563,12 @@ class ToolsTab(QWidget):
         self.d_op = QComboBox()
         self.d_op.addItems(list(tools.TRANSFORMS))
         row.addWidget(self.d_op, 1)
+        d_tips = {"Apply": "Run the selected transform on the input",
+                  "Smart decode": "Auto-detect and peel back layers of encoding (base64, URL, hex…)",
+                  "↑ Use output": "Move the output back up into the input to chain another transform"}
         for label, fn in (("Apply", self._apply), ("Smart decode", self._smart), ("↑ Use output", self._swap)):
             b = QPushButton(label)
+            b.setToolTip(d_tips[label])
             b.clicked.connect(fn)
             row.addWidget(b)
         v.addLayout(row)
@@ -617,10 +614,13 @@ class ToolsTab(QWidget):
         v.addWidget(self.j_pub)
         brow = QHBoxLayout()
         self.j_crack = QPushButton("Crack HS secret")
+        self.j_crack.setToolTip("Try to recover the HMAC signing secret from a wordlist (offline)")
         self.j_crack.clicked.connect(self._jwt_crack)
         self.j_none = QPushButton("Forge alg:none")
+        self.j_none.setToolTip("Re-issue this token with alg:none (no signature) to test if the server accepts it")
         self.j_none.clicked.connect(self._jwt_forge_none)
         self.j_confusion = QPushButton("Forge RS→HS (alg-confusion)")
+        self.j_confusion.setToolTip("Re-sign the token as HS256 using the server's public key — tests the RS→HS algorithm-confusion flaw")
         self.j_confusion.clicked.connect(self._jwt_forge_confusion)
         brow.addWidget(self.j_crack)
         brow.addWidget(self.j_none)
@@ -782,6 +782,7 @@ class ToolsTab(QWidget):
         row.setSpacing(8)
         self.r_send = QPushButton("Send")
         self.r_send.setObjectName("Primary")
+        self.r_send.setToolTip("Send this request and show the response below")
         self.r_send.clicked.connect(self._send)
         row.addWidget(self.r_send)
         r_paste = QPushButton("Paste raw")
@@ -826,12 +827,15 @@ class ToolsTab(QWidget):
         self.r_seg = {}
 
         def resp_toggle(head):
+            tips = {"raw": "Show the raw response text (headers and body)",
+                    "preview": "Render the response body as a page (JavaScript off — safe)"}
             for key, label in (("raw", "Raw"), ("preview", "Preview")):
                 b = QPushButton(label)
                 b.setObjectName("Segment")
                 b.setCheckable(True)
                 b.setFixedHeight(24)
                 b.setMaximumWidth(80)
+                b.setToolTip(tips[key])
                 b.clicked.connect(lambda _c, k=key: self._resp_view(k))
                 head.addWidget(b)
                 self.r_seg[key] = b
@@ -856,19 +860,23 @@ class ToolsTab(QWidget):
         self.r_follow = QCheckBox("Follow redirects")
         row2.addWidget(self.r_follow)
         row2.addStretch(1)
-        # Colour-code the request actions so they read at a glance (and sit at full button height, not cramped):
-        #   Active scan — amber  (#f1620e): an active/offensive audit of this request
-        #   Race ×20    — purple (#8a3ffc): a burst/race-condition attack
-        #   Copy as     — neutral slate: a non-attack utility, kept calm so the two attack actions stand out
-        scan = _accent_button("Active scan", "#f1620e", "#d4540b")
+        # Group the three request actions in one container so they stay TOGETHER and wrap as a single unit when the
+        # panel is narrow (the panel auto-wraps wide rows via make_rows_wrap; its own QHBoxLayout isn't re-wrapped
+        # because its parent is this QWidget, not a box layout — so the three never split across lines).
+        actions = QWidget()
+        arow = QHBoxLayout(actions)
+        arow.setContentsMargins(0, 0, 0, 0)
+        arow.setSpacing(10)
+        # Plain buttons in the app's normal colour — same as every other action button, at the standard height.
+        scan = QPushButton("Active scan")
         scan.setToolTip("Audit this request for XSS / SQLi / SSTI / traversal / open redirect / CRLF (in-scope only)")
         scan.clicked.connect(lambda: self._r_active_scan())
-        row2.addWidget(scan)
-        self.r_race = _accent_button("Race ×20", "#8a3ffc", "#7322e8")
+        arow.addWidget(scan)
+        self.r_race = QPushButton("Race ×20")
         self.r_race.setToolTip("Fire 20 copies of this request at once to test for a race condition (TOCTOU) — "
                                "e.g. redeeming a single-use coupon twice. In-scope targets only.")
         self.r_race.clicked.connect(self._r_race)
-        row2.addWidget(self.r_race)
+        arow.addWidget(self.r_race)
         # A themed QPushButton (not a bare QToolButton) so it matches the other buttons and gets a clean chevron
         # drop-down arrow (QPushButton::menu-indicator in the theme) instead of the platform's default triangle.
         copy = QPushButton("Copy as")
@@ -877,7 +885,24 @@ class ToolsTab(QWidget):
         for lang in reqexport.LANGS:
             cmenu.addAction(lang, lambda l=lang: self._r_copy_as(l))
         copy.setMenu(cmenu)
-        row2.addWidget(copy)
+        # The themed chevron is drawn in the text colour (dark on a light theme), which disappears on this dark
+        # button. Give Copy as its own WHITE chevron so the drop-down arrow is clearly visible.
+        try:
+            from pathlib import Path
+            ui_dir = Path(self.win.data_dir) / "ui"
+            ui_dir.mkdir(parents=True, exist_ok=True)
+            wchev = ui_dir / "chevron-white.svg"
+            if not wchev.exists():
+                wchev.write_text("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>"
+                                 "<path d='M3 6l5 5 5-5' fill='none' stroke='#ffffff' stroke-width='1.4'/></svg>",
+                                 encoding="utf-8")
+            copy.setStyleSheet(
+                f"QPushButton::menu-indicator{{image:url('{wchev.as_posix()}');subcontrol-origin:padding;"
+                "subcontrol-position:right center;width:11px;height:11px;left:-8px;}")
+        except Exception:   # noqa: BLE001 - if the asset can't be written, fall back to the themed chevron
+            pass
+        arow.addWidget(copy)
+        row2.addWidget(actions)
         v.addLayout(row2)
         # relabel the active tab as the request line changes, so tabs stay recognizable
         self.r_req.textChanged.connect(self._r_relabel)
@@ -991,9 +1016,14 @@ class ToolsTab(QWidget):
             self.rw_table.setColumnWidth(i, wdt)
         v.addWidget(self.rw_table, 1)
         row = QHBoxLayout()
+        rw_tips = {"Add rule": "Add a new header-rewrite rule (edit its cells inline)",
+                   "Remove": "Delete the selected rule",
+                   "Import…": "Load rules from a JSON file (appended to your list)",
+                   "Export…": "Save your rules to a JSON file"}
         for label, fn in (("Add rule", self._rw_add), ("Remove", self._rw_remove),
                           ("Import…", self._rw_import), ("Export…", self._rw_export)):
             b = QPushButton(label)
+            b.setToolTip(rw_tips[label])
             b.clicked.connect(fn)
             row.addWidget(b)
         row.addStretch(1)
@@ -1235,9 +1265,11 @@ class ToolsTab(QWidget):
 
         btn_row = QHBoxLayout()
         b_file = QPushButton("Load file")
+        b_file.setToolTip("Read an API description from a .json/.yaml file into the box above")
         b_file.clicked.connect(lambda: self._api_load_file(src))
         b_parse = QPushButton("Parse")
         b_parse.setObjectName("Primary")
+        b_parse.setToolTip("Parse the description and list the requests it defines")
         b_parse.clicked.connect(do_parse)
         btn_row.addWidget(b_file)
         btn_row.addWidget(b_parse)
@@ -1246,6 +1278,7 @@ class ToolsTab(QWidget):
         listw.itemDoubleClicked.connect(lambda _i: do_load())
         bb = QDialogButtonBox()
         load_btn = bb.addButton("Load into Repeater", QDialogButtonBox.ButtonRole.AcceptRole)
+        load_btn.setToolTip("Open the selected request in a new Repeater tab")
         bb.addButton(QDialogButtonBox.StandardButton.Close)
         load_btn.clicked.connect(do_load)
         bb.rejected.connect(dlg.reject)

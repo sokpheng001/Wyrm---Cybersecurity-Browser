@@ -70,32 +70,49 @@ class SessionAuthTab(QWidget):
 
         rule = QGroupBox("When to re-login && where to apply")
         rg = QVBoxLayout(rule)
-        r2 = QHBoxLayout()
-        r2.addWidget(QLabel("Apply to hosts containing"))
+        rg.setSpacing(4)
+
+        def _field_label(text):
+            lab = QLabel(text)
+            lab.setObjectName("Muted")
+            lab.setWordWrap(True)
+            return lab
+
+        # 1) which hosts this macro's session applies to
+        rg.addWidget(_field_label("Apply the session to hosts whose name contains"))
         self.match_hosts = QLineEdit(self.engine.data.get("match_hosts", ""))
-        self.match_hosts.setPlaceholderText("(blank = the macro's host)")
-        r2.addWidget(self.match_hosts, 1)
-        rg.addLayout(r2)
-        r3 = QHBoxLayout()
-        r3.addWidget(QLabel("Logged-out statuses"))
+        self.match_hosts.setPlaceholderText("part of a hostname, e.g. api.example.com  —  leave blank to use the macro's own host")
+        rg.addWidget(self.match_hosts)
+
+        # 2) how Wyrm decides a response means "logged out" — either condition re-runs the macro
+        rg.addSpacing(6)
+        head = QLabel("Treat a response as <b>logged out</b> (and re-run the macro) when <b>either</b> of these matches:")
+        head.setWordWrap(True)
+        rg.addWidget(head)
+
+        rg.addWidget(_field_label("• its HTTP status is one of (comma-separated)"))
         self.statuses = QLineEdit(", ".join(str(s) for s in self.engine.data.get("logout_status", [401, 403])))
-        r3.addWidget(self.statuses)
-        r3.addWidget(QLabel("or body matches"))
+        self.statuses.setPlaceholderText("401, 403")
+        rg.addWidget(self.statuses)
+
+        rg.addWidget(_field_label("• or its response body matches this regular expression"))
         self.regex = QLineEdit(self.engine.data.get("logout_regex", ""))
         self.regex.setPlaceholderText("e.g. (Sign in|session expired)")
-        r3.addWidget(self.regex, 1)
-        rg.addLayout(r3)
+        rg.addWidget(self.regex)
         v.addWidget(rule)
 
         btns = QHBoxLayout()
         b_save = QPushButton("Save")
         b_save.setObjectName("Primary")
+        b_save.setToolTip("Save this login macro and the re-login rules")
         b_save.clicked.connect(self._save)
         btns.addWidget(b_save)
         b_run = QPushButton("Run macro now")
+        b_run.setToolTip("Send the login request once right now and capture its session cookies")
         b_run.clicked.connect(self._run_now)
         btns.addWidget(b_run)
         b_clear = QPushButton("Clear cookies")
+        b_clear.setToolTip("Forget the session cookies Wyrm is currently holding")
         b_clear.clicked.connect(lambda: (self.engine.clear_cookies()))
         btns.addWidget(b_clear)
         btns.addStretch(1)

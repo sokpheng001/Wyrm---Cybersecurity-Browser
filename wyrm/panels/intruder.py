@@ -68,6 +68,7 @@ class IntruderTab(QWidget):
             b = QPushButton("Load from file…")
             b.setObjectName("Segment")
             b.setFixedHeight(24)
+            b.setToolTip("Load payloads from a wordlist/text file (one payload per line)")
             b.clicked.connect(self._load_payloads)
             head.addWidget(b)
             add = QPushButton("Add ▾")
@@ -93,14 +94,8 @@ class IntruderTab(QWidget):
 
         cfg = QHBoxLayout()
         cfg.setSpacing(10)
-        # the two throttle inputs each carry a role colour (and a matching label) so you can tell at a glance
-        # which is the speed and which is the hard cap:
-        #   Rate         — blue  (#0f62fe): how fast requests go out (req/s)
-        #   Max requests — amber (#f1620e): the ceiling on how many are sent at all
-        RATE_COLOR, MAX_COLOR = "#0f62fe", "#f1620e"
-
         rate_lbl = QLabel("Rate")
-        rate_lbl.setStyleSheet(f"color:{RATE_COLOR};font-weight:600")
+        rate_lbl.setStyleSheet("font-weight:600")
         cfg.addWidget(rate_lbl)
         self.rate = QDoubleSpinBox()
         self.rate.setRange(0.2, fuzzer.MAX_RATE)
@@ -108,17 +103,17 @@ class IntruderTab(QWidget):
         self.rate.setValue(5.0)
         self.rate.setSuffix(" req/s")
         self.rate.setToolTip("How fast requests are sent (requests per second)")
-        cfg.addWidget(self._stepper(self.rate, RATE_COLOR, "#0043ce", 110))
+        cfg.addWidget(self._stepper(self.rate, 110))
         cfg.addSpacing(18)
         max_lbl = QLabel("Max requests")
-        max_lbl.setStyleSheet(f"color:{MAX_COLOR};font-weight:600")
+        max_lbl.setStyleSheet("font-weight:600")
         cfg.addWidget(max_lbl)
         self.maxreq = QSpinBox()
         self.maxreq.setRange(1, fuzzer.MAX_REQUESTS_CEILING)
         self.maxreq.setValue(200)
         self.maxreq.setToolTip("The ceiling on how many requests this run may send in total")
         self.maxreq.valueChanged.connect(self._update_budget)
-        cfg.addWidget(self._stepper(self.maxreq, MAX_COLOR, "#d4540b", 100))
+        cfg.addWidget(self._stepper(self.maxreq, 100))
         cfg.addStretch(1)
         v.addLayout(cfg)
         # one tidy status line instead of two cramped labels on the control row
@@ -129,9 +124,11 @@ class IntruderTab(QWidget):
         runrow = QHBoxLayout()
         self.b_start = QPushButton("Start attack")
         self.b_start.setObjectName("Primary")
+        self.b_start.setToolTip("Begin sending the payloads to the §-marked positions (in-scope targets only)")
         self.b_start.clicked.connect(self._start)
         self.b_stop = QPushButton("Stop")
         self.b_stop.setEnabled(False)
+        self.b_stop.setToolTip("Stop the running attack after the request in flight finishes")
         self.b_stop.clicked.connect(self._stop_now)
         self.progress = QProgressBar()
         self.progress.setTextVisible(True)
@@ -163,41 +160,52 @@ class IntruderTab(QWidget):
         self._update_positions()
         self._update_budget()
 
-    def _stepper(self, spin, color: str, hover: str, width: int):
-        """A clean, roomy number stepper: a filled role-coloured −/+ button on each side of the value, with the
-        number in a matching role-bordered field between them. We draw our own buttons (native +/- steppers are
-        cramped in a short box and can't be restyled without blanking their glyphs — see theme.py). Each button is
-        styled directly, not via a parent selector, so the glyphs always paint."""
+    def _stepper(self, spin, width: int):
+        """A number field with the up/down steppers stacked on its right, like a standard spin box — but drawn by
+        us (the native steppers are cramped and can't be restyled without blanking their glyphs, see theme.py).
+        ▲ increases, ▼ decreases; both sit in one soft-bordered grey box to the right of the value."""
         spin.setButtonSymbols(spin.ButtonSymbols.NoButtons)   # hide the native steppers; we add our own
         spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        spin.setFixedHeight(34)
+        spin.setFixedHeight(32)
         spin.setMinimumWidth(width)
-        spin.setStyleSheet(
-            f"QAbstractSpinBox{{border:1px solid {color};border-radius:6px;background:palette(base);padding:0 8px;}}"
-            f"QAbstractSpinBox:focus{{border:2px solid {color};}}")
 
-        def _btn(text, slot):
+        def _arrow(text, slot):
             b = QPushButton(text)
-            b.setFixedSize(34, 34)
+            b.setFixedHeight(14)                           # width fills the stack so it lines up with the divider
             b.setAutoRepeat(True)                          # hold to keep stepping
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            # padding:0 / min-width:0 override the themed button metrics (padding:9px 18px, min-height:15px),
-            # which would otherwise squeeze a 34px square button's content to nothing and clip the −/+ glyph.
+            # transparent arrows inside the bordered stack; the glyph colour follows the theme text colour.
             b.setStyleSheet(
-                f"QPushButton{{background:{color};color:#ffffff;border:none;border-radius:6px;"
-                "padding:0;min-width:0;font-size:18px;font-weight:700;}"
-                f"QPushButton:hover{{background:{hover};}}")
+                "QPushButton{background:transparent;color:palette(text);border:none;"
+                "padding:0;min-width:0;font-size:9px;font-weight:700;}"
+                "QPushButton:hover{background:rgba(141,141,141,0.40);}")
             b.clicked.connect(slot)
             return b
+
+        # the two arrows stacked (▲ over ▼) in one soft-bordered, slightly rounded grey box, split by a straight
+        # full-width divider line (a 1px widget, so it spans edge-to-edge instead of being inset like a border)
+        stack = QWidget()
+        stack.setObjectName("SpinStack")
+        stack.setFixedSize(24, 32)
+        stack.setStyleSheet("#SpinStack{background:rgba(141,141,141,0.22);"
+                            "border:1px solid rgba(141,141,141,0.55);border-radius:2px;}")
+        sv = QVBoxLayout(stack)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(0)
+        divider = QWidget()
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background:rgba(141,141,141,0.45);")
+        sv.addWidget(_arrow("▲", spin.stepUp), 1)     # ▲ up = increase
+        sv.addWidget(divider)
+        sv.addWidget(_arrow("▼", spin.stepDown), 1)   # ▼ down = decrease
 
         box = QWidget()
         h = QHBoxLayout(box)
         h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(6)
-        h.addWidget(_btn("−", spin.stepDown))         # proper minus sign (−), not a hyphen
+        h.setSpacing(4)
         h.addWidget(spin, 1)
-        h.addWidget(_btn("+", spin.stepUp))
+        h.addWidget(stack)
         return box
 
     def load_request(self, method: str, url: str, headers: dict, body: str = ""):

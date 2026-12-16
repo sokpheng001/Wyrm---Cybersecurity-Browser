@@ -4,6 +4,20 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.12
+
+- **Hover tooltips on every action button.** Point at any button in Repeater, Intruder, the Session/auth panel,
+  the Decoder, JWT, Comparer, Sequencer, Match & Replace and the Exploit/AI-Triage tools and a short line now
+  explains exactly what it does — no more guessing from a terse label.
+- **Calmer, clearer number steppers in Intruder.** The **Rate** and **Max requests** inputs now use a neutral,
+  soft-bordered **▲/▼** stepper stacked to the right of the value (standard spin-box style), replacing the loud
+  coloured −/+ buttons.
+- **Repeater actions tidied.** **Active scan**, **Race ×20** and **Copy as** are back to the app's normal button
+  colour and stay grouped so they wrap together on a narrow panel; the **Copy as** drop-down chevron is now white
+  so it's visible on the dark button.
+- **Session/auth panel is easier to read.** The "When to re-login & where to apply" box now gives each input its
+  own labelled line and spells out the status-code *or* body-regex rule, so it's clear what every field means.
+
 ## v0.6.11
 
 - **Clearer number steppers in Intruder.** The **Rate** and **Max requests** inputs now have roomy, colour-matched
