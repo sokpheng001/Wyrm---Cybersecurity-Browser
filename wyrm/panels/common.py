@@ -120,6 +120,78 @@ def keep_cell_colors(view) -> None:
     view.setItemDelegate(_KeepColor(view))
 
 
+from PySide6.QtCore import QPoint, QRect, QSize, Qt  # noqa: E402
+from PySide6.QtWidgets import QLayout  # noqa: E402
+
+
+class FlowLayout(QLayout):
+    """Lay widgets out left-to-right and wrap to the next line when the row runs out of width — so a cluster of
+    many buttons stays fully usable at any panel width instead of overflowing, being clipped, or forcing the
+    whole panel wider. Used wherever an action row has enough buttons to crowd a narrow panel."""
+
+    def __init__(self, parent=None, *, margin: int = 0, hspacing: int = 8, vspacing: int = 8):
+        super().__init__(parent)
+        self._items: list = []
+        self._hspace = hspacing
+        self._vspace = vspacing
+        self.setContentsMargins(margin, margin, margin, margin)
+
+    def addItem(self, item):       # Qt calls this via addWidget/addLayout
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def expandingDirections(self):
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._do_layout(QRect(0, 0, width, 0), test_only=True)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._do_layout(rect, test_only=False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        size = QSize()
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        m = self.contentsMargins()
+        return size + QSize(m.left() + m.right(), m.top() + m.bottom())
+
+    def _do_layout(self, rect, test_only: bool):
+        m = self.contentsMargins()
+        x = rect.x() + m.left()
+        y = rect.y() + m.top()
+        right = rect.right() - m.right()
+        line_height = 0
+        for item in self._items:
+            hint = item.sizeHint()
+            next_x = x + hint.width()
+            if next_x > right and line_height > 0:          # wrap to the next line
+                x = rect.x() + m.left()
+                y += line_height + self._vspace
+                next_x = x + hint.width()
+                line_height = 0
+            if not test_only:
+                item.setGeometry(QRect(QPoint(x, y), hint))
+            x = next_x + self._hspace
+            line_height = max(line_height, hint.height())
+        return y + line_height - rect.y() + m.bottom()
+
+
 def highlight_body(body: str, ctype: str = "") -> str:
     """Public wrapper: syntax-highlight a response/request body as HTML (JSON / markup / generic)."""
     return _highlight_body(body, ctype)

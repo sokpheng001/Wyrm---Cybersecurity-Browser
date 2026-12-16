@@ -74,7 +74,7 @@ class IntruderTab(QWidget):
             addb.clicked.connect(self._wrap_mark)
             head.addWidget(addb)
             clearb = QPushButton("Clear §")
-            clearb.setObjectName("Segment")
+            clearb.setObjectName("SegmentDanger")   # destructive (removes all markers) → red
             clearb.setFixedHeight(24)
             clearb.setToolTip("Remove every § payload marker from the request and body")
             clearb.clicked.connect(self._clear_marks)
@@ -175,7 +175,16 @@ class IntruderTab(QWidget):
         self.table.setHeaderLabels(["#", "Payload", "Status", "Length", "Time (ms)", "Location / Error"])
         self.table.setRootIsDecorated(False)
         self.table.setSortingEnabled(True)
-        self.table.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        # Size the compact numeric columns to their header/content so they never overflow the dock and squeeze
+        # the Payload column down to a truncated "Paylo…". Payload and Location/Error share the rest.
+        _hdr = self.table.header()
+        _hdr.setStretchLastSection(False)
+        _hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)   # #
+        _hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)            # Payload
+        _hdr.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)   # Status
+        _hdr.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)   # Length
+        _hdr.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)   # Time (ms)
+        _hdr.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)            # Location / Error
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.itemDoubleClicked.connect(lambda *_: self._to_repeater())
@@ -185,16 +194,21 @@ class IntruderTab(QWidget):
         # without leaving Intruder (double-click still opens it in Repeater for further probing).
         self.detail_req = mono(QPlainTextEdit())
         self.detail_req.setReadOnly(True)
+        self.detail_req.setObjectName("ResultPaneL")   # one unified panel: rounds only its left corners
         self.detail_req.setPlaceholderText("Select a result row to see the exact request that was sent.")
         self._detail_req_hl = RawRequestHighlighter(self.detail_req)
         self.detail_resp = mono(QPlainTextEdit())
         self.detail_resp.setReadOnly(True)
+        self.detail_resp.setObjectName("ResultPaneR")  # rounds only its right corners; the splitter handle is the divider
         self.detail_resp.setPlaceholderText("…and the response it returned (status, headers and body).")
         self._detail_resp_hl = BodyHighlighter(self.detail_resp)
         for _d in (self.detail_req, self.detail_resp):
             _d.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
             _d.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         detail = QSplitter(Qt.Orientation.Horizontal)
+        detail.setObjectName("ResultSplit")   # its 1px handle is the single divider line between the two columns
+        detail.setHandleWidth(1)
+        detail.setChildrenCollapsible(False)
         detail.addWidget(_pane("Request (this result)", self.detail_req))
         detail.addWidget(_pane("Response (this result)", self.detail_resp))
         detail.setSizes([360, 360])

@@ -320,9 +320,25 @@ QHeaderView::section { background: transparent; color: $muted; border: none; pad
 QLabel#LinkBubble { background: $layer; color: $text; border: 1px solid $border; border-radius: $r_sm; padding: 5px 10px; font-size: 12px; }
 QLabel#Muted { color: $muted; font-size: 12px; }
 QLabel#PaneLabel { color: $muted; font-size: 11px; font-weight: 600; }
-QPushButton#Segment { background: $layer2; color: $muted; border: none; border-radius: $r_sm; padding: 3px 10px; font-size: 12px; }
-QPushButton#Segment:hover { background: $hover; color: $text; }
-QPushButton#Segment:checked { background: $interactive; color: #ffffff; }
+/* Segment: small inline action/toggle chips. Given readable text + a defined border + a blue hover so they
+   clearly read as clickable (they used to be muted/borderless and looked disabled). Checked stays solid blue
+   so toggle groups still show which one is active. */
+QPushButton#Segment { background: $field; color: $text; border: 1px solid $strong; border-radius: $r_sm;
+    padding: 3px 10px; font-size: 12px; font-weight: 500; }
+QPushButton#Segment:hover { background: $hover; color: $text; border-color: $interactive; }
+QPushButton#Segment:checked { background: $interactive; color: #ffffff; border-color: $interactive; }
+QPushButton#Segment:disabled { background: $layer2; color: $placeholder; border-color: $border; }
+/* SegmentDanger: a Segment chip for a destructive action (e.g. Intruder 'Clear §'). Red text + red border so
+   it reads as "remove / clear", filling solid red on hover to confirm the destructive intent. */
+QPushButton#SegmentDanger { background: $field; color: #da1e28; border: 1px solid #da1e28; border-radius: $r_sm;
+    padding: 3px 10px; font-size: 12px; font-weight: 500; }
+QPushButton#SegmentDanger:hover { background: #da1e28; color: #ffffff; border-color: #da1e28; }
+QPushButton#SegmentDanger:disabled { background: $layer2; color: $placeholder; border-color: $border; }
+/* Intruder inline result viewer: two editors fused into one rounded panel — left editor rounds only its left
+   corners, right editor only its right, and the 1px splitter handle is the single divider line between them. */
+QPlainTextEdit#ResultPaneL { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
+QPlainTextEdit#ResultPaneR { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
+QSplitter#ResultSplit::handle:horizontal { background: $border; }
 QMenu { background: $layer; border: 1px solid $border; border-radius: $r_pop; padding: 6px; }
 QMenu::item { padding: 8px 18px; border-radius: $r_sm; }
 QMenu::item:selected { background: $hover; }

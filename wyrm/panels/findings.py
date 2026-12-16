@@ -13,9 +13,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHeaderView, QLabel, QMessageBox, QPushButton, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import SEV_COLOR, keep_cell_colors
+from .common import FlowLayout, SEV_COLOR, keep_cell_colors
 from ..dialogs import FindingDialog
 from ..security import report
 
@@ -36,13 +36,16 @@ class FindingsTab(QWidget):
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tree.itemDoubleClicked.connect(lambda *_: self._edit())
         v.addWidget(self.tree, 1)
-        row = QHBoxLayout()
+        # A flow layout so this cluster of actions wraps neatly to the next line on a narrow panel instead of
+        # overflowing or forcing the panel wider — the primary action stays first, destructive/export read by colour.
+        row = FlowLayout()
         self.b_add = QPushButton("Add finding")
         self.b_add.setObjectName("Primary")
         self.b_add.clicked.connect(lambda: self.win.add_finding_dialog())
         self.b_edit = QPushButton("Edit")
         self.b_edit.clicked.connect(self._edit)
         self.b_del = QPushButton("Delete")
+        self.b_del.setObjectName("Danger")   # destructive → red, so it stands apart from the neutral actions
         self.b_del.clicked.connect(self._delete)
         self.b_ai = QPushButton("Explain with AI")
         self.b_ai.setToolTip("Scope-gated: ask the configured AI model to explain, verify and remediate the selected finding")
@@ -83,8 +86,24 @@ class FindingsTab(QWidget):
         fid = it.data(0, Qt.ItemDataRole.UserRole)
         return next((f for f in self.win.store.findings(self.win.engagement.id) if f["id"] == fid), None)
 
-    def _edit(self):
+    def _selected_or_warn(self, action: str):
+        """The selected finding, or None after telling the user why nothing happened — so Edit/Delete/Explain
+        never silently do nothing on an empty list or with no row selected."""
         f = self._selected()
+        if f:
+            return f
+        eng = self.win.engagement
+        rows = self.win.store.findings(eng.id) if eng else []
+        if not rows:
+            QMessageBox.information(self, f"{action} finding",
+                                   f"There are no findings yet. Add a finding first, then you can {action.lower()} it.")
+        else:
+            QMessageBox.information(self, f"{action} finding",
+                                   f"Select a finding in the list first, then click {action}.")
+        return None
+
+    def _edit(self):
+        f = self._selected_or_warn("Edit")
         if not f:
             return
         d = FindingDialog(self, f["title"], f["severity"], f["url"], f["description"], f["evidence"], edit=True)
@@ -93,14 +112,14 @@ class FindingsTab(QWidget):
             self.refresh()
 
     def _delete(self):
-        f = self._selected()
+        f = self._selected_or_warn("Delete")
         if f and QMessageBox.question(self, "Delete finding", f"Delete '{f['title']}'?") == QMessageBox.StandardButton.Yes:
             self.win.store.delete_finding(f["id"])
             self.refresh()
 
     def _explain_ai(self):
         """Ask the configured AI model to explain / verify / remediate the selected finding (scope-gated, HITL)."""
-        f = self._selected()
+        f = self._selected_or_warn("Explain")
         if not f:
             return
         from ..security import aiproviders, triage
