@@ -4,6 +4,22 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.14
+
+- **Inspect each Intruder result inline.** Click any result row to see the exact <b>request that was sent</b>
+  and the <b>response it returned</b> (status, headers and body) in panes right below the table — no need to
+  open Repeater just to look. Double-click still sends it to Repeater.
+- **Reports now carry the proof of concept.** <b>Add as finding</b> on an Intruder result saves the full
+  request <i>and</i> response as the finding's evidence, so the exported Markdown/HTML/JSON report shows exactly
+  how the issue was demonstrated.
+- **Choosing a payload set now replaces the list (not piles onto it).** Picking a built-in set clears the old
+  payloads so you fuzz one payload type at a time; tick <b>Add to current list</b> in the Payloads menu first if
+  you want to combine sets. The menu button also no longer shows a double arrow.
+- **Bigger, more advanced payload library (≈460 payloads).** Expanded XSS, SQLi, SSTI, command injection, path
+  traversal, LFI, open-redirect, SSRF, NoSQL and credential sets; added an <b>SSTI (RCE escalation)</b> set
+  (Jinja2/SpEL/Freemarker/Velocity/Twig), more well-known <b>WAF-bypass</b> payloads, and a new
+  <b>WAF bypass — headers</b> set (X-Forwarded-For, X-Original-URL, …).
+
 ## v0.6.13
 
 - **Scope fix: several targets on one line now work.** If you typed scope entries separated by commas or spaces

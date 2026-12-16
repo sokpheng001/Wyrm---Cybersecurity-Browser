@@ -612,15 +612,20 @@ DOCS: dict[str, dict] = {
             "Wrap each position to fuzz in <b>§</b> marks, e.g. <code>https://target/search?q=§FUZZ§</code> — the "
             "easiest way is to <b>select the text and click Add §</b> above the request (no need to type the symbol); "
             "<b>Clear §</b> removes them all. Each mark is highlighted in amber so you can see your positions at a glance.",
-            "Enter payloads one per line, or use <b>Load from file…</b>, or <b>Add ▾</b> for a built-in set "
-            "or <b>Numbers…</b>.",
+            "Enter payloads one per line, or use <b>Load from file…</b>, or <b>Payloads</b> for a built-in set "
+            "or <b>Numbers…</b>. Choosing a set <b>replaces</b> the current list (one payload type at a time); tick "
+            "<b>Add to current list</b> in that menu first if you want to combine sets instead.",
             "Set the <b>Rate</b> (req/s) and <b>Max requests</b>.",
             "Click <b>Start attack</b> (<b>Stop</b> to end). Filter results with <b>Filter results: status / "
             "payload / location…</b> and look for odd statuses or lengths.",
+            "Click any result row to see the exact <b>request that was sent and the response it returned</b> "
+            "(status, headers and body) in the panes below — no need to open Repeater just to inspect it.",
         ],
         "tips": [
-            "Right-click a result → <b>Send to Repeater</b>, <b>Add as finding…</b> or <b>Copy payload</b>.",
-            "<b>Add ▾</b> groups the built-in payload sets: <i>Injection</i> (incl. XPath, GraphQL and prototype "
+            "Right-click a result → <b>Send to Repeater</b>, <b>Add as finding…</b> or <b>Copy payload</b>. "
+            "<b>Add as finding…</b> saves the full proof-of-concept request and response as the finding's "
+            "evidence, so they appear in the exported report.",
+            "<b>Payloads</b> groups the built-in payload sets: <i>Injection</i> (incl. XPath, GraphQL and prototype "
             "pollution), <i>AI / LLM (OWASP LLM Top 10)</i> (prompt injection, system-prompt leak, agent tool-call "
             "injection), <i>Files &amp; paths</i> (incl. a modern API &amp; cloud paths list), <i>Redirects &amp; "
             "SSRF</i> (cloud-metadata endpoints and filter bypasses), <i>Fuzzing</i>, <i>Auth</i> and "

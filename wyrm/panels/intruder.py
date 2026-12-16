@@ -56,6 +56,7 @@ class IntruderTab(QWidget):
         self.body.setPlaceholderText("Request body — may contain §marks§")
         self._body_hl = BodyHighlighter(self.body, marks=True)       # colour JSON/XML/form payloads, mark §…§
         self.body.textChanged.connect(self._update_positions)
+        self._payload_append = False        # off = a chosen payload set replaces the list; on = append
         self._last_mark_editor = self.req   # which editor the § buttons act on when nothing is selected
         for _ed in (self.req, self.body):                            # soft-wrap long lines like Repeater
             _ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
@@ -89,12 +90,21 @@ class IntruderTab(QWidget):
             b.setToolTip("Load payloads from a wordlist/text file (one payload per line)")
             b.clicked.connect(self._load_payloads)
             head.addWidget(b)
-            add = QPushButton("Add ▾")
+            add = QPushButton("Payloads")   # no literal ▾: the dropdown menu already draws a chevron indicator
             add.setObjectName("Segment")
             add.setFixedHeight(24)
-            add.setToolTip("Append a built-in payload set (grouped by category) or a number range")
+            add.setToolTip("Choose a built-in payload set (grouped by category) or a number range. Picking a set "
+                           "replaces the current list; tick 'Add to current list' to combine sets instead.")
             from ..security import payloads as _pl
             menu = QMenu(add)
+            # Default: choosing a set REPLACES the current payloads (one 'payload type' at a time, like other
+            # tools). Tick this to keep what's there and append the next set instead.
+            append_act = menu.addAction("Add to current list (keep what's there)")
+            append_act.setCheckable(True)
+            append_act.setChecked(self._payload_append)
+            append_act.setToolTip("On: a chosen set is added to your current payloads. Off: it replaces them.")
+            append_act.toggled.connect(lambda v: setattr(self, "_payload_append", v))
+            menu.addSeparator()
             menu.addAction("Numbers…", self._add_numbers)
             menu.addSeparator()
             for cat, names in _pl.CATEGORIES:   # grouped submenus keep the list readable as it grows
@@ -169,7 +179,31 @@ class IntruderTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.itemDoubleClicked.connect(lambda *_: self._to_repeater())
-        v.addWidget(self.table, 1)
+        self.table.currentItemChanged.connect(self._show_detail)   # select a row → request+response below
+
+        # Inline request/response viewer — click any result row to inspect what was sent and what came back,
+        # without leaving Intruder (double-click still opens it in Repeater for further probing).
+        self.detail_req = mono(QPlainTextEdit())
+        self.detail_req.setReadOnly(True)
+        self.detail_req.setPlaceholderText("Select a result row to see the exact request that was sent.")
+        self._detail_req_hl = RawRequestHighlighter(self.detail_req)
+        self.detail_resp = mono(QPlainTextEdit())
+        self.detail_resp.setReadOnly(True)
+        self.detail_resp.setPlaceholderText("…and the response it returned (status, headers and body).")
+        self._detail_resp_hl = BodyHighlighter(self.detail_resp)
+        for _d in (self.detail_req, self.detail_resp):
+            _d.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+            _d.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        detail = QSplitter(Qt.Orientation.Horizontal)
+        detail.addWidget(_pane("Request (this result)", self.detail_req))
+        detail.addWidget(_pane("Response (this result)", self.detail_resp))
+        detail.setSizes([360, 360])
+
+        results = QSplitter(Qt.Orientation.Vertical)
+        results.addWidget(self.table)
+        results.addWidget(detail)
+        results.setSizes([280, 240])
+        v.addWidget(results, 1)
         self.summary = QLabel("")
         self.summary.setObjectName("Muted")
         v.addWidget(self.summary)
@@ -301,16 +335,26 @@ class IntruderTab(QWidget):
     def _payload_lines(self):
         return [ln for ln in self.payloads.toPlainText().splitlines() if ln.strip() != ""]
 
-    def _append_payloads(self, lines):
+    @staticmethod
+    def _compose_payload_text(current: str, lines: list[str], append: bool) -> str:
+        """New payload-box text when a set is chosen: replace the current list by default, or append it to
+        what's already there when 'Add to current list' is ticked (and there is something to keep)."""
+        body = "\n".join(lines)
+        if append and current.strip():
+            return current + ("" if current.endswith("\n") else "\n") + body
+        return body
+
+    def _set_payloads(self, lines):
+        """Put a chosen payload set into the box — replacing the old list, or appending if the toggle is on."""
         if not lines:
             return
-        cur = self.payloads.toPlainText()
-        prefix = cur + ("\n" if cur and not cur.endswith("\n") else "")
-        self.payloads.setPlainText(prefix + "\n".join(lines))
+        self.payloads.setPlainText(
+            self._compose_payload_text(self.payloads.toPlainText(), list(lines), self._payload_append))
+        self._update_budget()
 
     def _add_list(self, name):
         from ..security import payloads as _pl
-        self._append_payloads(_pl.LISTS.get(name, []))
+        self._set_payloads(_pl.LISTS.get(name, []))
 
     def _add_numbers(self):
         from PySide6.QtWidgets import QInputDialog
@@ -326,7 +370,7 @@ class IntruderTab(QWidget):
         except (ValueError, IndexError):
             QMessageBox.information(self, "Number payloads", "Enter a range like 1,100 or 0,1000,10.")
             return
-        self._append_payloads(_pl.numbers(a, b, step)[:5000])   # cap to keep the list manageable
+        self._set_payloads(_pl.numbers(a, b, step)[:5000])   # cap to keep the list manageable
 
     def _update_budget(self):
         self._update_status()
@@ -345,7 +389,7 @@ class IntruderTab(QWidget):
         if path:
             try:
                 with open(path, encoding="utf-8", errors="replace") as fh:
-                    self.payloads.setPlainText(fh.read())
+                    self._set_payloads(fh.read().splitlines())   # replace by default, or append if toggled
             except OSError as e:
                 QMessageBox.warning(self, "Payloads", f"Could not read file: {e}")
 
@@ -494,6 +538,45 @@ class IntruderTab(QWidget):
         u, h, b = self._templates()
         return (fuzzer.apply_payload(u, p), fuzzer.apply_payload(h, p), fuzzer.apply_payload(b, p))
 
+    def _request_text(self, r):
+        """The concrete request for a result — prefer exactly what was sent, falling back to the templates
+        (for older results captured before the request was stored)."""
+        if r.get("sent_url"):
+            method = r.get("sent_method") or "GET"
+            txt = f"{method} {r['sent_url']}\n" + "\n".join(
+                f"{k}: {v}" for k, v in (r.get("sent_headers") or {}).items())
+            if r.get("sent_body"):
+                txt += "\n\n" + r["sent_body"]
+            return txt
+        u, h, b = self._concrete(r)
+        method = self._live()[0] or "GET"
+        return compose_request(method, u, h) + (("\n\n" + b) if b else "")
+
+    def _response_text(self, r):
+        """The response for a result: status line, headers and (capped) body, or the error message."""
+        if r.get("status") is None:
+            return "Error: " + (r.get("error") or "no response")
+        block = f"HTTP {r.get('status')}  ({r.get('length', 0)} bytes, {r.get('ms', 0)} ms)"
+        headers = "\n".join(f"{k}: {v}" for k, v in (r.get("resp_headers") or {}).items())
+        if headers:
+            block += "\n" + headers
+        body = r.get("body", "")
+        if body:
+            block += "\n\n" + body
+        if r.get("truncated"):
+            block += "\n\n[response truncated — open in Repeater for the full body]"
+        return block
+
+    def _show_detail(self, cur, _prev=None):
+        """Fill the inline Request/Response panes from the selected result row."""
+        r = cur.data(0, Qt.ItemDataRole.UserRole) if cur else None
+        if not r:
+            self.detail_req.clear()
+            self.detail_resp.clear()
+            return
+        self.detail_req.setPlainText(self._request_text(r))
+        self.detail_resp.setPlainText(self._response_text(r))
+
     def _to_repeater(self):
         r = self._current()
         if not r:
@@ -515,11 +598,11 @@ class IntruderTab(QWidget):
         m.exec(self.table.viewport().mapToGlobal(pos))
 
     def _add_finding(self, r):
-        u, h, b = self._concrete(r)
-        method, _u, _h, _b = self._live()
-        evidence = (f"Request: {method} {u}\n{h}\n\n{b}\n\n"
-                    f"Response: status={r.get('status')} length={r.get('length')} time={r.get('ms')}ms "
-                    f"{r.get('location') or r.get('error') or ''}").strip()
+        url = r.get("sent_url") or self._concrete(r)[0]
+        evidence = ("=== Proof of concept ===\n\n"
+                    f"--- Request ---\n{self._request_text(r)}\n\n"
+                    f"--- Response ---\n{self._response_text(r)}")
         self.win.add_finding_dialog(title=f"Intruder result: payload {r.get('payload','')[:40]}",
-                                    severity="info", url=u, description="Captured during authorized Intruder testing.",
+                                    severity="info", url=url,
+                                    description="Captured during authorized Intruder testing.",
                                     evidence=evidence)

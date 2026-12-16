@@ -25,6 +25,7 @@ import requests
 MARK = re.compile(r"§(.*?)§")
 MAX_RATE = 20.0          # requests/second hard cap (throttle can only go slower)
 MAX_REQUESTS_CEILING = 2000   # absolute ceiling per run, whatever the user sets
+RESP_BODY_CAP = 50_000        # per-result stored response body (chars) — enough to prove impact, bounds memory
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Wyrm/1.0"
 
 
@@ -68,16 +69,22 @@ def run(method: str, url_tpl: str, headers_tpl: str, body_tpl: str, payloads: li
                 k, v = line.split(":", 1)
                 headers[k.strip()] = v.strip()
         headers.setdefault("User-Agent", UA)
-        body = _apply(body_tpl, payload).encode() if body_tpl else None
+        body_text = _apply(body_tpl, payload) if body_tpl else ""
+        body = body_text.encode() if body_tpl else None
+        # keep the concrete request that was sent, so the UI/report can show it per result without re-deriving it
+        req_info = {"sent_method": method, "sent_url": url, "sent_headers": dict(headers), "sent_body": body_text}
         t = time.perf_counter()
         try:
             r = sess.request(method, url, headers=headers, data=body, timeout=20,
                              proxies=proxies, verify=verify, allow_redirects=False)
             ms = int((time.perf_counter() - t) * 1000)
+            text = r.text or ""
             res = {"payload": payload, "status": r.status_code, "length": len(r.content), "ms": ms,
-                   "location": r.headers.get("location", "")}
+                   "location": r.headers.get("location", ""),
+                   "resp_headers": dict(r.headers),              # for the inline viewer + report PoC
+                   "body": text[:RESP_BODY_CAP], "truncated": len(text) > RESP_BODY_CAP, **req_info}
         except requests.RequestException as e:
-            res = {"payload": payload, "status": None, "length": 0, "ms": 0, "error": str(e)[:120]}
+            res = {"payload": payload, "status": None, "length": 0, "ms": 0, "error": str(e)[:120], **req_info}
         sent += 1
         if on_result:
             on_result(res)
