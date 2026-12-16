@@ -192,6 +192,53 @@ class FlowLayout(QLayout):
         return y + line_height - rect.y() + m.bottom()
 
 
+def set_empty_hint(view, title: str, hint: str = ""):
+    """Show a centred 'nothing here yet + what to do next' placeholder over an item view (tree/table) while it
+    has no rows, and hide it the moment rows appear. A transparent overlay label, so it never intercepts clicks
+    and repaints itself as the view resizes or the model fills/empties. One consistent empty-state across panels."""
+    from PySide6.QtCore import QEvent, QObject, Qt
+    from PySide6.QtWidgets import QLabel
+
+    vp = view.viewport()
+    lbl = QLabel(vp)
+    lbl.setObjectName("EmptyHint")
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lbl.setWordWrap(True)
+    lbl.setMargin(28)
+    lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+    body = f"<div style='font-size:13px;font-weight:600'>{escape(title)}</div>"
+    if hint:
+        body += f"<div style='font-size:12px;color:{_GREY};margin-top:6px'>{escape(hint)}</div>"
+    lbl.setText(body)
+
+    def sync(*_):
+        try:
+            m = view.model()
+            empty = m is None or m.rowCount() == 0
+            lbl.setGeometry(0, 0, vp.width(), vp.height())
+            lbl.setVisible(empty)
+            if empty:
+                lbl.raise_()
+        except RuntimeError:   # the view/label is being torn down: a queued model signal fired too late
+            pass
+
+    class _F(QObject):
+        def eventFilter(self, _o, ev):
+            if ev.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+                sync()
+            return False
+
+    f = _F(vp)
+    vp.installEventFilter(f)
+    view._empty_hint = (lbl, f)   # keep both alive for the view's lifetime
+    m = view.model()
+    if m is not None:
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset, m.layoutChanged):
+            sig.connect(sync)
+    sync()
+    return lbl
+
+
 def highlight_body(body: str, ctype: str = "") -> str:
     """Public wrapper: syntax-highlight a response/request body as HTML (JSON / markup / generic)."""
     return _highlight_body(body, ctype)

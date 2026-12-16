@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QHeaderView, QLabel, QMessageBox, QPushButton, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import FlowLayout, SEV_COLOR, keep_cell_colors
+from .common import FlowLayout, SEV_COLOR, keep_cell_colors, set_empty_hint
 from ..dialogs import FindingDialog
 from ..security import report
 
@@ -36,6 +36,8 @@ class FindingsTab(QWidget):
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tree.itemDoubleClicked.connect(lambda *_: self._edit())
         self.tree.itemSelectionChanged.connect(self._sync_buttons)   # grey out actions that can't act right now
+        set_empty_hint(self.tree, "No findings yet",
+                       "Run a scan, or click “Add finding” to record one. Findings you add here go into the report.")
         v.addWidget(self.tree, 1)
         # A flow layout so this cluster of actions wraps neatly to the next line on a narrow panel instead of
         # overflowing or forcing the panel wider — the primary action stays first, destructive/export read by colour.

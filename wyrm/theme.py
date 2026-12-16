@@ -17,7 +17,7 @@ from string import Template
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QAbstractButton, QComboBox, QMenu, QMessageBox, QProxyStyle, QTabBar, QWidget
+from PySide6.QtWidgets import QAbstractButton, QComboBox, QMenu, QMessageBox, QProxyStyle, QTabBar, QTableView, QTreeWidget, QWidget
 
 FONT_DIR = Path(__file__).parent / "assets" / "fonts"
 SANS = "IBM Plex Sans"
@@ -27,14 +27,14 @@ SHELL = dict(shell="#161616", shell_text="#f4f4f4", shell_muted="#c6c6c6", shell
              shell_active="#393939", shell_border="#393939")
 
 PALETTES = {
-    "dark": dict(SHELL, bg="#161616", layer="#262626", layer2="#393939", hover="#333333", selected="#393939",
+    "dark": dict(SHELL, bg="#161616", layer="#262626", layer2="#393939", zebra="#2c2c2c", hover="#333333", selected="#393939",
                  field="#262626", text="#f4f4f4", muted="#c6c6c6", placeholder="#6f6f6f", border="#393939",
                  strong="#6f6f6f", interactive="#4589ff", button="#0f62fe", button_hover="#0353e9",
                  secondary="#6f6f6f", secondary_hover="#606060", link="#78a9ff", focus="#ffffff", icon="#f4f4f4",
                  error="#fa4d56", success="#42be65", warning="#f1c21b",
                  tag_ok_bg="#044317", tag_ok_fg="#6fdc8c", tag_bad_bg="#750e13", tag_bad_fg="#ffb3b8",
                  banner="#3d3100", banner_text="#f1c21b", banner_border="#8e6a00"),
-    "light": dict(SHELL, bg="#ffffff", layer="#f4f4f4", layer2="#e0e0e0", hover="#e8e8e8", selected="#e0e0e0",
+    "light": dict(SHELL, bg="#ffffff", layer="#f4f4f4", layer2="#e0e0e0", zebra="#ededed", hover="#e8e8e8", selected="#e0e0e0",
                   field="#f4f4f4", text="#161616", muted="#525252", placeholder="#a8a8a8", border="#e0e0e0",
                   strong="#8d8d8d", interactive="#0f62fe", button="#0f62fe", button_hover="#0353e9",
                   secondary="#393939", secondary_hover="#4c4c4c", link="#0f62fe", focus="#0f62fe", icon="#161616",
@@ -45,7 +45,7 @@ PALETTES = {
     # Burp Suite's dark theme), with mono type in the address bar and data views (see HACKER_QSS).
     "hacker": dict(shell="#0b0d10", shell_text="#e6e8eb", shell_muted="#9aa3ad", shell_hover="#1a1e23",
                    shell_active="#23282e", shell_border="#2a3037",
-                   bg="#111418", layer="#181c21", layer2="#21262c", hover="#1f242a", selected="#2a2f36",
+                   bg="#111418", layer="#181c21", layer2="#21262c", zebra="#1c2127", hover="#1f242a", selected="#2a2f36",
                    field="#14181c", text="#e6e8eb", muted="#9aa3ad", placeholder="#5f6873", border="#2a3037",
                    strong="#4b545e", interactive="#ff7a1a", button="#e8620c", button_hover="#ff7a1a",
                    secondary="#2f353c", secondary_hover="#3a4149", link="#ffa45c", focus="#ff7a1a", icon="#d5d9de",
@@ -306,11 +306,11 @@ QCheckBox::indicator:focus { border: 2px solid $focus; }
 
 /* ---------- data tables / lists (soft rounded surfaces) ---------- */
 QTreeWidget, QTableView, QListWidget {
-    background: $layer; alternate-background-color: $layer; border: 1px solid $border; border-radius: $r_md;
+    background: $layer; alternate-background-color: $zebra; border: 1px solid $border; border-radius: $r_md;
     selection-background-color: $selected; selection-color: $text; outline: none; padding: 4px;
 }
-QTreeWidget::item, QListWidget::item { padding: 6px 6px; border-radius: $r_sm; }
-QTableView::item { padding: 3px 4px; }
+QTreeWidget::item, QListWidget::item { padding: 5px 6px; border-radius: $r_sm; }
+QTableView::item { padding: 5px 6px; }
 QTreeWidget::item:hover, QListWidget::item:hover, QTableView::item:hover { background: $hover; }
 QTreeWidget::item:selected, QListWidget::item:selected, QTableView::item:selected { background: $selected; color: $text; }
 QHeaderView { background: transparent; }
@@ -546,6 +546,8 @@ class AppStyle(QProxyStyle):
         w = args[0] if args else None
         if isinstance(w, (QAbstractButton, QTabBar)):  # buttons, tool buttons, checkboxes, radios, tabs
             w.setCursor(Qt.CursorShape.PointingHandCursor)
+        if isinstance(w, (QTreeWidget, QTableView)):   # data tables get a quiet zebra stripe for row scanning
+            w.setAlternatingRowColors(True)            # (nav/command lists are QListWidget — unaffected)
         if isinstance(w, QMessageBox) and not w.property("wyrm_frameless"):
             # message boxes have their own Cancel / Close buttons: no OS title bar with a second close button
             w.setProperty("wyrm_frameless", True)

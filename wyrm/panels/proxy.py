@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLin
 
 from ..security import mitm, reqexport
 from .common import (RawRequestHighlighter, ResponseHighlighter, color_item, keep_cell_colors, method_color,
-                     mono, status_color)
+                     mono, set_empty_hint, status_color)
 
 
 class ProxyTab(QWidget):
@@ -118,6 +118,8 @@ class ProxyTab(QWidget):
         self.tree.setColumnWidth(1, 60)
         self.tree.setColumnWidth(2, 55)
         self.tree.setColumnWidth(3, 62)   # Proto: 'h2' or 'http/1.1' — shows the intercepted protocol
+        set_empty_hint(self.tree, "No proxy traffic yet",
+                       "Browse with the proxy on and requests appear here — click one to see its request and response.")
         self.tree.currentItemChanged.connect(self._show)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._menu)

@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .common import keep_cell_colors, method_color, status_color
+from .common import keep_cell_colors, method_color, set_empty_hint, status_color
 
 
 # JS run after a page loads: the page's <a href> targets (resolved by the browser), capped.
@@ -90,6 +90,8 @@ class SiteMapTab(QWidget):
         self.tree.setHeaderLabels(["Path", "Status", "Methods", "Source"])
         keep_cell_colors(self.tree)   # keep the status/method colours on the selected row
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        set_empty_hint(self.tree, "No site map yet",
+                       "Browse the target (proxy on) and its hosts, paths, links and robots/sitemap entries appear here.")
         self.tree.itemDoubleClicked.connect(self._open)
         v.addWidget(self.tree, 1)
         self.count = QLabel("")

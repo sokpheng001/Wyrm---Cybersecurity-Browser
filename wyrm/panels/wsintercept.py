@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPlain
                                QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..security import mitm
-from .common import mono
+from .common import mono, set_empty_hint
 
 ARROW = {"out": "▲ to server", "in": "▼ to page"}
 
@@ -74,6 +74,8 @@ class WsTab(QWidget):
         self.tree.setColumnWidth(0, 70)
         self.tree.setColumnWidth(1, 90)
         self.tree.setColumnWidth(2, 60)
+        set_empty_hint(self.tree, "No WebSocket frames yet",
+                       "Open a page that uses WebSockets — frames appear here and can be held, edited or dropped.")
         self.tree.currentItemChanged.connect(self._show)
         split.addWidget(self.tree)
         self.editor = mono(QPlainTextEdit())

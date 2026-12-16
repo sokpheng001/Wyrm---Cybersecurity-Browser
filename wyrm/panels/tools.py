@@ -12,7 +12,7 @@ from html import escape
 from urllib.parse import quote, urlparse
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QGuiApplication, QTextOption
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextOption
 from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QTabBar, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 # split_request / compose_request are shared (also used by Intruder and the Proxy intercept editor).
@@ -782,7 +782,7 @@ class ToolsTab(QWidget):
         row.setSpacing(8)
         self.r_send = QPushButton("Send")
         self.r_send.setObjectName("Primary")
-        self.r_send.setToolTip("Send this request and show the response below")
+        self.r_send.setToolTip("Send this request and show the response below  (Ctrl+Enter)")
         self.r_send.clicked.connect(self._send)
         row.addWidget(self.r_send)
         r_paste = QPushButton("Paste raw")
@@ -807,6 +807,10 @@ class ToolsTab(QWidget):
         self.r_body = mono(QPlainTextEdit())
         self.r_body.setPlaceholderText("Request body")
         self._body_hl = BodyHighlighter(self.r_body)       # colour JSON / XML / form payloads
+        for _ed in (self.r_req, self.r_body):              # Ctrl+Enter sends from the editor (Burp/Caido muscle memory)
+            _sc = QShortcut(QKeySequence("Ctrl+Return"), _ed)
+            _sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            _sc.activated.connect(self._send)
         # Soft-wrap long lines so a minified payload / long URL flows onto the next line (Burp-style) instead of
         # scrolling off to the right. Wrap at a word boundary where possible, else anywhere.
         for _ed in (self.r_req, self.r_body):

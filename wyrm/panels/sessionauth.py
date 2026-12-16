@@ -108,6 +108,7 @@ class SessionAuthTab(QWidget):
         b_save.clicked.connect(self._save)
         btns.addWidget(b_save)
         b_run = QPushButton("Run macro now")
+        b_run.setObjectName("Primary")   # the panel's main action — match the Primary CTA style used elsewhere
         b_run.setToolTip("Send the login request once right now and capture its session cookies")
         b_run.clicked.connect(self._run_now)
         btns.addWidget(b_run)

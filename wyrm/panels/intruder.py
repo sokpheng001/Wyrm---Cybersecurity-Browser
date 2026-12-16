@@ -11,10 +11,10 @@ from html import escape
 from urllib.parse import urlparse
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QGuiApplication, QTextCursor, QTextOption
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QKeySequence, QShortcut, QTextCursor, QTextOption
 from PySide6.QtWidgets import QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QSplitter, QTreeWidget, QVBoxLayout, QWidget
 
-from .common import BodyHighlighter, RawRequestHighlighter, ResponseHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, split_request
+from .common import BodyHighlighter, RawRequestHighlighter, ResponseHighlighter, STATUS_COLOR, _SortItem, _pane, compose_request, mono, set_empty_hint, split_request
 from ..security import fuzzer, tools
 
 
@@ -152,8 +152,12 @@ class IntruderTab(QWidget):
         runrow = QHBoxLayout()
         self.b_start = QPushButton("Start attack")
         self.b_start.setObjectName("Primary")
-        self.b_start.setToolTip("Begin sending the payloads to the §-marked positions (in-scope targets only)")
+        self.b_start.setToolTip("Begin sending the payloads to the §-marked positions, in-scope targets only  (Ctrl+Enter)")
         self.b_start.clicked.connect(self._start)
+        for _ed in (self.req, self.body):                  # Ctrl+Enter starts the attack from the request editor
+            _sc = QShortcut(QKeySequence("Ctrl+Return"), _ed)
+            _sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            _sc.activated.connect(self._start)
         self.b_stop = QPushButton("Stop")
         self.b_stop.setEnabled(False)
         self.b_stop.setToolTip("Stop the running attack after the request in flight finishes")
@@ -175,6 +179,8 @@ class IntruderTab(QWidget):
         self.table.setHeaderLabels(["#", "Payload", "Status", "Length", "Time (ms)", "Location / Error"])
         self.table.setRootIsDecorated(False)
         self.table.setSortingEnabled(True)
+        set_empty_hint(self.table, "No results yet",
+                       "Mark payload positions with §, add payloads, then Start attack — each request's result lands here.")
         # Size the compact numeric columns to their header/content so they never overflow the dock and squeeze
         # the Payload column down to a truncated "Paylo…". Payload and Location/Error share the rest.
         _hdr = self.table.header()

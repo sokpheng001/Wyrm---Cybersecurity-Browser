@@ -19,11 +19,11 @@ from urllib.parse import parse_qsl, urlparse, urlsplit
 import requests
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QSplitter,
                                QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .common import SEV_COLOR, sev_badge, sev_title
+from .common import SEV_COLOR, set_empty_hint, sev_badge, sev_title
 from ..security.audit import engine
 from ..security.audit.advice import advice as _advice
 from ..widgets import BusyOverlay
@@ -97,6 +97,10 @@ class AuditTab(QWidget):
         self.b_run.setEnabled(False)
         self.b_run.clicked.connect(self._run)
         row.addWidget(self.b_run)
+        _sc = QShortcut(QKeySequence("Ctrl+Return"), self)   # Ctrl+Enter runs the scan when a request is loaded
+        _sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        _sc.activated.connect(lambda: self.b_run.isEnabled() and self._run())
+        self.b_run.setToolTip("Scan the loaded request for vulnerabilities  (Ctrl+Enter)")
         self.b_site = QPushButton("Scan in-scope traffic")
         self.b_site.setToolTip("Audit every in-scope request Wyrm has seen through the proxy (browse the app first).")
         self.b_site.clicked.connect(self._run_site)
@@ -115,6 +119,8 @@ class AuditTab(QWidget):
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Issue", "Severity", "Parameter", "Confidence"])
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        set_empty_hint(self.tree, "No issues yet",
+                       "Run an active scan on a request or a whole site — SQLi, XSS, SSRF and more appear here.")
         self.tree.currentItemChanged.connect(self._show)
         split.addWidget(self.tree)
         self.busy = BusyOverlay(self.tree)

@@ -15,7 +15,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .common import HDR_COLOR, color_item, highlight_body, keep_cell_colors, method_color, mono, status_color
+from .common import HDR_COLOR, color_item, highlight_body, keep_cell_colors, method_color, mono, set_empty_hint, status_color
 from ..security import reqexport
 
 
@@ -59,6 +59,8 @@ class CaptureTab(QWidget):
         self.tree.setColumnWidth(0, 60)
         self.tree.setColumnWidth(1, 90)
         self.tree.setColumnWidth(2, 360)
+        set_empty_hint(self.tree, "Nothing captured yet",
+                       "Browse a page and its fetch/XHR calls and WebSocket frames (with bodies) are captured here.")
         self.tree.currentItemChanged.connect(self._show)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._menu)

@@ -11,7 +11,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyMod
 from PySide6.QtGui import QBrush, QColor, QGuiApplication
 from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton, QTableView, QVBoxLayout, QWidget
 
-from .common import keep_cell_colors, method_color, mono
+from .common import keep_cell_colors, method_color, mono, set_empty_hint
 from ..linkguard import registered_domain
 from ..security import reqexport
 
@@ -170,6 +170,8 @@ class TrafficTab(QWidget):
         h.setResizeContentsPrecision(16)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
+        set_empty_hint(self.table, "No requests yet",
+                       "Browse and every request the page makes is logged here — filter by method, host or status.")
         self.table.doubleClicked.connect(lambda idx: self._send_to_repeater(self._row(idx)))
         v.addWidget(self.table, 1)
         self.count = QLabel("")

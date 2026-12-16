@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-from .common import SEV_COLOR, sev_badge
+from .common import SEV_COLOR, set_empty_hint, sev_badge
 from ..security import (
     contentdisc, desync, jsrecon, mailsec, pdtools, portscan, severity as _sev, takeover, techdetect, tlsaudit,
     webchecks,
@@ -116,6 +116,7 @@ class ScannerTab(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Target"))
         self.target = QLineEdit()
+        self.target.returnPressed.connect(self.run_tool)   # press Enter in the target box to run the selected tool
         self.target.setPlaceholderText("example.com,  https://app.example.com/path,  host:8443,  IP  or  10.0.0.0/24")
         self.target.setToolTip("Type a domain, URL, host:port, IP, IP range (CIDR) or AS number. Wyrm gives each tool "
                                "what it needs: domain tools get the domain, URL tools get a URL (https:// if the "
@@ -242,6 +243,8 @@ class ScannerTab(QWidget):
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self._has_sev = False
         self.tree.setColumnHidden(1, True)   # the Severity column appears only when a tool actually reports one
+        set_empty_hint(self.tree, "No results yet",
+                       "Pick a tool and a target above, then click Run — results stream in here as they're found.")
         self.tree.currentItemChanged.connect(self._show)
         self.tree.itemDoubleClicked.connect(lambda it, _c: QGuiApplication.clipboard().setText(it.text(0)))
         split.addWidget(self.tree)

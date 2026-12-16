@@ -46,50 +46,50 @@ class Tool:
 
 # The ProjectDiscovery suite. `{t}` is the target. All use -silent and JSON/JSONL output so we can stream rows.
 TOOLS: list[Tool] = [
-    Tool("subfinder", "subfinder", "Passive subdomain discovery for a domain", False, "domain",
+    Tool("subfinder", "subfinder", "Find a domain's subdomains (passive — no contact with the target)", False, "domain",
          ["-silent", "-oJ", "-d", "{t}"], result_keys=("host",)),
-    Tool("asnmap", "asnmap", "ASN / organisation → IP ranges", False, "domain",
+    Tool("asnmap", "asnmap", "Map an organisation's ASN to its IP ranges", False, "domain",
          ["-silent", "-json", "-d", "{t}"], result_keys=("as_number", "as_name", "as_range")),
     Tool("dnsx", "dnsx", "Resolve DNS records (A/AAAA/CNAME) for a host", True, "domain",
          ["-silent", "-json", "-a", "-aaaa", "-cname", "-resp", "-l", "{t}"], result_keys=("host", "a", "cname")),
-    Tool("tlsx", "tlsx", "TLS certificate data (issuer, names, expiry)", True, "host",
+    Tool("tlsx", "tlsx", "Read the TLS certificate (issuer, names, expiry)", True, "host",
          ["-silent", "-json", "-san", "-cn", "-u", "{t}"],
          result_keys=("host", "subject_cn", "issuer_cn")),
-    Tool("naabu", "naabu", "Fast port scan (top ports) of a host", True, "host",
+    Tool("naabu", "naabu", "Scan a host's top ports (fast)", True, "host",
          ["-silent", "-json", "-top-ports", "100", "-host", "{t}"], result_keys=("port", "host")),
-    Tool("httpx", "httpx", "Probe a host/URL: status, title, tech, server", True, "host",
+    Tool("httpx", "httpx", "Probe a host or URL: status, title, tech, server", True, "host",
          ["-silent", "-json", "-title", "-status-code", "-tech-detect", "-web-server", "-u", "{t}"],
          result_keys=("url", "status_code", "title", "webserver")),
     # Speed-up: bounded concurrency/parallelism and a short per-request timeout suit the small scopes Wyrm is
     # used on (a 5-page site took 13 s with the defaults); -jsl (jsluice) also finds endpoints that exist only as
     # JavaScript string constants, e.g. const API="/api/v1/admin/export".
-    Tool("katana", "katana", "Crawl a site and list its URLs (incl. endpoints in JavaScript)", True, "url",
+    Tool("katana", "katana", "Crawl a site for its URLs, including endpoints hidden in JavaScript", True, "url",
          ["-silent", "-jsonl", "-d", "2", "-kf", "all", "-jsl", "-c", "10", "-p", "10", "-timeout", "5",
           "-u", "{t}"], result_keys=("request.endpoint",)),
     # nuclei presets. Measured on the local lab (127.0.0.1 test lab, Nov 2026): all ~14k templates
     # took 425 s; the default tag preset found the same 14 results (git-config, missing security headers, tech)
     # in 224 s; automatic scan (-as, templates for the detected technologies only) took 59 s but missed the
     # medium git-config exposure, so it's offered as the fastest option rather than the default.
-    Tool("nuclei", "nuclei", "Vulnerability scan — exposures, misconfigurations, headers, tech (recommended)", True,
+    Tool("nuclei", "nuclei", "Vulnerability scan: exposures, misconfigurations, headers, tech (recommended)", True,
          "url", ["-silent", "-jsonl", "-tags", "tech,exposure,config,misconfig,headers", "-u", "{t}"],
          result_keys=("template-id", "info.name", "matched-at", "info.severity")),
-    Tool("nuclei-auto", "nuclei (automatic, fastest)", "Only templates for the site's detected technologies (-as)",
+    Tool("nuclei-auto", "nuclei (automatic, fastest)", "Vulnerability scan — only templates for the detected tech (fastest)",
          True, "url", ["-silent", "-jsonl", "-as", "-u", "{t}"],
          result_keys=("template-id", "info.name", "matched-at", "info.severity"), exe="nuclei"),
-    Tool("nuclei-full", "nuclei (all templates)", "Vulnerability scan with every template (slowest)", True, "url",
+    Tool("nuclei-full", "nuclei (all templates)", "Vulnerability scan using every template (slowest)", True, "url",
          ["-silent", "-jsonl", "-u", "{t}"],
          result_keys=("template-id", "info.name", "matched-at", "info.severity"), exe="nuclei"),
     Tool("nuclei-trending", "nuclei (trending — critical/high CVEs)",
-         "Only critical & high CVE templates — the actively-exploited class, auto-updated every 6 h", True, "url",
+         "Vulnerability scan: trending critical & high CVEs (auto-updated)", True, "url",
          ["-silent", "-jsonl", "-tags", "cve", "-severity", "critical,high", "-u", "{t}"],
          result_keys=("template-id", "info.name", "matched-at", "info.severity"), exe="nuclei"),
-    Tool("cdncheck", "cdncheck", "Is the host behind a CDN / WAF / cloud?", True, "host",
+    Tool("cdncheck", "cdncheck", "Detect a CDN, WAF or cloud fronting a host", True, "host",
          ["-silent", "-jsonl", "-resp", "-i", "{t}"], result_keys=("input", "ip", "cdn_name", "waf_name", "cloud_name")),
-    Tool("uncover", "uncover", "Find exposed hosts via search engines (Shodan/Censys/Fofa keys)", False, "domain",
+    Tool("uncover", "uncover", "Find exposed hosts via search engines (needs Shodan/Censys/Fofa API keys)", False, "domain",
          ["-silent", "-json", "-q", "{t}"], result_keys=("ip", "port", "host")),
-    Tool("mapcidr", "mapcidr", "Expand / aggregate a CIDR range into IPs", False, "cidr",
+    Tool("mapcidr", "mapcidr", "Expand or aggregate a CIDR range into IPs", False, "cidr",
          ["-silent", "-cidr", "{t}"], result_keys=()),
-    Tool("alterx", "alterx", "Generate subdomain permutation wordlist for a domain", False, "domain",
+    Tool("alterx", "alterx", "Generate a subdomain permutation wordlist for a domain", False, "domain",
          ["-silent", "-enrich", "-l", "{t}"], result_keys=()),
 ]
 TOOLS_BY_KEY = {t.key: t for t in TOOLS}
