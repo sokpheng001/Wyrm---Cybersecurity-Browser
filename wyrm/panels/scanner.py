@@ -120,7 +120,8 @@ class ScannerTab(QWidget):
         self.target.setPlaceholderText("example.com,  https://app.example.com/path,  host:8443,  IP  or  10.0.0.0/24")
         self.target.setToolTip("Type a domain, URL, host:port, IP, IP range (CIDR) or AS number. Wyrm gives each tool "
                                "what it needs: domain tools get the domain, URL tools get a URL (https:// if the "
-                               "site supports it, else http://), and port-aware tools keep your port.")
+                               "site supports it, else http://), and port-aware tools keep your port. "
+                               "Press Enter to run the selected tool.")
         row.addWidget(self.target, 1)
         use = QPushButton("Use current")
         use.clicked.connect(self.use_current)
