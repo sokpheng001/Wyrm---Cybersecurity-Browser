@@ -21,6 +21,21 @@ from ..security import reqexport, tools
 from ..widgets import SkeletonOverlay, WrapRow
 
 
+def _accent_button(text: str, color: str, hover: str) -> QPushButton:
+    """A filled, colour-coded action button — used to tell the Repeater request actions apart at a glance
+    (e.g. amber Active scan, purple Race ×20). White label on the role colour, darker on hover. The padding /
+    radius / min-height mirror the themed default button (theme.py) so it sits at the SAME full height as Send
+    and Copy as, just in its own colour."""
+    b = QPushButton(text)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setStyleSheet(
+        f"QPushButton{{background:{color};color:#ffffff;border:none;border-radius:6px;"
+        "padding:9px 18px;min-height:15px;font-weight:600;}"
+        f"QPushButton:hover{{background:{hover};}}"
+        f"QPushButton:disabled{{background:#c6c6c6;color:#ffffff;}}")
+    return b
+
+
 class _Cancelled(Exception):
     """Raised inside an exploit oracle when the user presses Stop, to unwind the extraction loop."""
 
@@ -837,17 +852,19 @@ class ToolsTab(QWidget):
         split.setSizes([140, 80, 320])
         v.addWidget(split, 1)
         row2 = QHBoxLayout()
-        row2.setSpacing(8)
+        row2.setSpacing(10)
         self.r_follow = QCheckBox("Follow redirects")
         row2.addWidget(self.r_follow)
         row2.addStretch(1)
-        scan = QPushButton("Active scan")
-        scan.setFixedHeight(28)
+        # Colour-code the request actions so they read at a glance (and sit at full button height, not cramped):
+        #   Active scan — amber  (#f1620e): an active/offensive audit of this request
+        #   Race ×20    — purple (#8a3ffc): a burst/race-condition attack
+        #   Copy as     — neutral slate: a non-attack utility, kept calm so the two attack actions stand out
+        scan = _accent_button("Active scan", "#f1620e", "#d4540b")
         scan.setToolTip("Audit this request for XSS / SQLi / SSTI / traversal / open redirect / CRLF (in-scope only)")
         scan.clicked.connect(lambda: self._r_active_scan())
         row2.addWidget(scan)
-        self.r_race = QPushButton("Race ×20")
-        self.r_race.setFixedHeight(28)
+        self.r_race = _accent_button("Race ×20", "#8a3ffc", "#7322e8")
         self.r_race.setToolTip("Fire 20 copies of this request at once to test for a race condition (TOCTOU) — "
                                "e.g. redeeming a single-use coupon twice. In-scope targets only.")
         self.r_race.clicked.connect(self._r_race)
@@ -855,7 +872,6 @@ class ToolsTab(QWidget):
         # A themed QPushButton (not a bare QToolButton) so it matches the other buttons and gets a clean chevron
         # drop-down arrow (QPushButton::menu-indicator in the theme) instead of the platform's default triangle.
         copy = QPushButton("Copy as")
-        copy.setFixedHeight(28)
         copy.setToolTip("Copy this request as code for another tool (cURL, Python, fetch, PowerShell)")
         cmenu = QMenu(copy)
         for lang in reqexport.LANGS:

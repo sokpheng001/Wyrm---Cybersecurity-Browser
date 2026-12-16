@@ -92,23 +92,12 @@ class IntruderTab(QWidget):
         v.addWidget(split, 1)
 
         cfg = QHBoxLayout()
-        cfg.setSpacing(8)
-        # the two throttle inputs are matched in size, and each carries its own role colour (and a matching label)
-        # so you can tell at a glance which is the speed and which is the hard cap:
+        cfg.setSpacing(10)
+        # the two throttle inputs each carry a role colour (and a matching label) so you can tell at a glance
+        # which is the speed and which is the hard cap:
         #   Rate         — blue  (#0f62fe): how fast requests go out (req/s)
         #   Max requests — amber (#f1620e): the ceiling on how many are sent at all
         RATE_COLOR, MAX_COLOR = "#0f62fe", "#f1620e"
-        FIELD_W, FIELD_H = 140, 30
-
-        def _role_style(color: str) -> str:
-            # Round only the left corners (the role-colour accent side). The native +/- stepper buttons sit flush
-            # in the top-right/bottom-right corners, and a full border-radius made their square corners poke out
-            # past the rounded border. Styling the buttons themselves blanks the +/- glyphs (see theme.py note),
-            # so we keep the right edge square instead and let the steppers sit cleanly inside the border.
-            return (f"QAbstractSpinBox{{border:1px solid {color};border-left:3px solid {color};"
-                    "border-top-left-radius:6px;border-bottom-left-radius:6px;"
-                    "border-top-right-radius:0;border-bottom-right-radius:0;padding:2px 6px;}"
-                    f"QAbstractSpinBox:focus{{border:2px solid {color};border-left:3px solid {color};}}")
 
         rate_lbl = QLabel("Rate")
         rate_lbl.setStyleSheet(f"color:{RATE_COLOR};font-weight:600")
@@ -118,24 +107,18 @@ class IntruderTab(QWidget):
         self.rate.setSingleStep(0.5)
         self.rate.setValue(5.0)
         self.rate.setSuffix(" req/s")
-        self.rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.PlusMinus)   # clear +/- steppers
-        self.rate.setFixedSize(FIELD_W, FIELD_H)
         self.rate.setToolTip("How fast requests are sent (requests per second)")
-        self.rate.setStyleSheet(_role_style(RATE_COLOR))
-        cfg.addWidget(self.rate)
-        cfg.addSpacing(16)
+        cfg.addWidget(self._stepper(self.rate, RATE_COLOR, "#0043ce", 110))
+        cfg.addSpacing(18)
         max_lbl = QLabel("Max requests")
         max_lbl.setStyleSheet(f"color:{MAX_COLOR};font-weight:600")
         cfg.addWidget(max_lbl)
         self.maxreq = QSpinBox()
         self.maxreq.setRange(1, fuzzer.MAX_REQUESTS_CEILING)
         self.maxreq.setValue(200)
-        self.maxreq.setButtonSymbols(QSpinBox.ButtonSymbols.PlusMinus)
-        self.maxreq.setFixedSize(FIELD_W, FIELD_H)
         self.maxreq.setToolTip("The ceiling on how many requests this run may send in total")
-        self.maxreq.setStyleSheet(_role_style(MAX_COLOR))
         self.maxreq.valueChanged.connect(self._update_budget)
-        cfg.addWidget(self.maxreq)
+        cfg.addWidget(self._stepper(self.maxreq, MAX_COLOR, "#d4540b", 100))
         cfg.addStretch(1)
         v.addLayout(cfg)
         # one tidy status line instead of two cramped labels on the control row
@@ -179,6 +162,43 @@ class IntruderTab(QWidget):
         self.result.connect(self._on_result)
         self._update_positions()
         self._update_budget()
+
+    def _stepper(self, spin, color: str, hover: str, width: int):
+        """A clean, roomy number stepper: a filled role-coloured −/+ button on each side of the value, with the
+        number in a matching role-bordered field between them. We draw our own buttons (native +/- steppers are
+        cramped in a short box and can't be restyled without blanking their glyphs — see theme.py). Each button is
+        styled directly, not via a parent selector, so the glyphs always paint."""
+        spin.setButtonSymbols(spin.ButtonSymbols.NoButtons)   # hide the native steppers; we add our own
+        spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        spin.setFixedHeight(34)
+        spin.setMinimumWidth(width)
+        spin.setStyleSheet(
+            f"QAbstractSpinBox{{border:1px solid {color};border-radius:6px;background:palette(base);padding:0 8px;}}"
+            f"QAbstractSpinBox:focus{{border:2px solid {color};}}")
+
+        def _btn(text, slot):
+            b = QPushButton(text)
+            b.setFixedSize(34, 34)
+            b.setAutoRepeat(True)                          # hold to keep stepping
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            # padding:0 / min-width:0 override the themed button metrics (padding:9px 18px, min-height:15px),
+            # which would otherwise squeeze a 34px square button's content to nothing and clip the −/+ glyph.
+            b.setStyleSheet(
+                f"QPushButton{{background:{color};color:#ffffff;border:none;border-radius:6px;"
+                "padding:0;min-width:0;font-size:18px;font-weight:700;}"
+                f"QPushButton:hover{{background:{hover};}}")
+            b.clicked.connect(slot)
+            return b
+
+        box = QWidget()
+        h = QHBoxLayout(box)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        h.addWidget(_btn("−", spin.stepDown))         # proper minus sign (−), not a hyphen
+        h.addWidget(spin, 1)
+        h.addWidget(_btn("+", spin.stepUp))
+        return box
 
     def load_request(self, method: str, url: str, headers: dict, body: str = ""):
         """Fill Intruder from another tool (Traffic, Intercept). Mark what to fuzz with §…§ (e.g. select a value

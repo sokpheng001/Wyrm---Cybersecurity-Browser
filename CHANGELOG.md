@@ -4,6 +4,15 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.11
+
+- **Clearer number steppers in Intruder.** The **Rate** and **Max requests** inputs now have roomy, colour-matched
+  **−/+ buttons** on either side of the value (blue for Rate, amber for Max requests) instead of the cramped native
+  spinners that crowded the number.
+- **Colour-coded Repeater actions.** The request action buttons are now easy to tell apart at a glance and sit at
+  full height: **Active scan** is amber, **Race ×20** is purple, and **Copy as** stays a neutral utility — no more
+  three identical dark buttons.
+
 ## v0.6.10
 
 - **The Burp-style raw request editor is now everywhere requests are edited.** The method + URL on the first line,
