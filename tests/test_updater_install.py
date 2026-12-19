@@ -41,6 +41,12 @@ def test_windows_update_waits_for_exit_then_installs_and_relaunches(monkeypatch)
     assert updater._ps_quote(sys.executable) in cmd   # the app's own exe is restarted after the installer exits
     # It must NOT spawn the installer .exe directly (that launched it while the app was still alive -> crash).
     assert not str(argv[0]).lower().endswith(".exe") or argv[0] == "powershell"
+    # CRITICAL regression guard (the bug that silently broke EVERY Windows self-update): the helper must be launched
+    # with CREATE_NO_WINDOW alone and NEVER DETACHED_PROCESS. DETACHED_PROCESS (0x8) leaves powershell.exe with no
+    # console/stdio, so it exits at startup before running a single line -> no installer, no relaunch, no update.log.
+    flags = calls[0][1].get("creationflags", 0)
+    assert flags & 0x08000000, "helper must use CREATE_NO_WINDOW so powershell has a (hidden) console to run in"
+    assert not (flags & 0x00000008), "helper must NOT use DETACHED_PROCESS — it kills powershell before it runs"
 
 
 def test_windows_update_later_does_not_relaunch(monkeypatch):

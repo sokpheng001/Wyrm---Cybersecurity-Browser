@@ -632,9 +632,15 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
         "FreeLock; "
         f"{relaunch_cmd}"
     )
-    # DETACHED_PROCESS | CREATE_NO_WINDOW: survives our exit, no console flashes.
+    # CREATE_NO_WINDOW ONLY (0x08000000) — never DETACHED_PROCESS (0x8). DETACHED_PROCESS gives powershell.exe no
+    # console and no std handles, so it exits during host start-up before running a single line: that silently broke
+    # EVERY Windows self-update from commit 1a9d111 on (no installer, no relaunch — not even update.log was created,
+    # which is exactly the "updated but never reopened / can't relaunch" symptom). CREATE_NO_WINDOW gives it a hidden
+    # console so it initialises and runs, and the helper still outlives our os._exit() hand-off (verified: it keeps
+    # running seconds after the parent exits). stdio -> DEVNULL so it never touches our closing handles.
     subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps],
-                     creationflags=0x00000008 | 0x08000000, close_fds=True)
+                     creationflags=0x08000000, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def run_installer(path: Path, relaunch: bool = True) -> None:
