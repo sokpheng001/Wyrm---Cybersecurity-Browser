@@ -86,7 +86,7 @@ ROUNDED_POPUPS = sys.platform in ("darwin", "win32")
 # Frameless pop-up windows that get see-through rounded corners (each has a background + radius rule above/below).
 ROUNDED_WINDOWS = {"ConfirmDialog", "ClearDataDialog", "CmdPalette", "TabSearchPopup", "DownloadsPopup"}
 RADII = dict(r_xs="2px", r_sm="3px", r_md="6px", r_lg="8px",
-             r_pop="6px" if ROUNDED_POPUPS else "0", r_tip="3px" if ROUNDED_POPUPS else "0")
+             r_pop="6px" if ROUNDED_POPUPS else "0", r_tip="8px" if ROUNDED_POPUPS else "0")
 
 QSS = Template("""
 * { font-family: "$sans"; }
@@ -514,7 +514,11 @@ class _RoundMask(QObject):
     the rounded menu users were still seeing. Mask only: it never paints over the menu's own stylesheet background
     or items, and is kept in step with the menu's size on Show/Resize."""
 
-    _R = 6   # matches QMenu's border-radius ($r_pop on rounded-popup platforms)
+    _R = 6   # default matches QMenu's border-radius ($r_pop on rounded-popup platforms)
+
+    def __init__(self, r: int = 6):
+        super().__init__()
+        self._R = r   # per-instance radius so tooltips (8px) and menus (6px) can each match their own fill
 
     def eventFilter(self, w, ev):
         try:
@@ -539,6 +543,7 @@ class AppStyle(QProxyStyle):
 
     _menu_filter = None
     _menu_mask = None
+    _tip_mask = None
     _round_filter = None
 
     def polish(self, *args):
@@ -564,6 +569,17 @@ class AppStyle(QProxyStyle):
                     if AppStyle._round_filter is None or not shiboken6.isValid(AppStyle._round_filter):
                         AppStyle._round_filter = _RoundedWindow()
                     w.installEventFilter(AppStyle._round_filter)
+        if ROUNDED_POPUPS and isinstance(w, QWidget) and w.metaObject().className() == "QTipLabel":
+            # A tooltip is a separate top-level window: the QToolTip border-radius only rounds the painted fill, so
+            # the square window corners still showed behind it. Clip it to the same rounded shape menus use.
+            import shiboken6
+            if AppStyle._tip_mask is None or not shiboken6.isValid(AppStyle._tip_mask):
+                AppStyle._tip_mask = _RoundMask(8)   # matches QToolTip's border-radius ($r_tip = 8px)
+            try:
+                w.removeEventFilter(AppStyle._tip_mask)
+                w.installEventFilter(AppStyle._tip_mask)
+            except RuntimeError:  # the tooltip is being destroyed
+                pass
         if isinstance(w, QMenu):
             import shiboken6
             # one shared instance, kept alive on the class; recreated if Qt already destroyed it (app shutdown)
