@@ -1,8 +1,8 @@
 # Wyrm scanner benchmark
 
-Target: deliberately-vulnerable + safe local fixture (benchlab). Cases: 26.
+Target: deliberately-vulnerable + safe local fixture (benchlab). Cases: 29.
 
-- **Detected (TP):** 26/26
+- **Detected (TP):** 29/29
 - **Missed (FN):** 0
 - **False positives (FP):** 0
 
@@ -28,6 +28,9 @@ Target: deliberately-vulnerable + safe local fixture (benchlab). Cases: 26.
 | JWT weak secret | `jwt-weak-secret` | yes | none |
 | sensitive file (.git) | `exposed-file` | yes | none |
 | dangerous HTTP method (TRACE) | `http-methods` | yes | none |
+| LLM prompt injection | `llm-injection` | yes | none |
+| LLM insecure output (LLM02) | `llm-output` | yes | none |
+| LLM system-prompt leak (LLM07) | `llm-system-prompt-leak` | yes | none |
 | passive: missing security headers | `Missing` | yes | none |
 | passive: version disclosure | `version disclosure` | yes | none |
 | passive: weak cookie flags | `without` | yes | none |

@@ -47,6 +47,22 @@ ADVICE = {
     "ssti": ("Never pass user input into template source; use a logic-less/sandboxed template engine and pass user "
              "data only as context variables.",
              ["https://portswigger.net/web-security/server-side-template-injection"]),
+    "llm-injection": ("Treat all model input as untrusted and never let it override system instructions: separate the "
+                      "system prompt from user content, constrain the model with strict output schemas/allow-lists, "
+                      "validate and sandbox any tool/agent actions it can trigger, and never render or execute model "
+                      "output without encoding it. Keep a human in the loop for high-impact actions.",
+                      ["https://genai.owasp.org/llm-top-10/",
+                       "https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html"]),
+    "llm-output": ("Treat model output as untrusted data, exactly like user input: contextually HTML/JS-encode it "
+                   "before rendering, never pass it to innerHTML/eval/a template without escaping, and constrain it "
+                   "with an output schema or allow-list. A strong Content-Security-Policy limits the blast radius if "
+                   "unsafe output slips through.",
+                   ["https://genai.owasp.org/llmrisk/llm02-insecure-output-handling/",
+                    "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"]),
+    "llm-system-prompt-leak": ("Don't rely on the system prompt staying secret: put no credentials, keys or hidden "
+                               "business rules in it, enforce authorization server-side rather than in prompt text, "
+                               "and add output filtering that refuses to echo the system/developer instructions.",
+                               ["https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/"]),
     "traversal": ("Resolve requested paths against a fixed base directory and reject traversal sequences; prefer an "
                   "allow-list of permitted filenames rather than taking a path from the user.",
                   ["https://owasp.org/www-community/attacks/Path_Traversal"]),

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import http.client
 import pathlib
+import socket
+import struct
 import sys
 import urllib.parse
 
@@ -32,12 +34,20 @@ WEAK_JWT = benchlab.WEAK_JWT
 def _make_send(base):
     host = urllib.parse.urlsplit(base).netloc
 
+    # A full scan opens hundreds of short-lived connections; benchlab closes each one (no keep-alive). On Windows
+    # the client-side ports then pile up in TIME_WAIT and later probes start timing out (which looks like false
+    # negatives). We force an abortive close (SO_LINGER 0 -> RST) so each port is freed at once, keeping the
+    # benchmark deterministic no matter how many checks run.
+    _LINGER = struct.pack("ii", 1, 0)
+
     def send(method, url, headers, body):
         parts = urllib.parse.urlsplit(url)
         path = parts.path + (("?" + parts.query) if parts.query else "")
         conn = http.client.HTTPConnection(host, timeout=8)
         try:
             h = {k: v for k, v in (headers or {}).items() if k.lower() not in ("host", "content-length")}
+            conn.connect()
+            conn.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, _LINGER)
             conn.request(method, path, body=(body or None), headers=h)
             r = conn.getresponse()
             raw = r.read()
@@ -81,6 +91,15 @@ def _cases(base):
         ("JWT weak secret", ("active", "jwt-weak-secret"), ("GET", "/safe/page", jwt_hdr, ""), None),
         ("sensitive file (.git)", ("active", "exposed-file"), g("/vuln/xss?q=1"), None),  # check probes /.git etc itself
         ("dangerous HTTP method (TRACE)", ("active", "http-methods"), g("/vuln/page"), g("/safe/page")),
+        ("LLM prompt injection", ("active", "llm-injection"),
+         ("POST", "/vuln/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}'),
+         ("POST", "/safe/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}')),
+        ("LLM insecure output (LLM02)", ("active", "llm-output"),
+         ("POST", "/vuln/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}'),
+         ("POST", "/safe/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}')),
+        ("LLM system-prompt leak (LLM07)", ("active", "llm-system-prompt-leak"),
+         ("POST", "/vuln/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}'),
+         ("POST", "/safe/chat", {"Content-Type": "application/json"}, '{"prompt":"hello"}')),
         # passive: the weak page vs the hardened page
         ("passive: missing security headers", ("passive", "Missing"), g("/vuln/page"), g("/safe/page")),
         ("passive: version disclosure", ("passive", "version disclosure"), g("/vuln/page"), g("/safe/page")),
