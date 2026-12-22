@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QMes
                                QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .common import SEV_COLOR, set_empty_hint, sev_badge, sev_title
-from ..security.audit import engine
+from ..security.audit import engine, triage
 from ..security.audit.advice import advice as _advice
 from ..widgets import BusyOverlay
 
@@ -78,7 +78,8 @@ class AuditTab(QWidget):
                        "<b>Repeater</b>, right-click → <b>Scan this request</b>. It fuzzes each parameter, URL path "
                        "segment, cookie and header for: " + _covers + " — plus passive checks for exposed secrets, "
                        "tokens, cards, weak JWTs, mixed content, security headers and more. "
-                       "Active scanning only runs on hosts in your engagement scope.")
+                       "Results are consolidated (duplicate / site-wide issues merged) and ranked by priority; "
+                       "tentative findings are tagged “review”. Active scanning only runs on hosts in your scope.")
         intro.setObjectName("Muted")
         intro.setWordWrap(True)
         v.addWidget(intro)
@@ -457,6 +458,37 @@ class AuditTab(QWidget):
             self.tree.setCurrentItem(it)
         self._ui_refresh.start()   # coalesced footer/button refresh (keeps the UI responsive under a burst)
 
+    def _retriage(self):
+        """Replace the raw, as-they-streamed results with a triaged list: duplicate/site-wide findings consolidated
+        and everything re-ranked by priority (severity, then confidence), tentative ones flagged for review.
+        Returns (raw_count, ranked_findings)."""
+        raw = [self.tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
+               for i in range(self.tree.topLevelItemCount())]
+        raw = [f for f in raw if isinstance(f, dict)]
+        ranked = triage.triage(raw)
+        self.tree.clear()
+        for f in ranked:
+            self._insert_triaged(f)
+        if self.tree.topLevelItemCount():
+            self.tree.setCurrentItem(self.tree.topLevelItem(0))
+        return len(raw), ranked
+
+    def _insert_triaged(self, f):
+        sev = f.get("severity", "info")
+        title = f.get("title", "")
+        if f.get("_dups", 1) > 1:
+            title += f"  (×{f['_dups']})"       # how many raw findings collapsed into this one
+        conf = f.get("confidence", "")
+        if f.get("_review"):
+            conf = (conf + " · review").strip(" ·")
+        it = QTreeWidgetItem([title, sev_title(sev), f.get("param", ""), conf])
+        if sev in SEV_COLOR:
+            it.setForeground(1, QBrush(QColor(SEV_COLOR[sev])))
+        if f.get("_review"):
+            it.setForeground(3, QBrush(QColor("#9aa0a6")))   # muted: verify before trusting/reporting
+        it.setData(0, Qt.ItemDataRole.UserRole, f)
+        self.tree.addTopLevelItem(it)
+
     def _on_done(self, ok, res):
         self._running = False
         self.busy.stop()
@@ -464,19 +496,27 @@ class AuditTab(QWidget):
         self.b_site.setEnabled(True)
         self.b_crawl.setEnabled(True)
         self.b_stop.setEnabled(False)
-        self._update_add_buttons()   # flush the final state in case the coalesced refresh was still pending
-        n = getattr(self, "_count", 0)
         if not ok:
+            self._update_add_buttons()
             self.status.setText(f"Audit failed: {res}")
-        else:
-            counts: dict[str, int] = {}
-            for i in range(self.tree.topLevelItemCount()):
-                f = self.tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole) or {}
-                s = f.get("severity", "info")
-                counts[s] = counts.get(s, 0) + 1
-            parts = [f"{counts[s]} {s}" for s in ("critical", "high", "medium", "low", "info") if counts.get(s)]
-            summary = ", ".join(parts) if parts else "no issues found"
-            self.status.setText(f"Audit complete — {summary} ({n} total). Only test authorized targets.")
+            return
+        raw_n, ranked = self._retriage()     # consolidate + re-rank now the stream is complete
+        self._update_add_buttons()
+        by: dict[str, int] = {}
+        review = 0
+        for f in ranked:
+            s = f.get("severity", "info")
+            by[s] = by.get(s, 0) + 1
+            review += 1 if f.get("_review") else 0
+        parts = [f"{by[s]} {s}" for s in ("critical", "high", "medium", "low", "info") if by.get(s)]
+        summary = ", ".join(parts) if parts else "no issues found"
+        extra = []
+        if raw_n - len(ranked) > 0:
+            extra.append(f"{raw_n - len(ranked)} duplicate(s) merged")
+        if review:
+            extra.append(f"{review} to review")
+        tail = (" · " + "; ".join(extra)) if extra else ""
+        self.status.setText(f"Audit complete — {summary}{tail}. Only test authorized targets.")
 
     def _show(self, it, _prev=None):
         f = it.data(0, Qt.ItemDataRole.UserRole) if it else None
@@ -487,6 +527,15 @@ class AuditTab(QWidget):
                 f"<br><br>{escape(f.get('evidence', ''))}"
                 f"<br><br><b>Where:</b> {escape(f.get('loc', ''))} parameter <code>{escape(f.get('param', '') or '—')}</code>"
                 f"<br><b>Confidence:</b> {escape(f.get('confidence', ''))} · HTTP {escape(str(f.get('status', '')))}")
+        if f.get("_review"):
+            html += ("<br><br><b style='color:#d79b00'>⚠ Needs manual review</b> — tentative confidence; verify this "
+                     "by hand before trusting or reporting it.")
+        dups = f.get("_dups", 1)
+        if dups > 1:
+            urls = f.get("_urls", []) or []
+            shown = "".join(f"<br><a href='{escape(u)}'>{escape(u)}</a>" for u in urls[:10])
+            more = f"<br>… and more" if dups > len(urls) else ""
+            html += f"<br><br><b>Seen {dups}× </b>(consolidated) across:{shown}{more}"
         if f.get("payload"):
             html += f"<br><br><b>Payload:</b><br><code>{escape(f['payload'])}</code>"
         remediation, refs = _advice(f.get("check", ""))

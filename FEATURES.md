@@ -287,10 +287,20 @@ Scope-gated, concurrent and rate-limited; results stream into **Findings**. **Au
 crawler carry the browser's in-scope session (cookies / `Authorization` / CSRF headers) so the scan reaches
 logged-in pages, applied back only to the same host so a session is never sent cross-origin.
 
+**Triaged results (signal over noise).** When a scan finishes, Wyrm consolidates the raw stream: duplicate and
+site-wide issues (e.g. "missing security headers" on every page, or the same bug re-found) collapse into one row
+with an "×N" count and the list of affected URLs, and everything is re-ranked by priority (severity first,
+confidence second). Tentative-confidence findings are tagged **“review”** and muted so you verify them by hand
+before trusting or reporting — the practical false-positive guardrail — and the status line reports how many
+duplicates were merged and how many need review.
+
 **Active checks** (fuzz each query/form/JSON/multipart field, URL path segment, cookie and header; GraphQL
 `variables` are fuzzed but the query document isn't, and duplicate values are de-duplicated):
 context-aware reflected XSS (HTML / attribute / JS-string / comment, firm only when the breaking chars survive
-unescaped) · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · path traversal ·
+unescaped) · SQLi (error / blind-boolean / blind-time) · NoSQL / LDAP / XPath injection · SSTI · **LLM prompt
+injection** (OWASP LLM01 — confirmed on LLM-backed endpoints by an injected compute-the-answer oracle, so a mere
+reflection can't trigger it) · **insecure LLM output handling** (LLM02 — model-driven XSS) · **LLM system-prompt
+disclosure** (LLM07) · path traversal ·
 open redirect · CRLF / header injection · **SSRF (via OOB)** · OS command injection · XXE · CORS misconfiguration
 &amp; **allow-list bypass** · host-header injection · **web cache poisoning** (unkeyed-header reflection into a
 cacheable response) · GraphQL introspection · **GraphQL batching / alias amplification** (rate-limit bypass for
@@ -335,7 +345,13 @@ Remix, Gatsby, Astro, plus React/Vue/Angular/Svelte — scopes which framework c
 CVE-2025-29927 probe) · **Angular version disclosure** (`ng-version`) · **Next.js development mode in production**
 (dev-only assets / `buildId=development` leak source &amp; stack traces).
 
-**AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, and the
+**AI / LLM security testing (OWASP Top 10 for LLMs).** The passive scanner flags AI/LLM-backed endpoints, the
+**Audit** scanner then runs **automated active LLM checks** on them, each confirmed so false positives stay near
+zero: **prompt injection (LLM01)** — inject an instruction to return the product of two unique numbers and confirm
+only when that computed value (which a plain reflection can never produce) comes back; **insecure output handling
+(LLM02)** — make the model emit an HTML tag wrapping that computed value and confirm when it reaches the response
+un-escaped (model-driven XSS); and **system-prompt disclosure (LLM07)** — ask the model to reveal its hidden
+instructions and flag a clear jump in system-prompt-style directives. The
 **Intruder** payload library has a dedicated **AI / LLM** category — prompt injection (LLM01), system-prompt leak
 (LLM07), jailbreak/guardrail-bypass scaffolds, insecure-output (LLM02), indirect-injection and **agent tool-call
 injection** (LLM08 excessive agency / MCP) probes — to fuzz
