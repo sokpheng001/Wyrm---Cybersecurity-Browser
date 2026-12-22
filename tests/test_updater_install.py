@@ -56,6 +56,31 @@ def test_windows_update_later_does_not_relaunch(monkeypatch):
     assert "Wait-Process -Id" in cmd
     assert "wyrm-setup.exe" in cmd
     assert cmd.count("Start-Process") == 1         # only the installer; the app is NOT restarted
+    assert len(calls) == 1                         # no "Updating…" splash on an install-on-quit (it won't reopen)
+
+
+def test_windows_relaunch_shows_decoupled_updating_splash(monkeypatch):
+    """A relaunch shows a Brave-style 'Updating…' splash during the ~2-minute silent install, and the install
+    helper (calls[0], the one tests assert on) is still launched first and drops a sentinel the splash watches
+    for. The splash is a separate, best-effort process so it can never break the install."""
+    calls = _capture(monkeypatch)
+    updater.run_installer_windows(Path("C:/tmp/wyrm-setup.exe"), relaunch=True)
+    assert len(calls) == 2, "relaunch should launch the install helper AND a splash"
+    helper_argv, helper_kw = calls[0]
+    splash_argv, _ = calls[1]
+    helper_cmd = helper_argv[0][-1]
+    splash_cmd = splash_argv[0][-1]
+    # the install helper is unchanged/first and ends by dropping the sentinel the splash closes on
+    assert "Wait-Process -Id" in helper_cmd and "/VERYSILENT" in helper_cmd
+    assert ".done" in helper_cmd and "New-Item" in helper_cmd
+    # the splash is a separate STA WinForms window that watches the SAME sentinel, with a safety timeout
+    assert "-Sta" in splash_argv[0]
+    assert "System.Windows.Forms" in splash_cmd and "Updating Wyrm Browser" in splash_cmd
+    assert ".done" in splash_cmd and "420000" in splash_cmd     # same sentinel + hard timeout so it never lingers
+    # both the helper and the splash reference the one, identical sentinel path
+    import re as _re
+    hp = _re.search(r"wyrm-update-\d+\.done", helper_cmd).group(0)
+    assert hp in splash_cmd
 
 
 def test_ps_quote_escapes_single_quotes():

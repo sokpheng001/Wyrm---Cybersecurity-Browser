@@ -104,13 +104,16 @@
   one-click **Open Location Settings**. Show/hide weather and location in Customize → Start page.
 - **Updates** — routine updates download in the background and install on restart (your tabs reopen); the
   **Update** button (top-right) appears soon after a newer release is published — Wyrm checks at startup, every
-  30 minutes, and when you switch back to it (at most every 10 minutes). If an update waits **2 days**, Wyrm asks
-  once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's new** shows once after each update
-  with only that update's changes. Checks read a small release file from GitHub's download servers, so they
-  aren't blocked by API rate limits on shared networks; a failed check gives a plain reason. Every update is
-  checked against its published SHA-256 before installing; if a newer build is released mid-update, Wyrm
-  re-reads the release and fetches that build instead of failing. **Freeze updates** (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and
-  engagements.
+  30 minutes, and when you switch back to it (at most every 10 minutes). Like Brave, the button is **colour-coded
+  by urgency** — green when the update is fresh, amber after 2 days, red after a week. On Windows, clicking
+  *Restart to update* shows a brief **"Updating Wyrm Browser…" progress window** while the installer runs, so the
+  minute or two it takes to swap files isn't a blank screen — Wyrm reopens automatically when it's done. If an
+  update waits **2 days**, Wyrm asks once: *Install and Relaunch*, *Install on Quit* or *Don't Install*. **What's
+  new** shows once after each update with only that update's changes. Checks read a small release file from
+  GitHub's download servers, so they aren't blocked by API rate limits on shared networks; a failed check gives a
+  plain reason. Every update is checked against its published SHA-256 before installing; if a newer build is
+  released mid-update, Wyrm re-reads the release and fetches that build instead of failing. **Freeze updates**
+  (Settings → General, or `WYRM_NO_UPDATE=1`) for demos and engagements.
 - **Built-in guides** — *How to use Wyrm* (⋮ → *Help — how to use Wyrm*, `F1`, or the start-page link): everyday
   browsing, privacy, the start page, themes, every keyboard shortcut and troubleshooting. *How to use the security
   tools* (⋮ → *Security tools guide*, `wyrm://docs`, or **? How to use** on any tool): the Security panel,

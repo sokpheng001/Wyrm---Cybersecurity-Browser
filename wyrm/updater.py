@@ -574,8 +574,15 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     import os
     import subprocess
     import sys
+    import tempfile
     pid = os.getpid()
     inst = _ps_quote(str(path))
+    # A reassuring "Updating…" splash (shown only for a relaunch) watches for this sentinel file and closes the
+    # moment the helper finishes — so the ~2-minute silent installer gap becomes a visible, Brave-style progress
+    # window instead of a blank screen that looks like a crash. Fully decoupled from the install: a separate hidden
+    # process, wrapped so any failure is swallowed — it can never affect whether the update installs or relaunches.
+    done_flag = str(Path(tempfile.gettempdir()) / f"wyrm-update-{pid}.done")
+    done_q = _ps_quote(done_flag)
     exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
     workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
     exe_name = _ps_quote(Path(sys.executable).stem)         # e.g. "Wyrm" — the process name to clear before relaunch
@@ -631,6 +638,8 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
         f"Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue; "
         "FreeLock; "
         f"{relaunch_cmd}"
+        # last step: drop the sentinel so the "Updating…" splash (if any) closes the instant we're done
+        + (f"New-Item -ItemType File -Force -Path '{done_q}' | Out-Null; " if relaunch else "")
     )
     # CREATE_NO_WINDOW ONLY (0x08000000) — never DETACHED_PROCESS (0x8). DETACHED_PROCESS gives powershell.exe no
     # console and no std handles, so it exits during host start-up before running a single line: that silently broke
@@ -638,9 +647,42 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     # which is exactly the "updated but never reopened / can't relaunch" symptom). CREATE_NO_WINDOW gives it a hidden
     # console so it initialises and runs, and the helper still outlives our os._exit() hand-off (verified: it keeps
     # running seconds after the parent exits). stdio -> DEVNULL so it never touches our closing handles.
+    # This install helper is launched FIRST (and is what tests assert on); it blocks on Wait-Process for our exit,
+    # so the splash below still appears immediately.
     subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps],
                      creationflags=0x08000000, close_fds=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Best-effort "Updating…" splash — a tiny hidden WinForms window that animates while the installer runs and
+    # closes as soon as the sentinel appears (or after a 7-minute safety timeout). Launched only for a relaunch,
+    # and wrapped so nothing here can ever affect the install helper already running above.
+    if relaunch:
+        splash = (
+            "try { Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+            "$f=New-Object Windows.Forms.Form; $f.FormBorderStyle='None'; $f.StartPosition='CenterScreen'; "
+            "$f.Size=New-Object Drawing.Size(480,190); $f.TopMost=$true; $f.ShowInTaskbar=$false; "
+            "$f.BackColor=[Drawing.ColorTranslator]::FromHtml('#14161b'); "
+            "$t=New-Object Windows.Forms.Label; $t.Text='Updating Wyrm Browser'; $t.ForeColor='White'; "
+            "$t.Font=New-Object Drawing.Font('Segoe UI',15,[Drawing.FontStyle]::Bold); $t.TextAlign='MiddleCenter'; "
+            "$t.SetBounds(30,42,420,30); $f.Controls.Add($t); "
+            "$s=New-Object Windows.Forms.Label; "
+            "$s.Text='This takes a moment - Wyrm will reopen automatically.'; "
+            "$s.ForeColor=[Drawing.ColorTranslator]::FromHtml('#9aa0aa'); "
+            "$s.Font=New-Object Drawing.Font('Segoe UI',9.5); $s.TextAlign='MiddleCenter'; "
+            "$s.SetBounds(30,78,420,24); $f.Controls.Add($s); "
+            "$pb=New-Object Windows.Forms.ProgressBar; $pb.Style='Marquee'; $pb.MarqueeAnimationSpeed=30; "
+            "$pb.SetBounds(60,124,360,10); $f.Controls.Add($pb); "
+            "$tm=New-Object Windows.Forms.Timer; $tm.Interval=500; $g=[ref]0; "
+            f"$tm.Add_Tick({{ $g.Value+=500; if ((Test-Path -LiteralPath '{done_q}') -or $g.Value -gt 420000) "
+            f"{{ Remove-Item -LiteralPath '{done_q}' -Force -ErrorAction SilentlyContinue; $f.Close() }} }}); "
+            "$tm.Start(); [Windows.Forms.Application]::Run($f) } catch {}"
+        )
+        try:
+            subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Sta", "-WindowStyle", "Hidden",
+                              "-Command", splash],
+                             creationflags=0x08000000, close_fds=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass   # no splash is fine; the install proceeds exactly as before
 
 
 def run_installer(path: Path, relaunch: bool = True) -> None:

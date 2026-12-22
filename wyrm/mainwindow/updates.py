@@ -37,6 +37,18 @@ class UpdatesMixin:
         except Exception:  # noqa: BLE001 — a what's-new popup must never block startup
             pass
 
+    def _apply_update_age(self):
+        """Tint the Update pill by how long the update has been waiting — green → amber → red, like Brave's
+        menu button. Reads updates/available_since (set the first time we saw this update)."""
+        import time as _time
+        since = self.settings.value("updates/available_since", 0, type=float)
+        age_days = (_time.time() - since) / 86400.0 if since else 0.0
+        tier = "stale" if age_days >= 7 else "aging" if age_days >= 2 else "fresh"
+        if self.b_update.property("age") != tier:
+            self.b_update.setProperty("age", tier)
+            self.b_update.style().unpolish(self.b_update)
+            self.b_update.style().polish(self.b_update)
+
     UPDATE_CHECK_EVERY_MS = 30 * 60 * 1000   # background check interval
     UPDATE_RECHECK_MIN_S = 10 * 60           # switching back to Wyrm re-checks at most this often
 
@@ -109,6 +121,7 @@ class UpdatesMixin:
         self.b_update.setText("  Update")
         self.b_update.setEnabled(True)
         self.b_update.setToolTip(tip)
+        self._apply_update_age()
         self.b_update.show()
         from .. import updater as _upd
         if kind == "auto" and not manual and not _upd.updates_frozen(self.settings):
@@ -318,6 +331,7 @@ class UpdatesMixin:
             self.b_update.setText("  Restart to update")
             self.b_update.setToolTip("Update downloaded — click to restart and finish now, or it installs when you "
                                      "close Wyrm.")
+            self._apply_update_age()
             self.b_update.show()
             self.toast("Update downloaded — it installs when you restart Wyrm (or click “Restart to update”).", 7000)
             return
@@ -325,6 +339,7 @@ class UpdatesMixin:
         self.b_update.setText("  Restart to update")
         self.b_update.setToolTip("The update is downloaded. Click to restart Wyrm Browser and finish updating — "
                                  "or just keep browsing: it installs when you close the browser.")
+        self._apply_update_age()
         self._ask_restart()
 
     def _app_icon_path(self) -> str:

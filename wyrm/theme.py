@@ -154,6 +154,13 @@ QTabBar#MainTabs QToolButton:hover { background: $shell_hover; }
 #NavBar QPushButton#UpdateButton { background: $button; color: #ffffff; font-weight: 600; font-size: 13px;
     border: none; border-radius: 15px; padding: 0 14px 0 10px; min-height: 30px; max-height: 30px; margin: 0 6px; }
 #NavBar QPushButton#UpdateButton:hover { background: $button_hover; }
+/* Urgency tint, like Brave's menu button: green when fresh, amber after ~2 days, red after a week */
+#NavBar QPushButton#UpdateButton[age="fresh"] { background: #1a9d4f; }
+#NavBar QPushButton#UpdateButton[age="fresh"]:hover { background: #1fb259; }
+#NavBar QPushButton#UpdateButton[age="aging"] { background: #d98324; }
+#NavBar QPushButton#UpdateButton[age="aging"]:hover { background: #e8902c; }
+#NavBar QPushButton#UpdateButton[age="stale"] { background: #d0392f; }
+#NavBar QPushButton#UpdateButton[age="stale"]:hover { background: #e24338; }
 #NavBar QLabel#Badge { background: $interactive; color: #ffffff; font-size: 10px; font-weight: 600;
     border-radius: 8px; padding: 0 4px; min-width: 8px; }
 #NavBar QToolButton:checked { background: $selected; }
