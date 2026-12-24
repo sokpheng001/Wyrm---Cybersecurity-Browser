@@ -104,9 +104,9 @@ class MainWindow(
         from .session import migrate_restore_default
         migrate_restore_default(self.settings)   # reopening last session's tabs is now the default
         triage.migrate_model_setting(self.settings)
-        self.theme_mode = self.settings.value("theme", "system")
-        if self.theme_mode not in ("dark", "light", "hacker", "system"):
-            self.theme_mode = "system"
+        self.theme_mode = self.settings.value("theme", "venom")   # Venom is Wyrm's featured default look
+        if self.theme_mode not in ("dark", "light", "hacker", "venom", "system"):
+            self.theme_mode = "venom"
         self.mode = self.settings.value("mode", "red")  # red (offensive, default) | blue (defensive)
         if self.mode not in ("blue", "red"):
             self.mode = "red"

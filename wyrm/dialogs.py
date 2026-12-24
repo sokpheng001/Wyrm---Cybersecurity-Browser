@@ -250,10 +250,10 @@ class SettingsDialog(QDialog):
         self._load_engine_icons()
         self._row(lay, "Default search engine", self.engine, "search provider query")
         self.theme = QComboBox()
-        for key, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                           ("hacker", "Hacker (pro dark)")):
+        for key, label in (("venom", "Venom (emerald)"), ("system", "Follow system"), ("dark", "Dark"),
+                           ("light", "Light"), ("hacker", "Hacker (pro dark)")):
             self.theme.addItem(label, key)
-        self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "system"))))
+        self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "venom"))))
         self._row(lay, "Theme", self.theme, "appearance dark light colour")
         from .mainwindow.session import restore_tabs_on
         self.restore_tabs = QComboBox()

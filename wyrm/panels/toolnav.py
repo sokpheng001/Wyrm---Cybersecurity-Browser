@@ -68,8 +68,9 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
                      "dom xss sink source javascript"),
     "OOB Interactions": ("Callback listener with unique payload URLs for blind bugs",
                          "oob out-of-band collaborator interactsh dns blind callback"),
-    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, AI Triage",
-              "repeater decoder jwt hash utilities"),
+    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, AI Triage",
+              "repeater decoder jwt hash utilities graphql api authz bola mass assignment smuggle desync "
+              "cache poisoning unkeyed header cache deception host header injection reset link"),
     "Intruder": ("Scope-gated, rate-limited payload testing of one request",
                  "fuzz brute payload wordlist attack"),
     "Workflows": ("Automation pipelines that run on live proxy traffic",
@@ -92,6 +93,26 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
         "Match & Replace": ("Rewrite requests and responses on the fly", "rewrite rules replace header"),
         "Comparer": ("Diff two requests or responses", "diff compare"),
         "Sequencer": ("Measure how random session tokens are", "random entropy token"),
+        "GraphQL": ("Assess a GraphQL endpoint — introspection, field suggestions, batching amplification, CSRF, "
+                    "query-depth / complexity DoS",
+                    "graphql introspection schema clairvoyance batching alias amplification csrf api depth "
+                    "complexity cost dos denial of service"),
+        "API Authz": ("Test API authorization from an imported spec — BOLA/IDOR id swaps, multi-session replay, "
+                      "mass assignment",
+                      "api authz authorization bola idor broken object level mass assignment openapi swagger "
+                      "postman graphql spec import privilege escalation owasp api1 api3 replay session multi-session"),
+        "Smuggle": ("Confirm a suspected HTTP request-smuggling desync with a non-destructive CL.TE/TE.CL timing probe",
+                    "smuggle smuggling desync request http cl.te te.cl transfer-encoding content-length "
+                    "timing confirm kettle front-end back-end proxy"),
+        "Cache Poison": ("Prove web cache poisoning — unkeyed header reflected and served from a cache-busted key",
+                         "cache poisoning poison unkeyed header x-forwarded-host x-forwarded-scheme reflect "
+                         "cacheable cdn varnish cache-buster canary served victim proof confirm portswigger"),
+        "Cache Deception": ("Prove web cache deception — a private authenticated page cached under a crafted path",
+                            "cache deception private authenticated page cached crafted path extension css js "
+                            "static omer gil account session marker leak cacheable cdn proof confirm"),
+        "Host Header": ("Prove a spoofed Host reaches a sensitive sink — redirect, Set-Cookie or reset-link",
+                        "host header injection x-forwarded-host spoof redirect location set-cookie password reset "
+                        "poisoning open redirect absolute link sink reflect proof"),
         "Exploit": ("Prove impact on an in-scope target — blind SQLi extraction and SSRF reach (authorized only)",
                     "exploit sqli ssrf proof blind extraction impact red team"),
         "AI Triage": ("AI-assisted review of a request with any AI model (scope-gated, you approve)",

@@ -33,7 +33,7 @@ def test_guess_kind_uses_the_headline():
 
 def test_all_themes_build_both_modes(tmp_path):
     # Every shipped theme must produce a fully-substituted stylesheet and a palette in both team modes.
-    for name in ("dark", "light", "hacker"):
+    for name in ("dark", "light", "hacker", "venom"):
         for mode in ("blue", "red"):
             qss = theme.stylesheet(name, tmp_path, mode)
             assert "$" not in qss, f"unsubstituted token in {name}/{mode}"
@@ -41,6 +41,10 @@ def test_all_themes_build_both_modes(tmp_path):
     # The Hacker theme warms its accent to red in Red mode.
     assert theme.resolve_palette("hacker", "red")["interactive"] != \
         theme.resolve_palette("hacker", "blue")["interactive"]
+    # Venom's signature accent is emerald in Blue mode and shifts to coral-red in Red mode.
+    assert theme.resolve_palette("venom", "blue")["interactive"] == "#2ee6a6"
+    assert theme.resolve_palette("venom", "red")["interactive"] != \
+        theme.resolve_palette("venom", "blue")["interactive"]
 
 
 def test_built_app_never_repeats_the_static_changelog(tmp_path, monkeypatch):

@@ -73,7 +73,8 @@
   straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
-- **Themes** — Light, Dark, Follow-system, and **Hacker** (pro dark); each honours the Blue/Red team mode accent.
+- **Themes** — **Venom** (Wyrm's signature emerald-on-near-black look, the default), Light, Dark, Follow-system, and
+  **Hacker** (pro dark); each honours the Blue/Red team mode accent (Venom's emerald shifts to coral-red in Red team).
   IBM Carbon colours, IBM Plex type and focus rings, with slightly rounded corners on one consistent scale (3px
   controls, 6px tabs, panels and address bar, 8px large surfaces; rounded menus, tooltips, dialogs and pop-ups on macOS and
   Windows).
@@ -251,6 +252,42 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
 - **Match &amp; Replace** — live request/response rewriting with import/export rule sets.
 - **Comparer** — side-by-side + inline diff.
 - **Sequencer** — token entropy analysis.
+- **GraphQL** — endpoint toolkit: **introspection** schema dump, **field-suggestion (clairvoyance)** recovery when
+  introspection is off, **batching / alias amplification** (prove a single request runs N operations — a rate-limit
+  bypass), a **CSRF** check (operation accepted over GET), and a **query-depth / complexity DoS** indicator —
+  statically scores a query's depth / selections / alias fan-out, then sends one deeply-nested probe on a
+  self-referential field to confirm whether the server enforces a depth limit. In-scope targets only.
+- **API Authz** — test API authorization straight from an imported **OpenAPI/Swagger**, **Postman** or **GraphQL**
+  spec (OWASP **API1 BOLA/IDOR** and **API3 mass assignment**). Pick a parsed request; **Scan BOLA** sends the
+  authorized request plus neighbour-swapped object-ID variants and flags any that return a **distinct** object;
+  **Replay as B** replays the same object request with another user's `Authorization`/`Cookie` — if that session
+  gets the same object, BOLA is **confirmed** (no size-guessing); **Mass-assign** injects privileged fields
+  (`role`, `is_admin`, `verified`, `balance`…) into a write body and flags any the server echoes back. In-scope
+  targets only.
+- **Smuggle** — confirm an HTTP **request-smuggling (desync)** a scan flagged as *suspected*, with a
+  **non-destructive timing probe** (Kettle's technique). Sends a well-formed control request and a **CL.TE** or
+  **TE.CL** timeout probe (choice of Transfer-Encoding obfuscations); a large delay on the probe but not the
+  control is the desync signal. Deliberately never builds a victim-poisoning payload — it only delays its own
+  connection. In-scope targets only.
+- **Cache Poison** — prove a **web cache poisoning** a scan flagged as *suspected*, with the standard
+  **cache-buster** methodology. Wyrm appends a unique `?cb=<token>` so it only ever poisons *its own* isolated
+  cache key — never the live page real users share — then sends an **unkeyed request header**
+  (`X-Forwarded-Host`, `X-Forwarded-Scheme`, `X-Original-URL`…) carrying a canary and re-fetches the *same* busted
+  URL **without** the header. If the canary comes back on the second request, a shared cache stored and served the
+  poisoned response: **confirmed** (served-from-cache, not just reflected). In-scope targets only.
+- **Cache Deception** — prove a **web cache deception** (Omer Gil's technique) a scan flagged as *suspected*: a
+  private, authenticated page that a shared cache stores under an attacker-chosen path. You play both roles —
+  Wyrm fetches the sensitive page **with** your session, grafts a bogus static-looking suffix carrying a unique
+  token (`/account/<token>.css`, `;<token>.css`, `%2f<token>.css`…) so it only caches *its own* key, then
+  re-fetches that crafted URL **without** your session. If your **marker** (an authenticated-only string) comes
+  back unauthenticated, a shared cache leaked one user's private data: **confirmed**. Reports per suffix style
+  whether the origin swallowed the suffix, whether the response is cacheable, and whether it leaked. In-scope
+  targets only.
+- **Host Header** — prove a **host-header injection** reaches a security-sensitive sink. Wyrm sends the request
+  with each host header (`Host`, `X-Forwarded-Host`, `X-Host`, `X-Forwarded-Server`, `Forwarded`) set to a unique
+  canary domain and reports **where** it comes back — a `Location` redirect, a `Set-Cookie`, another header, or an
+  absolute link in the body (**password-reset-link poisoning**) — ranked by severity. Non-destructive: it only
+  reflects a canary host, never fires a real reset email or poisons a cache. In-scope targets only.
 - **Exploit** — scope-gated **proof-of-impact** exploitation: turn a *detected* vulnerability into *confirmed,
   evidenced* impact for the report. **Blind SQL injection data extraction** recovers a read-only value (DB
   version, current user, database name) one character at a time via a boolean/time oracle across five DBMS

@@ -1589,7 +1589,7 @@ def render_welcome() -> str:
         ("Private &amp; Tor windows", "Open a private window (Ctrl+Shift+N) or a Tor window for anonymous browsing."),
         ("Shields &amp; location", "Ads, trackers, malware and fingerprinting are blocked by default. Hide or spoof "
                                   "your location in Settings → Privacy."),
-        ("Make it yours", "Set an image or video background and a theme (including Hacker) from Customize on the "
+        ("Make it yours", "Set an image or video background and a theme (Venom, the emerald default, plus Hacker) from Customize on the "
                           "start page."),
     ]
     cards = "".join(f"<div class='wcard'><h3>{t}</h3><p>{d}</p></div>" for t, d in feats)
@@ -1775,7 +1775,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>Audit</b></td><td>Active vulnerability scan of a single request (sent here from <b>Proxy</b> or <b>Repeater</b> → <i>Scan this request</i> / <i>Active scan</i>): reflected XSS, SQL injection, SSTI, path traversal, open redirect and CRLF, plus passive response checks. Results stream in and add to Findings. In-scope hosts only.</td></tr>
 <tr><td><b>Intruder</b></td><td>Edit the request in a raw, Burp-style editor (method and URL on the first line, headers below), mark positions by selecting text and clicking <b>Add §</b> (wraps it in <code>§…§</code>, highlighted in amber — no need to type the symbol; <b>Clear §</b> removes them) and try one payload per line — or pick a built-in set (XSS, SQLi, SSTI/RCE, traversal, SSRF, and well-known WAF-bypass payloads). Click any result row to inspect the exact request and response inline, and <b>Add as finding</b> saves that proof-of-concept request+response into the report. In-scope targets only, with a rate limit and a request budget.</td></tr>
 <tr><td><b>DOM Analysis</b></td><td>Passive scan of the page's scripts for DOM-XSS sources and sinks. Read-only — never runs payloads.</td></tr>
-<tr><td><b>Tools</b></td><td>Decoder, JWT, Hash, Repeater, Match &amp; Replace, Comparer, Sequencer, <b>Exploit</b> (scope-gated proof-of-impact — blind SQLi extraction &amp; SSRF reach) and AI Triage.</td></tr>
+<tr><td><b>Tools</b></td><td>Decoder, JWT, Hash, Repeater, Match &amp; Replace, Comparer, Sequencer, <b>GraphQL</b> (introspection, field-suggestion recovery, batching/alias amplification, CSRF test, query-depth/complexity DoS probe), <b>API Authz</b> (BOLA/IDOR object-ID swaps, multi-session replay and mass-assignment from an imported OpenAPI/Postman/GraphQL spec), <b>Smuggle</b> (non-destructive CL.TE/TE.CL desync timing confirmation), <b>Cache Poison</b> (prove web cache poisoning via a cache-busted unkeyed-header canary — served-from-cache, not just reflected), <b>Cache Deception</b> (prove a private authenticated page is cached under a crafted path — marker leaked to a session-less fetch), <b>Host Header</b> (prove a spoofed Host reaches a sensitive sink — redirect, Set-Cookie or reset-link poisoning, ranked by severity), <b>Exploit</b> (scope-gated proof-of-impact — blind SQLi extraction &amp; SSRF reach) and AI Triage.</td></tr>
 <tr><td><b>Proxy</b></td><td>Wyrm's intercepting HTTPS proxy. Full request/response history (with bodies) and full-text search; turn on <b>Intercept requests</b> to pause, edit or drop any request (XHR and API calls too) in the same raw Burp-style editor as Repeater, and <b>Intercept responses</b> to edit a response before the page sees it. Right-click a flow → Send to Repeater / Intruder / Session macro / Scan this request. HTTP/2 interception is available as an experimental toggle.</td></tr>
 <tr><td><b>WebSocket</b></td><td>Live WebSocket frames over <code>wss://</code>; turn on <b>Intercept frames</b> to edit a frame's payload before it is sent, forward it unchanged, or drop it.</td></tr>
 <tr><td><b>Workflows</b></td><td>Automation pipelines over live traffic — set/remove headers, regex find/replace in bodies, force a status — scoped to the URLs you choose.</td></tr>
@@ -1810,7 +1810,7 @@ remediation. Switch back to <b>Personal</b> for normal browsing.</p>
 no unthrottled fuzzing, brute-forcing, credential stuffing or automated exploitation.</div>"""),
         ("modes", "Red team / Blue team, themes", """
 <p>The chip at the top-left switches between <b>Blue team</b> (defensive) and <b>Red team</b> (offensive)
-emphasis and accent color. ⋮ → <b>Theme</b> chooses Light, Dark, <b>Hacker</b> (pro dark) or Follow system. Every theme keeps the IBM Carbon
+emphasis and accent color. ⋮ → <b>Theme</b> chooses <b>Venom</b> (the signature emerald look, default), Light, Dark, <b>Hacker</b> (pro dark) or Follow system. Every theme keeps the IBM Carbon
 colours, IBM Plex type and focus rings, with slightly rounded corners on one scale: small controls 3px,
 tabs, panels and the address bar 6px, large surfaces 8px.</p>"""),
         ("keys", "Keyboard shortcuts", f"""

@@ -4,6 +4,30 @@ What's new in each version of Wyrm Browser. The release workflow publishes the s
 version (from `wyrm/__init__.py`) as the release description and the in-app **Update** tooltip, so keep the
 most important points first. Each build of a version adds an "Also in this build" list automatically.
 
+## v0.6.15
+
+- **A new signature look — the <b>Venom</b> theme, now the default.** Wyrm's own emerald-on-near-black identity
+  with a faint acid-green glow on actions and mono data views; Red-team mode shifts the accent to coral-red. It
+  only applies to fresh installs — your saved theme is never overridden. Switch anytime from <b>⋮ → Theme</b> or
+  the Customize panel.
+- **A suite of <b>proof tools</b> that turn <i>suspected</i> findings into report-grade confirmations.** All live
+  under <b>Security → Tools</b>, scope-gated and non-destructive:
+  - <b>GraphQL</b> — introspection schema dump, field-suggestion ("clairvoyance") recovery when introspection is
+    off, batching / alias amplification (rate-limit bypass proof), CSRF test, and a <b>query-depth / cost DoS</b>
+    probe that finds a self-referential cycle and checks whether the server enforces a depth limit.
+  - <b>API Authz</b> — test authorization straight from an imported OpenAPI/Swagger, Postman or GraphQL spec:
+    BOLA/IDOR object-ID swaps, <b>multi-session replay</b> (replay one user's request as another to confirm the
+    leak), and mass-assignment of privileged fields.
+  - <b>Smuggle</b> — confirm an HTTP request-smuggling (CL.TE / TE.CL) desync with a non-destructive timing probe.
+  - <b>Cache Poison</b> — prove web cache poisoning is <i>served from cache</i> (not just reflected) via a
+    cache-busted unkeyed-header canary.
+  - <b>Cache Deception</b> — prove a private, authenticated page gets cached under an attacker-chosen path.
+  - <b>Host Header</b> — prove a spoofed host reaches a sensitive sink (redirect, Set-Cookie, password-reset
+    link), ranked by severity.
+- **Faster startup and a roomier workspace.** The Security panel's tools now build on first use instead of all at
+  once — about <b>25% faster</b> window open and new-window/tab-tearoff. The Security panel also opens wider by
+  default and can be dragged wider still, so tool controls never clip.
+
 ## v0.6.14
 
 - **Inspect each Intruder result inline.** Click any result row to see the exact <b>request that was sent</b>

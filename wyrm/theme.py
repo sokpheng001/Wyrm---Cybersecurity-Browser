@@ -52,6 +52,17 @@ PALETTES = {
                    error="#ff5c5c", success="#3fb950", warning="#f0b429",
                    tag_ok_bg="#0f2e1a", tag_ok_fg="#7ee2a0", tag_bad_bg="#4a1414", tag_bad_fg="#ffb0b0",
                    banner="#2b1d0e", banner_text="#ffc078", banner_border="#e8620c"),
+    # Venom: Wyrm's signature theme — a near-black, green-tinted shell with an emerald accent and a faint acid-green
+    # glow on the things you act on (address-bar caret, primary buttons, focus). Mono type in data views, like Hacker.
+    "venom": dict(shell="#070b09", shell_text="#e6f2ec", shell_muted="#8fa89b", shell_hover="#10231a",
+                  shell_active="#163026", shell_border="#1b2a22",
+                  bg="#0a0f0d", layer="#101713", layer2="#18241d", zebra="#121a15", hover="#15211b", selected="#1d2f26",
+                  field="#0d130f", text="#e6f2ec", muted="#8fa89b", placeholder="#5a6d62", border="#1f2e26",
+                  strong="#3c4f45", interactive="#2ee6a6", button="#13b981", button_hover="#2ee6a6",
+                  secondary="#1b2a22", secondary_hover="#24352b", link="#5bf0c0", focus="#2ee6a6", icon="#cfe6db",
+                  error="#ff5c6c", success="#3fe08f", warning="#f0b429",
+                  tag_ok_bg="#06301f", tag_ok_fg="#6ff0bd", tag_bad_bg="#3d1116", tag_bad_fg="#ffb0b8",
+                  banner="#07261a", banner_text="#7ff0c4", banner_border="#13b981"),
 }
 
 # Red/Blue team modes: Red (default, offensive) uses the red accent; Blue (defensive) swaps it to blue.
@@ -63,6 +74,9 @@ MODE_ACCENT = {
                       select="#da1e28", focus="#da1e28"),
         "hacker": dict(interactive="#ff4d4f", button="#d9363e", button_hover="#ff4d4f", link="#ff8a8c",
                        select="#ff4d4f", focus="#ff4d4f"),
+        # Venom keeps a green soul; Red-team mode shifts the accent to a hot coral-red so offensive mode still reads.
+        "venom": dict(interactive="#ff4d6d", button="#e11d48", button_hover="#ff4d6d", link="#ff8fa3",
+                      select="#ff4d6d", focus="#ff4d6d"),
     },
 }
 
@@ -404,8 +418,10 @@ def stylesheet(theme: str, cache_dir: Path, mode: str = "blue") -> str:
                         f"<path d='M6 5V3h7v7h-2' fill='none' stroke='{p['text']}' stroke-width='1.3'/>")
     qss = QSS.substitute(p, sans=SANS, check=check, chevron=chevron, close=close, dclose=dclose, dfloat=dfloat,
                          **RADII)
-    if theme == "hacker":
-        qss += HACKER_QSS.substitute(p, mono=MONO)
+    if theme in ("hacker", "venom"):
+        qss += HACKER_QSS.substitute(p, mono=MONO)   # mono data views + accent edges, shared pro-tool base
+    if theme == "venom":
+        qss += VENOM_QSS.substitute(p)               # emerald signature: glow on actions, scale-chevron headers
     return qss
 
 
@@ -422,6 +438,24 @@ QPushButton:hover { border-color: $interactive; }
 QToolTip { background: $layer; color: $text; border: 1px solid $interactive; font-family: "$mono"; }
 QTabBar::tab:selected { border-top: 2px solid $interactive; }
 QDockWidget::title { font-family: "$mono"; color: $interactive; }
+""")
+
+
+# Venom signature layer (on top of HACKER_QSS). Qt QSS has no box-shadow, so the "glow" is an emerald edge:
+# a gradient-filled primary button with an emerald border, emerald selection, and an emerald leading-column
+# accent. Pure cosmetics — colours only, no layout changes.
+VENOM_QSS = Template("""
+QLineEdit#UrlBar { selection-background-color: $interactive; selection-color: $bg; }
+QLineEdit#UrlBar:focus { border: 1px solid $interactive; }
+QPushButton#Primary {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 $button_hover, stop:1 $button);
+    border: 1px solid $interactive;
+}
+QPushButton#Primary:hover { border-color: $focus; }
+QProgressBar::chunk { background: $interactive; }
+QTabBar::tab:selected { border-top: 2px solid $interactive; color: $interactive; }
+QHeaderView::section:first { border-left: 2px solid $interactive; }
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: $interactive; }
 """)
 
 

@@ -50,8 +50,8 @@ class MenuMixin:
         tm = m.addMenu("Theme")
         group = QActionGroup(self)
         self._theme_actions = {}
-        for mode, label in (("system", "Follow system"), ("dark", "Dark"), ("light", "Light"),
-                            ("hacker", "Hacker (pro dark)")):
+        for mode, label in (("venom", "Venom (emerald)"), ("system", "Follow system"), ("dark", "Dark"),
+                            ("light", "Light"), ("hacker", "Hacker (pro dark)")):
             act = tm.addAction(label, lambda md=mode: self.apply_theme(md))
             act.setCheckable(True)
             act.setData(mode)

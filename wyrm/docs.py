@@ -364,7 +364,8 @@ DOCS: dict[str, dict] = {
     "Tools": {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
-                   "JWT, Hash, Comparer, Sequencer, Match &amp; Replace, Exploit and AI Triage.",
+                   "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
+                   "Host Header, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -536,6 +537,205 @@ DOCS: dict[str, dict] = {
             "Duplicates or low per-character entropy at fixed positions point to a weak generator.",
         ],
         "safety": "",
+    },
+    "GraphQL": {
+        "slug": "graphql",
+        "parent": "Tools",
+        "summary": "Assess a GraphQL endpoint: dump the schema via <b>introspection</b>, recover field names from "
+                   "error <b>suggestions</b> when introspection is off, prove <b>batching / alias amplification</b> "
+                   "(a rate-limit bypass), test for <b>CSRF</b> (operations accepted over GET), and check for a "
+                   "missing <b>query-depth / complexity limit</b> (a denial-of-service vector).",
+        "needs": "The GraphQL endpoint URL (often <code>/graphql</code>), in the engagement scope.",
+        "steps": [
+            "Open <b>Tools</b> → <b>GraphQL</b> and enter the <b>Endpoint</b> URL (e.g. "
+            "<code>https://target/graphql</code>).",
+            "Click <b>Introspect schema</b> to dump and summarise the types, queries and mutations — if it is "
+            "enabled, the whole attack surface is exposed and should be turned off in production.",
+            "If introspection is disabled, click <b>Suggest fields</b>: Wyrm asks for a non-existent field and "
+            "recovers real names from the server's <i>“Did you mean …”</i> hints (field-suggestion / clairvoyance).",
+            "Put an operation in the <b>Operation</b> box — a full query like <code>{ me { id } }</code> or a bare "
+            "field like <code>login(code:\"0000\")</code> — set <b>×</b> and click <b>Amplify</b> to run it many "
+            "times in one request (JSON-array batch, or aliases for a bare field).",
+            "Click <b>CSRF test</b> to send the operation over GET; if it executes, state-changing mutations over "
+            "GET are CSRF-exploitable.",
+            "Click <b>Analyze cost</b> to measure the operation's nesting depth, selection count and alias fan-out "
+            "statically (no request), then <b>Depth probe</b> to send one deeply-nested query on a self-referential "
+            "field and confirm whether the server enforces a query-depth / complexity limit.",
+        ],
+        "tips": [
+            "Alias/array amplification runs N operations in a single HTTP request, so it slips past per-request "
+            "rate limits — useful to demonstrate OTP/login brute-force exposure.",
+            "Run <b>Introspect schema</b> before <b>Depth probe</b>: the probe reads the schema to find a "
+            "self-referential cycle (e.g. <code>user → friends → user</code>) to nest. With introspection off, nest a "
+            "recovered cyclic field by hand in the operation box and use <b>Analyze cost</b>.",
+            "Import a captured GraphQL request into <b>Repeater</b> (Paste raw) to iterate on a specific query.",
+        ],
+        "safety": "In-scope targets only. Every request is sent with your confirmation when the host is outside the "
+                  "engagement scope.",
+    },
+    "API Authz": {
+        "slug": "api-authz",
+        "parent": "Tools",
+        "summary": "Test the two most common API authorization flaws straight from the app's own API description "
+                   "(OWASP <b>API1 BOLA/IDOR</b> and <b>API3 mass assignment</b>). Import an "
+                   "<b>OpenAPI/Swagger</b>, <b>Postman</b> collection or <b>GraphQL</b> schema, pick a request, and "
+                   "Wyrm swaps its object identifiers to neighbours (BOLA), replays it as another user "
+                   "(multi-session BOLA proof), or injects privileged fields into the write body (mass assignment) "
+                   "and reports what the server did.",
+        "needs": "An API description to import (paste or file), a reachable base URL for the API, and the host in "
+                 "the engagement scope. Sending the variants is real traffic against the target.",
+        "steps": [
+            "Open <b>Tools</b> → <b>API Authz</b>. Paste an API spec or click <b>Load file…</b>; set a <b>Base URL</b> "
+            "if the spec doesn't name a server, then click <b>Parse</b>.",
+            "Pick a <b>Request</b> from the dropdown — the panel shows its detected object IDs and whether it has a "
+            "JSON body to mass-assign into.",
+            "Click <b>Scan BOLA</b>: Wyrm sends the original (authorized) request plus one variant per neighbouring "
+            "identifier and tabulates status/size. A swapped ID that returns a <b>2xx of comparable size</b> is "
+            "flagged as likely BOLA — confirm the data belongs to another user.",
+            "Click <b>Mass-assign</b> on a write request (POST/PUT/PATCH): Wyrm adds privileged fields the client "
+            "was never given (<code>role</code>, <code>is_admin</code>, <code>verified</code>, <code>balance</code>…) "
+            "and flags any that come back in the response.",
+            "For the strongest BOLA proof, paste another user's <code>Authorization</code>/<code>Cookie</code> into "
+            "<b>Session B headers</b> and click <b>Replay as B</b>: Wyrm replays the <i>same</i> object request as its "
+            "owner and as Session B — if B gets the same object, access control is broken (no size-guessing needed).",
+        ],
+        "tips": [
+            "The id-sweep flags a swapped id that returns a <i>distinct</i> object; a same-size 200 is shown as "
+            "<i>inspect</i> (size alone can't prove it's someone else's) — <b>Replay as B</b> settles it.",
+            "BOLA is about <i>whose</i> object you can reach, so run it while authenticated as a low-privilege user "
+            "and swap to another user's IDs — a 200 with real data is the finding.",
+            "A reflected mass-assigned field is only an indicator; confirm the privilege actually changed (re-read "
+            "the object, or check the effect) before reporting it.",
+            "Send a promising variant to <b>Repeater</b> to iterate, or <b>Add to findings</b> from there with the "
+            "request/response as evidence.",
+        ],
+        "safety": "In-scope targets only. Every request is sent with your confirmation when the host is outside the "
+                  "engagement scope. BOLA variants read other objects — stay within your authorization.",
+    },
+    "Smuggle": {
+        "slug": "smuggle",
+        "parent": "Tools",
+        "summary": "Confirm an HTTP <b>request-smuggling (desync)</b> that a scan flagged as <i>suspected</i>, with a "
+                   "<b>non-destructive timing probe</b> (Kettle's technique). Wyrm sends a well-formed control "
+                   "request and a <b>CL.TE</b> or <b>TE.CL</b> timeout probe whose framing makes the front-end and "
+                   "back-end disagree on where the body ends; a large delay on the probe but not the control is the "
+                   "desync signal. It never smuggles a request into another user's connection.",
+        "needs": "A target URL in the engagement scope. The probe uses a raw socket (it bypasses the configured HTTP "
+                 "proxy), so the host must be directly reachable.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Smuggle</b> and enter the <b>Target</b> URL (e.g. "
+            "<code>https://app.target/login</code>).",
+            "Pick a <b>Technique</b> — <b>CL.TE</b> (front-end Content-Length, back-end Transfer-Encoding) or "
+            "<b>TE.CL</b> (the reverse) — and a <b>TE header</b> obfuscation to try.",
+            "Click <b>Confirm desync</b>. Wyrm sends the control then the probe over a raw socket and compares the "
+            "timings. A probe that hangs (or passes the timeout) while the control answers fast is the desync signal.",
+            "Timing is noisy — re-run when the network is quiet, and try both techniques and several TE obfuscations "
+            "before concluding.",
+        ],
+        "tips": [
+            "The scanner's <b>HTTP request smuggling</b> tool flags <i>suspected</i> targets; use this to reproduce "
+            "the timing deterministically for the report.",
+            "A confirmed timing signal is evidence of a desync, not a full exploit — do not build a victim-poisoning "
+            "payload without explicit, written authorization for that step.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probe only delays its "
+                  "own connection (a timeout), never another user's — Wyrm deliberately does not build a "
+                  "connection-poisoning request. Unauthorized testing is a crime.",
+    },
+    "Cache Poison": {
+        "slug": "cache-poison",
+        "parent": "Tools",
+        "summary": "Prove a <b>web cache poisoning</b> that a scan flagged as <i>suspected</i>, with the standard "
+                   "<b>cache-buster</b> methodology. Wyrm appends a unique <code>?cb=&lt;token&gt;</code> so it only "
+                   "ever poisons <i>its own</i> isolated cache key — never the live page real visitors share — then "
+                   "sends an <b>unkeyed request header</b> (e.g. <code>X-Forwarded-Host</code>) carrying a canary and "
+                   "re-fetches the <i>same</i> busted URL <b>without</b> the header. If the canary comes back in the "
+                   "second response, a shared cache stored and served the poisoned copy: confirmed.",
+        "needs": "A target URL in the engagement scope that sits behind a cache/CDN. The probe sends two direct GET "
+                 "requests (it bypasses the configured HTTP proxy) so the host must be reachable.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Cache Poison</b> and enter the <b>Target</b> URL (e.g. "
+            "<code>https://app.target/</code>).",
+            "Pick an <b>Unkeyed header</b> to try — <code>X-Forwarded-Host</code>, <code>X-Forwarded-Scheme</code>, "
+            "<code>X-Original-URL</code> and others are common cache-poisoning vectors.",
+            "Click <b>Prove poisoning</b>. Wyrm poisons the cache-busted key with the header, then re-fetches it "
+            "without the header. A canary served back on the second request confirms poisoning.",
+            "If the header is reflected but the follow-up came back clean, the response may not be cacheable or the "
+            "cache keys on that header — try another unkeyed header, or re-run (caches are probabilistic).",
+        ],
+        "tips": [
+            "The scanner's <b>web cache poisoning</b> check flags <i>suspected</i> targets; use this to deterministically "
+            "reproduce the served-from-cache proof for the report.",
+            "Because every probe is cache-busted, the technique does not poison the entry real users share — report the "
+            "cache-busted proof, don't poison the live key.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. Probes only ever land on a "
+                  "unique cache-busted key, never the shared live cache entry. Unauthorized testing is a crime.",
+    },
+    "Cache Deception": {
+        "slug": "cache-deception",
+        "parent": "Tools",
+        "summary": "Prove a <b>web cache deception</b> (Omer Gil's technique) that a scan flagged as <i>suspected</i> "
+                   "— a private, authenticated page that a shared cache stores under an attacker-chosen path. You play "
+                   "both roles: Wyrm fetches the sensitive page <b>with</b> your session, grafts a bogus static-looking "
+                   "suffix (e.g. <code>/account/&lt;token&gt;.css</code>) carrying a unique token so it only caches "
+                   "<i>its own</i> key, then re-fetches that crafted URL <b>without</b> your session. If your marker "
+                   "comes back on the unauthenticated request, a shared cache leaked one user's private data.",
+        "needs": "A sensitive authenticated URL in scope, your <b>session headers</b> (Cookie / Authorization), and a "
+                 "<b>marker</b> — a string only a logged-in user sees (your email, username, account id). The probe "
+                 "sends direct requests (bypassing the HTTP proxy), so the host must be reachable.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Cache Deception</b> and enter the <b>Sensitive URL</b> (e.g. "
+            "<code>https://app.target/account</code>).",
+            "Enter a <b>Marker</b> that only appears when you're logged in, and paste your <b>Session headers</b> "
+            "(Cookie / Authorization) so the baseline fetch is authenticated.",
+            "Click <b>Prove deception</b>. Wyrm fetches the page authenticated, then each crafted suffix style with "
+            "and without your session, and reports per style whether the origin served the private page, whether it's "
+            "cacheable, and whether the marker leaked to the session-less request.",
+            "A <b>YES — confirmed</b> row is a served-from-cache proof. A <i>cacheable; retry</i> row met the "
+            "preconditions but didn't leak this run — re-run (caches are probabilistic) or rely on another style.",
+        ],
+        "tips": [
+            "If the marker isn't found in the authenticated page, Wyrm warns you — fix the session headers or the "
+            "marker string before trusting any verdict.",
+            "Every probe uses a unique token in the fake filename, so a real victim's path is never filled — report "
+            "the token-keyed proof, not a live path.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probe only caches its "
+                  "own token-keyed URLs and leaks only your own session's data back to you. Unauthorized testing is a "
+                  "crime.",
+    },
+    "Host Header": {
+        "slug": "host-header",
+        "parent": "Tools",
+        "summary": "Prove a <b>host-header injection</b> reaches a security-sensitive sink. Wyrm sends the request "
+                   "with each host header (<code>Host</code>, <code>X-Forwarded-Host</code>, <code>X-Host</code>, "
+                   "<code>X-Forwarded-Server</code>, <code>Forwarded</code>) set to a unique canary domain and reports "
+                   "<b>where</b> the canary comes back — a <b>Location</b> redirect, a <b>Set-Cookie</b>, another "
+                   "response header, or an <b>absolute link in the body</b> (the password-reset-link poisoning "
+                   "primitive) — ranked by severity. It only ever reflects a canary host.",
+        "needs": "A target URL in the engagement scope (a password-reset, login or redirect endpoint is the highest "
+                 "signal). Optionally paste a session Cookie to reach an authenticated endpoint. The probe sends "
+                 "direct requests (bypassing the HTTP proxy), so the host must be reachable.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Host Header</b> and enter the <b>Target</b> URL (e.g. "
+            "<code>https://app.target/password-reset</code>).",
+            "Optionally add a session <b>Cookie</b> under extra headers to reach an authenticated endpoint.",
+            "Click <b>Probe host headers</b>. Wyrm sends the request once per host header with a canary domain and "
+            "lists each reflection and its sink, ranked — a redirect or Set-Cookie is directly exploitable; an "
+            "absolute body link is reset-link poisoning.",
+            "Confirm the sink is reachable by a victim (e.g. the reset email actually uses the reflected host) "
+            "before reporting — the probe proves the reflection, not the end-to-end delivery.",
+        ],
+        "tips": [
+            "Password-reset endpoints are the classic target: if the reset URL in the response is built from "
+            "<code>X-Forwarded-Host</code>, an attacker can make the victim's reset link point at their own server.",
+            "A host reflected only in the body as plain text is weaker than one inside an absolute <code>//host/…</code> "
+            "link — Wyrm separates the two so you don't over-report.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probe only reflects a "
+                  "canary host — it never fires a real password-reset email or poisons a shared cache. Unauthorized "
+                  "testing is a crime.",
     },
     "Exploit": {
         "slug": "exploit",

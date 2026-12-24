@@ -132,7 +132,10 @@ Highlights:
   detected technologies (OSV across npm/PyPI/Go/Maven/RubyGems + NVD, ranked by CISA KEV, EPSS and CVSS, with the
   trending/exploited-right-now CVEs surfaced from those live feeds), built-in TLS/SSL audit, email
   spoofing posture (SPF/DMARC/DKIM), subdomain-takeover and content-discovery tools, Intruder, Repeater with
-  *Copy as code* in ten formats, Decoder, JWT, Hash, OOB interactions and add-ons.
+  *Copy as code* in ten formats, Decoder, JWT, Hash, OOB interactions, and a suite of **proof tools** that promote
+  *suspected* findings to report-grade — GraphQL toolkit, API authorization (BOLA / multi-session replay /
+  mass-assignment), request-smuggling desync, web cache poisoning, web cache deception and host-header injection —
+  plus add-ons.
 - **AI** — AI Triage and *Explain with AI* on any model (Anthropic, OpenAI, Gemini, local Ollama…), and an MCP
   server so an AI assistant can help on an authorized engagement, scope-enforced and audit-logged.
 - **Reports** — export findings as HTML, Markdown, JSON, CSV or SARIF, with remediation guidance.

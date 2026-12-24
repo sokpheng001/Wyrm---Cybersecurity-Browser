@@ -74,13 +74,13 @@ class AppearanceMixin:
 
     # ================================================================ theme / settings
     def _effective_theme(self) -> str:
-        if self.theme_mode in ("dark", "light", "hacker"):
+        if self.theme_mode in ("dark", "light", "hacker", "venom"):
             return self.theme_mode
         scheme = QGuiApplication.styleHints().colorScheme()
         return "light" if scheme == Qt.ColorScheme.Light else "dark"
 
     def apply_theme(self, mode: str):
-        """mode: 'dark' | 'light' | 'hacker' | 'system' (follows the OS setting live)."""
+        """mode: 'venom' | 'dark' | 'light' | 'hacker' | 'system' (follows the OS setting live)."""
         self.theme_mode = mode
         self.settings.setValue("theme", mode)
         name = self._effective_theme()
@@ -102,8 +102,8 @@ class AppearanceMixin:
             finally:
                 self.setUpdatesEnabled(True)
         p = theme.resolve_palette(name, self.mode)
-        # internal pages: the Hacker theme follows the dark page style, everything else uses its own name
-        pages.THEME = "dark" if name == "hacker" else name
+        # internal pages: the Hacker and Venom themes follow the dark page style, everything else uses its own name
+        pages.THEME = "dark" if name in ("hacker", "venom") else name
         pages.MODE = self.mode
         self.loading_bar.COLOR = QColor(p["interactive"])
         ic = p["icon"]
