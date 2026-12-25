@@ -34,8 +34,14 @@ OutputDir=..\dist
 OutputBaseFilename=Wyrm-Setup-{#AppVersion}
 SetupIconFile=..\wyrm\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
-Compression=lzma2/ultra64
-SolidCompression=yes
+; Tuned for FAST in-app updates, not the smallest download. The silent update extracts the whole app tree
+; (browser + the optional ~480 MB ProjectDiscovery tools) on every build, and that extraction is the "Updating…"
+; wait the user sees after clicking Update. ultra64 + solid is the slowest to decompress; lzma2/normal with a
+; non-solid archive extracts markedly faster (each file is independent — no decoding the whole solid block first)
+; for a modestly larger installer. Routine updates pre-download in the background, so the extra bytes are unfelt
+; while the shorter install is. Touches only how the installer is packed — not the self-update/relaunch logic.
+Compression=lzma2/normal
+SolidCompression=no
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

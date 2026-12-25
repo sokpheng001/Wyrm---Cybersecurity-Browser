@@ -243,6 +243,22 @@ def unsupported_capabilities(manifest: dict) -> list[str]:
     return out
 
 
+def compat_note(manifest: dict) -> tuple[bool, str]:
+    """Will this extension actually work in Wyrm's Qt WebEngine? Returns (works_fully, plain-language note).
+
+    Qt WebEngine runs content scripts and page-level extensions well, but doesn't yet support the Chrome
+    background APIs many extensions build on (a background service worker / scripts driving the toolbar popup,
+    webRequest, tab events). Flag those as "may not fully work" up front, at install time, so the user isn't
+    surprised — and can check the live status in Manage extensions after adding. Kept here so the install
+    dialog and the manager row agree on the verdict."""
+    bg = manifest.get("background") or {}
+    has_bg = isinstance(bg, dict) and bool(bg.get("service_worker") or bg.get("scripts"))
+    if has_bg or unsupported_capabilities(manifest):
+        return (False, "This extension may not fully work in Wyrm: it relies on Chrome background features "
+                       "(toolbar popups, webRequest, tab events) that Qt WebEngine doesn't fully support yet.")
+    return (True, "This extension should work normally in Wyrm.")
+
+
 def assess(manifest: dict) -> tuple[str, list[str]]:
     """('danger' | 'caution', plain-language list of what the extension can do) from its manifest."""
     perms = [p for p in manifest.get("permissions", []) if isinstance(p, str)]

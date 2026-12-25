@@ -8,12 +8,43 @@
 from __future__ import annotations
 
 import base64
+import re
 from datetime import datetime
 from html import escape
 
 from .store import SEVERITIES, Engagement
 
 COLORS = {"critical": "#7b1fa2", "high": "#d93025", "medium": "#e8710a", "low": "#f9ab00", "info": "#5f6368"}
+
+_HTTP_METHOD = re.compile(r"^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE|CONNECT) \S+ HTTP/\d", re.M)
+_HTTP_STATUS = re.compile(r"^HTTP/\d(?:\.\d)? \d{3}", re.M)
+
+
+def _priority_findings(findings: list[dict]) -> list[dict]:
+    """Critical and high findings, in report order — the items a reader should act on first."""
+    return [f for f in findings if f.get("severity") in ("critical", "high")]
+
+
+def _poc_segments(evidence: str) -> list[tuple[str, str]]:
+    """Split captured evidence into labelled parts for proof-of-concept formatting. Recognises an HTTP request
+    and/or response and labels them; otherwise returns one unlabelled block. Empty evidence yields no segments."""
+    text = (evidence or "").strip()
+    if not text:
+        return []
+    req = _HTTP_METHOD.search(text)
+    resp = _HTTP_STATUS.search(text)
+    if req and resp and resp.start() > req.start():
+        return [("Request", text[:resp.start()].rstrip()), ("Response", text[resp.start():].strip())]
+    if resp and not req:
+        return [("Response", text)]
+    if req:
+        return [("Request", text)]
+    return [("", text)]
+
+
+def _is_poc(evidence: str) -> bool:
+    """True when the evidence looks like a reproducible HTTP exchange (so it's a proof of concept, not just a note)."""
+    return bool(_HTTP_METHOD.search(evidence or "") or _HTTP_STATUS.search(evidence or ""))
 
 # Plain-language rating key — every client report should define what each severity means.
 SEVERITY_DEFS = {
@@ -72,8 +103,12 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
              f"| Report date | {datetime.now():%Y-%m-%d %H:%M} |",
              "| Prepared by | Wyrm · ByKh R&D Group · HackPi — Ethical Hackers Group |",
              "| Classification | Confidential |", "",
-             "## Executive summary", "", _risk_line(counts), "",
-             "| Severity | Count |", "|---|---|"] + [f"| {s.title()} | {counts[s]} |" for s in SEVERITIES]
+             "## Executive summary", "", _risk_line(counts), ""]
+    priorities = _priority_findings(findings)
+    if priorities:
+        lines += ["**Priority findings** — remediate these first:", ""]
+        lines += [f"- **{f['severity'].title()}** — {f['title']}" for f in priorities] + [""]
+    lines += ["| Severity | Count |", "|---|---|"] + [f"| {s.title()} | {counts[s]} |" for s in SEVERITIES]
     lines += ["", "## Scope", ""] + [f"- `{s}`" for s in e.scope] + [""] if e.scope else ["", "## Scope", "", "- Not specified", ""]
     if e.notes:
         lines += ["## Notes", "", e.notes, ""]
@@ -87,7 +122,11 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
         if f.get("description"):
             lines += [f["description"], ""]
         if f.get("evidence"):
-            lines += ["**Evidence**", "", "```", f["evidence"], "```", ""]
+            lines += ["**Proof of concept**" if _is_poc(f["evidence"]) else "**Evidence**", ""]
+            for label, part in _poc_segments(f["evidence"]):
+                if label:
+                    lines += [f"*{label}*", ""]
+                lines += ["```", part, "```", ""]
         tip, refs = _remediation(f)
         if tip:
             lines += ["**Remediation**", "", tip, ""]
@@ -97,6 +136,14 @@ def to_markdown(e: Engagement, findings: list[dict]) -> str:
             lines += ["*(screenshot included in the HTML report)*", ""]
     if not findings:
         lines += ["_No findings recorded._", ""]
+    if findings:
+        lines += ["## Retest checklist", "",
+                  "Track remediation and sign-off for each finding at retest. Tick an item once it is fixed and "
+                  "verified; record the retest date and outcome alongside it.", "",
+                  "| ✓ | Severity | Finding | Retest outcome |", "|---|---|---|---|"]
+        lines += [f"| ☐ | {f['severity'].title()} | {i}. {f['title']} | _Open_ |"
+                  for i, f in enumerate(findings, 1)]
+        lines += [""]
     lines += ["---", "", f"_{DISCLAIMER}_", "",
               "_Generated with Wyrm — the privacy & security browser by ByKh R&D Group._"]
     return "\n".join(lines)
@@ -214,7 +261,12 @@ def to_html(e: Engagement, findings: list[dict]) -> str:
         img = ""
         if f.get("screenshot"):
             img = f"<img alt='screenshot' src='data:image/png;base64,{base64.b64encode(f['screenshot']).decode()}'>"
-        ev = f"<h4>Evidence</h4><pre>{escape(f['evidence'])}</pre>" if f.get("evidence") else ""
+        ev = ""
+        if f.get("evidence"):
+            segs = "".join(
+                (f"<p class='poclabel'>{label}</p>" if label else "")
+                + f"<pre>{escape(part)}</pre>" for label, part in _poc_segments(f["evidence"]))
+            ev = f"<h4>{'Proof of concept' if _is_poc(f['evidence']) else 'Evidence'}</h4>{segs}"
         desc = f"<p>{escape(f['description']).replace(chr(10), '<br>')}</p>" if f.get("description") else ""
         tip, refs = _remediation(f)
         rem = ""
@@ -227,6 +279,26 @@ def to_html(e: Engagement, findings: list[dict]) -> str:
             f"<section id='f{i}'><h3>{i}. {escape(f['title'])} "
             f"<span class='sev' style='background:{COLORS.get(f['severity'], '#555')}'>{f['severity'].title()}</span></h3>"
             f"<p class='meta'>{escape(f['url'] or '')} · {escape(f['created'] or '')}</p>{desc}{ev}{rem}{img}</section>")
+    priorities = _priority_findings(findings)
+    priority_html = ""
+    if priorities:
+        items = "".join(
+            f"<li><span class='sev' style='background:{COLORS.get(f['severity'], '#555')}'>{f['severity'].title()}</span> "
+            f"{escape(f['title'])}</li>" for f in priorities)
+        priority_html = f"<p><b>Priority findings</b> — remediate these first:</p><ul class='prio'>{items}</ul>"
+    retest_html = ""
+    if findings:
+        rows_rt = "".join(
+            f"<tr><td class='chk'>&#9744;</td>"
+            f"<td><span class='sev' style='background:{COLORS.get(f['severity'], '#555')}'>{f['severity'].title()}</span></td>"
+            f"<td>{i}. {escape(f['title'])}</td><td class='rt'>Open</td></tr>"
+            for i, f in enumerate(findings, 1))
+        retest_html = (
+            "<h2>Retest checklist</h2>"
+            "<p>Track remediation and sign-off for each finding at retest. Mark an item once it is fixed and "
+            "verified, and record the retest date and outcome.</p>"
+            "<table class='retest'><tr><th>&#10003;</th><th>Severity</th><th>Finding</th><th>Retest outcome</th></tr>"
+            f"{rows_rt}</table>")
     scope = "".join(f"<li><code>{escape(s)}</code></li>" for s in e.scope) or "<li>Not specified</li>"
     notes = f"<h2>Notes</h2><p>{escape(e.notes).replace(chr(10), '<br>')}</p>" if e.notes else ""
     window = _window(findings)
@@ -251,6 +323,10 @@ table{{border-collapse:collapse;width:100%}} td,th{{border-bottom:1px solid #eee
 section{{border-top:1px solid #eee;margin-top:28px;padding-top:8px;page-break-inside:avoid}} img{{max-width:100%;border:1px solid #ddd;border-radius:8px}}
 .tag{{display:inline-block;background:#d93025;color:#fff;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.04em}}
 .lead{{font-size:16px;line-height:1.6}} .foot{{margin-top:40px;border-top:1px solid #eee;padding-top:12px;color:#5f6368;font-size:12px}}
+.poclabel{{margin:10px 0 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5f6368}}
+ul.prio{{margin:6px 0 0;padding-left:18px}} ul.prio li{{margin:4px 0}}
+table.retest td.chk,table.retest th:first-child{{width:28px;text-align:center;font-size:17px}}
+table.retest td.rt{{color:#5f6368}}
 @media print{{body{{margin:0;max-width:none}} a{{color:inherit;text-decoration:none}}}}
 </style></head><body>
 <p><span class='tag'>CONFIDENTIAL</span></p>
@@ -260,10 +336,12 @@ section{{border-top:1px solid #eee;margin-top:28px;padding-top:8px;page-break-in
 <h2>Executive summary</h2>
 <p class='lead'>{escape(_risk_line(counts))}</p>
 <p>{chips}</p>
+{priority_html}
 <h2>Scope</h2><ul>{scope}</ul>{notes}
 <h2>Methodology</h2><p>{escape(METHODOLOGY)}</p>
 <h2>Severity ratings</h2><table class='kv'><tr><th>Rating</th><th>Meaning</th></tr>{key_rows}</table>
 <h2>Findings overview</h2><table><tr><th>#</th><th>Finding</th><th>Severity</th></tr>{rows or "<tr><td colspan='3'>No findings recorded.</td></tr>"}</table>
 <h2>Findings detail</h2>{''.join(body) or '<p>No findings recorded.</p>'}
+{retest_html}
 <p class='foot'>{escape(DISCLAIMER)}<br>Generated with Wyrm — the privacy &amp; security browser by ByKh R&amp;D Group.</p>
 </body></html>"""

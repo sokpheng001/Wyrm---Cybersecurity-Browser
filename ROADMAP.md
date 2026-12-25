@@ -66,15 +66,53 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   body link (password-reset-link poisoning) — ranked by severity. Non-destructive (canary host only). Backend
   `wyrm/security/hostheader.py` (`find_sinks` / `SINK_RANK` / `verdict` + tests), UI in `panels/tools.py`.
 
+- 🧪 **CORS misconfiguration prober** (Tools → CORS) — _started 2026-12-26_. Requests the endpoint once per forged
+  `Origin` (arbitrary site, `null`, your-domain-as-a-prefix, an arbitrary subdomain, an http downgrade) and
+  classifies the `Access-Control-Allow-Origin` / `Allow-Credentials` returned — reflected-with-credentials is
+  flagged critical, `null`-with-credentials high, wildcard/no-credential cases lower. Also sends a **preflight
+  (OPTIONS)** probe (credentialed cross-origin PUT approved → rated above a read). Non-destructive (only sets an
+  Origin header, reads CORS headers), scope-gated. One-click **Add to findings** saves the worst result into the
+  report. Backend `wyrm/security/cors.py` (`probe_origins`/`classify`/`classify_preflight`/`verdict` + tests,
+  12/12), UI in `panels/tools.py`.
+
 ## Exploitation / proof-of-impact track
-- ⏳ **Deserialization → RCE** (guarded, scope-gated).
-- ⏳ **File read/write → RCE** chaining.
-- ⏳ **Known-CVE → exploit matching** — KEV/EPSS-ranked stack CVE → pinned public exploit, explicit confirm.
-- ⏳ **Scoped credential attacks** — password spraying against the engagement's own login, lockout-aware.
+- 🧪 **Deserialization → RCE** (Tools → Deserialize) — _started 2026-12-25_. Promotes `deser.py` sink detection to
+  an **OOB-confirmed proof of RCE**, non-destructively. Detects the platform (Java/PHP/pickle/.NET/Ruby/Node),
+  builds a gadget whose only action is a callback to the OOB listener; crafts Python-pickle + node-serialize
+  gadgets natively, and emits the exact ysoserial/phpggc/ysoserial.net generator command (benign callback
+  pre-filled) for the rest. Scope-gated send (Cookie/query/body), polls `oob.oob_hit` for the token → `verdict`.
+  Backend `wyrm/security/deser.py` (`oob_command`/`python_pickle_payload`/`node_serialize_payload`/`proof_payload`/
+  `verdict` + tests), UI in `panels/tools.py`.
+- 🧪 **File read/write → RCE chaining** (Tools → File → RCE) — _started 2026-12-25_. Escalation layer over the
+  LFI/traversal read primitive (`exploit.traversal_payloads`). Read chain: finds the working traversal (via
+  `/etc/passwd`), then reads a curated set of RCE-enabling files (SSH keys, Laravel/Django/Flask/Rails secrets,
+  AWS creds, wp-config, Tomcat users) through it and reports the escalation each leak unlocks. Write proof: a
+  benign OOB-callback file per language (php/jsp/aspx/python/shell). Backend `wyrm/security/filechain.py`
+  (`TRAVERSAL_STYLES`/`build_candidate`/`read_confirmed`/`rce_leads`/`write_proof`/`verdict` + tests), UI in
+  `panels/tools.py`.
+- 🧪 **Known-CVE → exploit matching** (Tools → CVE Exploits) — _started 2026-12-25_. Pins the *concrete* public
+  exploits for a CVE on top of the existing KEV/EPSS/CVSS ranking (`secsearch`): vetted Exploit-DB references
+  first, then the most-starred GitHub PoCs (nomi-sec PoC-in-GitHub), with an exploit-maturity label
+  (weaponized/public-exploit/poc/none). Lookup only — sends nothing to a target, never runs the exploit. Backend
+  `wyrm/security/exploitmatch.py` (`poc_url`/`parse_pocs`/`edb_from_refs`/`maturity`/`pin` + tests), UI in
+  `panels/tools.py`.
+- 🧪 **Scoped credential attacks** — password spraying against the engagement's own login, lockout-aware. _In review._
+  Backend `wyrm/security/spray.py` (`plan` lockout-safe schedule, `attempt_order`, `pause_after_round`, `is_lockout`,
+  `classify` success/failure/lockout + tests, 7/7). UI shipped in **Tools → Password Spray**: scope- and
+  authorization-gated, **Preview plan** (attempts, rounds/window, pauses, lockout-safe verdict), a deliberate
+  known-failure baseline to classify each response, lockout-window pauses, and a hard halt on the first lockout
+  signature. Docs on all four surfaces. Sends real login attempts via `requests` (captures `Location`).
 
 ## Reporting / workflow track
-- ⏳ **One-click engagement report polish** — richer PoC formatting, severity rollups, retest checklist.
-- ⏳ **Top-level roadmap status in-app** — surface this file in the Overview tab.
+- 🧪 **One-click engagement report polish** — _In review._ The PDF/HTML/Markdown report now leads the executive
+  summary with a **priority-findings rollup** (critical/high first), formats HTTP-exchange evidence as a **proof of
+  concept** with request/response split out, and closes with a **retest checklist** (one tick-box row per finding).
+  `wyrm/security/report.py` (`_priority_findings`, `_poc_segments`, `_is_poc`) + tests (16/16 in `test_report.py`).
+- 🧪 **Top-level roadmap status in-app** — _In review._ This file is now rendered inside the browser at
+  **wyrm://roadmap** (⋮ → _Roadmap — what's shipped & coming_, and linked from both built-in guides): a
+  shipped/in-review/planned tally, then every item grouped by track with a status badge. `wyrm/roadmap.py`
+  (`parse`/`load`, bundled via `wyrm.spec` + a build-time presence check) + `pages.render_roadmap` + tests
+  (`test_roadmap.py`, 4/4).
 
 ---
 _Shipped features live in [FEATURES.md](FEATURES.md); the offensive-capability catalog is in

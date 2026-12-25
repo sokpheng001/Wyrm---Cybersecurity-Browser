@@ -23,7 +23,26 @@ most important points first. Each build of a version adds an "Also in this build
     cache-busted unkeyed-header canary.
   - <b>Cache Deception</b> — prove a private, authenticated page gets cached under an attacker-chosen path.
   - <b>Host Header</b> — prove a spoofed host reaches a sensitive sink (redirect, Set-Cookie, password-reset
-    link), ranked by severity.
+    link), ranked by severity. <b>Add to findings</b> saves the worst reflection into the report.
+  - <b>CORS</b> — probe cross-origin trust with forged Origins (arbitrary site, <code>null</code>,
+    your-domain-as-a-prefix, an arbitrary subdomain, an http downgrade) <i>and</i> a preflight (OPTIONS) check;
+    a reflected origin with credentials — or an approved credentialed cross-origin write — is flagged critical.
+    One-click <b>Add to findings</b>.
+  - <b>Deserialize</b> — turn an insecure-deserialization sink into an OOB-confirmed <b>proof of RCE</b>,
+    non-destructively (crafts pickle / node-serialize gadgets itself, hands you the ysoserial/phpggc command for
+    the rest).
+  - <b>File → RCE</b> — chain a file read/write primitive to RCE: read the secrets a working traversal unlocks,
+    or drop a benign OOB-callback write proof.
+  - <b>CVE Exploits</b> — rank a CVE by KEV/EPSS/CVSS and pin the concrete public exploits (Exploit-DB refs and
+    top GitHub PoCs) with a maturity label; lookup only, never runs them.
+  - <b>Password Spray</b> — lockout-aware credential spraying: one password across every account per round,
+    scheduled under the target's lockout policy with a plan preview, judged against a known-failure baseline, and
+    halted the instant a lockout signature appears. Scope-gated and authorized-only.
+- **Richer engagement reports.** The PDF/HTML/Markdown report now leads with a <b>priority-findings rollup</b>
+  (the critical/high items to fix first), formats captured HTTP evidence as a <b>proof of concept</b> with the
+  request and response split out, and closes with a <b>retest checklist</b> (a tick-box row per finding).
+- **See the roadmap in-app.** <b>⋮ → Roadmap — what's shipped &amp; coming</b> (<code>wyrm://roadmap</code>)
+  renders the development roadmap with a shipped / in-review / planned tally and a status badge per item.
 - **Faster startup and a roomier workspace.** The Security panel's tools now build on first use instead of all at
   once — about <b>25% faster</b> window open and new-window/tab-tearoff. The Security panel also opens wider by
   default and can be dragged wider still, so tool controls never clip.

@@ -1753,8 +1753,10 @@ files (choose which).</li>
 Web Store (paste the link), a .zip / .crx file or an unpacked folder. Switch each on or off, or remove it; an
 extension's popup opens from ⋮ → Extensions. Extensions never run in private or Tor windows. Wyrm's engine
 supports a subset of the Chrome extension APIs, so some extensions can't do their job here — in particular a
-<b>VPN/proxy extension can't change your location</b> (the <code>proxy</code> API isn't available). Wyrm warns
-you when you add such an extension. To change the IP/country a website sees, use a <b>native proxy</b> instead:
+<b>VPN/proxy extension can't change your location</b> (the <code>proxy</code> API isn't available). When you add
+an extension Wyrm tells you up front whether it's expected to work here, and after adding, the status in Manage
+extensions shows <b>✓ On</b>, <b>Limited</b>, or a load error so you can tell whether it actually ran. To change
+the IP/country a website sees, use a <b>native proxy</b> instead:
 Settings → Network → Use an upstream proxy, pick <b>SOCKS5</b> (or HTTP) and enter your VPN/proxy provider's
 endpoint — it routes the whole browser. A <b>Tor window</b> does the same in one click.</li>
 <li><b>Chrome Web Store</b>: open an extension's page in Wyrm and click <b>Add to Wyrm Browser</b> in the bar that appears (the store's own “Add to Chrome” button only works in Google Chrome).</li>
@@ -1775,7 +1777,7 @@ network. Nothing from it is saved to disk. The first time, Wyrm downloads Tor fr
 <tr><td><b>Audit</b></td><td>Active vulnerability scan of a single request (sent here from <b>Proxy</b> or <b>Repeater</b> → <i>Scan this request</i> / <i>Active scan</i>): reflected XSS, SQL injection, SSTI, path traversal, open redirect and CRLF, plus passive response checks. Results stream in and add to Findings. In-scope hosts only.</td></tr>
 <tr><td><b>Intruder</b></td><td>Edit the request in a raw, Burp-style editor (method and URL on the first line, headers below), mark positions by selecting text and clicking <b>Add §</b> (wraps it in <code>§…§</code>, highlighted in amber — no need to type the symbol; <b>Clear §</b> removes them) and try one payload per line — or pick a built-in set (XSS, SQLi, SSTI/RCE, traversal, SSRF, and well-known WAF-bypass payloads). Click any result row to inspect the exact request and response inline, and <b>Add as finding</b> saves that proof-of-concept request+response into the report. In-scope targets only, with a rate limit and a request budget.</td></tr>
 <tr><td><b>DOM Analysis</b></td><td>Passive scan of the page's scripts for DOM-XSS sources and sinks. Read-only — never runs payloads.</td></tr>
-<tr><td><b>Tools</b></td><td>Decoder, JWT, Hash, Repeater, Match &amp; Replace, Comparer, Sequencer, <b>GraphQL</b> (introspection, field-suggestion recovery, batching/alias amplification, CSRF test, query-depth/complexity DoS probe), <b>API Authz</b> (BOLA/IDOR object-ID swaps, multi-session replay and mass-assignment from an imported OpenAPI/Postman/GraphQL spec), <b>Smuggle</b> (non-destructive CL.TE/TE.CL desync timing confirmation), <b>Cache Poison</b> (prove web cache poisoning via a cache-busted unkeyed-header canary — served-from-cache, not just reflected), <b>Cache Deception</b> (prove a private authenticated page is cached under a crafted path — marker leaked to a session-less fetch), <b>Host Header</b> (prove a spoofed Host reaches a sensitive sink — redirect, Set-Cookie or reset-link poisoning, ranked by severity), <b>Exploit</b> (scope-gated proof-of-impact — blind SQLi extraction &amp; SSRF reach) and AI Triage.</td></tr>
+<tr><td><b>Tools</b></td><td>Decoder, JWT, Hash, Repeater, Match &amp; Replace, Comparer, Sequencer, <b>GraphQL</b> (introspection, field-suggestion recovery, batching/alias amplification, CSRF test, query-depth/complexity DoS probe), <b>API Authz</b> (BOLA/IDOR object-ID swaps, multi-session replay and mass-assignment from an imported OpenAPI/Postman/GraphQL spec), <b>Smuggle</b> (non-destructive CL.TE/TE.CL desync timing confirmation), <b>Cache Poison</b> (prove web cache poisoning via a cache-busted unkeyed-header canary — served-from-cache, not just reflected), <b>Cache Deception</b> (prove a private authenticated page is cached under a crafted path — marker leaked to a session-less fetch), <b>Host Header</b> (prove a spoofed Host reaches a sensitive sink — redirect, Set-Cookie or reset-link poisoning, ranked by severity), <b>CORS</b> (probe cross-origin trust with forged Origins — arbitrary site, null, your-domain-as-prefix, arbitrary subdomain, http downgrade — and classify ACAO/Allow-Credentials; reflected-with-credentials flagged critical), <b>Deserialize</b> (prove insecure deserialization → RCE with a benign OOB callback — crafts Python-pickle / node-serialize gadgets itself, hands you the ysoserial/phpggc/.NET command for the rest), <b>File → RCE</b> (chain a file-read/write primitive to RCE — reads the RCE-enabling secrets a working traversal unlocks, or a benign OOB-callback write proof), <b>CVE Exploits</b> (rank a CVE by KEV/EPSS/CVSS and pin the concrete public exploits — Exploit-DB refs and top GitHub PoCs, with a maturity label; lookup only, never runs them), <b>Password Spray</b> (lockout-aware credential spraying — one password across all accounts per round, scheduled under the target's lockout policy with a plan preview, judged against a known-failure baseline, halts on the first lockout signature; scope-gated and authorized-only), <b>Exploit</b> (scope-gated proof-of-impact — blind SQLi extraction &amp; SSRF reach) and AI Triage.</td></tr>
 <tr><td><b>Proxy</b></td><td>Wyrm's intercepting HTTPS proxy. Full request/response history (with bodies) and full-text search; turn on <b>Intercept requests</b> to pause, edit or drop any request (XHR and API calls too) in the same raw Burp-style editor as Repeater, and <b>Intercept responses</b> to edit a response before the page sees it. Right-click a flow → Send to Repeater / Intruder / Session macro / Scan this request. HTTP/2 interception is available as an experimental toggle.</td></tr>
 <tr><td><b>WebSocket</b></td><td>Live WebSocket frames over <code>wss://</code>; turn on <b>Intercept frames</b> to edit a frame's payload before it is sent, forward it unchanged, or drop it.</td></tr>
 <tr><td><b>Workflows</b></td><td>Automation pipelines over live traffic — set/remove headers, regex find/replace in bodies, force a status — scoped to the URLs you choose.</td></tr>
@@ -1804,8 +1806,9 @@ test, open the target in a new tab after switching. To add the site you're on to
 <p>Add a finding for the current page with the flag button ({k(mod, sh, "F")}). In <b>Findings</b>, select one and
 click <b>Explain with AI</b> for a what/why/verify/fix write-up, or <b>Export report…</b> as a client-ready
 <b>PDF</b> (one click) or as HTML, Markdown, JSON, CSV or SARIF. The PDF/HTML/Markdown reports open with a
-confidential cover, an executive summary, scope, methodology and a severity-rating key, then each finding with
-remediation. Switch back to <b>Personal</b> for normal browsing.</p>
+confidential cover, an executive summary with a priority-findings rollup, scope, methodology and a severity-rating
+key, then each finding with remediation (HTTP-exchange evidence shown as a reproducible proof of concept), and
+close with a retest checklist. Switch back to <b>Personal</b> for normal browsing.</p>
 <div class='note warn'><b>Only test systems you own or have explicit written permission to test.</b> Wyrm deliberately has
 no unthrottled fuzzing, brute-forcing, credential stuffing or automated exploitation.</div>"""),
         ("modes", "Red team / Blue team, themes", """
@@ -1920,7 +1923,8 @@ def render_help(mac: bool = False) -> str:
 guide:</p>{SECURITY_GUIDE_LINK}
 <p>Inside the panel, the <b>How to use</b> button at the top of each tool opens that tool's section of the guide.</p>"""))
     nav = "<b>ON THIS PAGE</b>" + "".join(f"<a href='#{sid}'>{title}</a>" for sid, title, _ in sections)
-    nav += "<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://docs'>Security tools →</a>"
+    nav += ("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://docs'>Security tools →</a>"
+            "<a href='wyrm://roadmap'>Roadmap →</a>")
     body = "".join(f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in sections)
     content = (f"<nav>{nav}</nav><div><h1>How to use Wyrm</h1>"
                "<p class='lead'>A quick guide to everyday browsing with Wyrm — privacy, the start page, tabs, themes "
@@ -2078,7 +2082,8 @@ def render_docs(mac: bool = False) -> str:
                     body.append(_docs_tool_section(sub, d, mac))
     nav.append("<div class='grp'>AI</div><a href='#ai-agents'>AI agents (MCP)</a>")
     body.append(_docs_ai_section())
-    nav.append("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://help'>How to use Wyrm →</a>")
+    nav.append("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://help'>How to use Wyrm →</a>"
+               "<a href='wyrm://roadmap'>Roadmap →</a>")
     back = _guide_link("wyrm://help", "How to use Wyrm",
                        "Everyday browsing, privacy, the start page, themes and every keyboard shortcut.",
                        GUIDE_ICON_WYRM)
@@ -2089,6 +2094,66 @@ def render_docs(mac: bool = False) -> str:
                f"{back}{''.join(body)}<p class='top'><a href='#top'>Back to top</a> · "
                "<a href='wyrm://help'>How to use Wyrm</a> · <a href='wyrm://home'>Start page</a></p></div>")
     return _page("How to use the security tools", content, HELP_CSS + DOCS_CSS + GUIDE_LINK_CSS, "help")
+
+
+# ====================================================================== roadmap (wyrm://roadmap)
+ROADMAP_CSS = """
+main.road{max-width:860px}
+.road h1{font-size:28px;font-weight:300;margin:0 0 6px}
+.road .lead{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 22px;max-width:70ch}
+.road .tally{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
+.road .tcard{flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--layer)}
+.road .tcard .n{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}
+.road .tcard .l{font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:.3px;text-transform:uppercase}
+.road .tcard.shipped{border-left:3px solid #24a148}
+.road .tcard.review{border-left:3px solid #d2a106}
+.road .tcard.planned{border-left:3px solid var(--muted)}
+.road h2{font-size:14px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);
+  margin:30px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.road .item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.road .item:last-child{border-bottom:none}
+.road .badge{flex:none;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  border-radius:999px;padding:3px 10px;color:#fff;white-space:nowrap}
+.road .badge.shipped{background:#24a148}
+.road .badge.review{background:#d2a106;color:#161616}
+.road .badge.planned{background:var(--muted)}
+.road .itxt .nm{font-size:15px;font-weight:600;color:var(--fg)}
+.road .itxt .ds{font-size:13px;color:var(--muted);line-height:1.55;margin-top:3px}
+.road .foot{margin-top:34px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+"""
+
+_ROADMAP_LABEL = {"shipped": "Shipped", "review": "In review", "planned": "Planned"}
+
+
+def render_roadmap() -> str:
+    """wyrm://roadmap — the development roadmap (ROADMAP.md) rendered with shipped / in-review / planned status."""
+    from . import roadmap as rm
+    data = rm.load()
+    if not data:
+        return render_message("Roadmap", "The roadmap isn't available in this build.")
+    counts = data["counts"]
+    tally = "".join(
+        f"<div class='tcard {k}'><div class='n'>{counts.get(k, 0)}</div>"
+        f"<div class='l'>{_ROADMAP_LABEL[k]}</div></div>" for k in rm.STATUS_ORDER)
+    blocks = []
+    for sec in data["sections"]:
+        items = "".join(
+            f"<div class='item'><span class='badge {it['status']}'>{_ROADMAP_LABEL[it['status']]}</span>"
+            f"<div class='itxt'><div class='nm'>{escape(it['name'])}</div>"
+            + (f"<div class='ds'>{escape(it['desc'])}</div>" if it["desc"] else "")
+            + "</div></div>"
+            for it in sec["items"])
+        blocks.append(f"<h2>{escape(sec['name'])}</h2>{items}")
+    lead = escape(data["intro"]) or ("What's shipped, what's in review, and what's planned next.")
+    content = (
+        f"<h1>{escape(data['title'] or 'Development roadmap')}</h1>"
+        f"<p class='lead'>{lead}</p>"
+        f"<div class='tally'>{tally}</div>"
+        f"{''.join(blocks)}"
+        "<p class='foot'>Shipped features are documented in the "
+        "<a href='wyrm://docs'>Security tools guide</a> and the <a href='wyrm://help'>user guide</a>. "
+        "Status reflects the roadmap bundled with this build.</p>")
+    return _page("Wyrm roadmap", content, ROADMAP_CSS, "road")
 
 
 # ====================================================================== history (wyrm://history) — developer: @kwan

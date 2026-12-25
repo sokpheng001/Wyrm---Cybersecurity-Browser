@@ -25,20 +25,20 @@ class LayoutMixin:
         box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         box.view().setMinimumWidth(max(hi, 260))
 
-    PANEL_MIN, PANEL_MAX, PANEL_RATIO, PANEL_CAP = 480, 1500, 0.62, 0.82
+    PANEL_MIN, PANEL_MAX, PANEL_RATIO, PANEL_CAP = 480, 1350, 0.54, 0.82
 
     def _panel_width(self) -> int:
-        """Side-panel width that follows the window: the user's share of the window (default 62%),
-        480-1500 px, and never more than PANEL_CAP (82%) so the page always keeps a usable strip. The wide
-        default/ceiling let the panel act as the main workspace without the tool controls clipping; the user
-        can still drag it narrower and that choice is remembered."""
+        """Side-panel width that follows the window: the user's saved share of the window (default 54%),
+        480-1350 px, and never more than PANEL_CAP (82%) so the page always keeps a usable strip. A width the
+        user drags the panel to is remembered and reopened exactly as they left it — narrower OR wider — so
+        their own sizing always wins over the default on the next open."""
         dragged = getattr(self, "_panel_ratio", None)
         if dragged:
-            ratio = dragged   # an explicit in-session drag wins outright (the user can go narrower)
+            ratio = dragged   # an explicit in-session drag wins outright
         else:
-            # On a fresh open, honour the saved share but never below the current default, so raising the
-            # default always widens the panel even when an older, narrower ratio is still on disk.
-            ratio = max(self.PANEL_RATIO, self.settings.value("ui/panel_ratio", self.PANEL_RATIO, type=float))
+            # On a fresh open, honour the saved share verbatim (default only when nothing is saved yet), so a
+            # width the user chose last time — including a narrower one — is restored, never reset to default.
+            ratio = self.settings.value("ui/panel_ratio", self.PANEL_RATIO, type=float)
         ratio = min(self.PANEL_CAP, max(0.2, ratio))
         return int(max(self.PANEL_MIN, min(self.PANEL_MAX, self.width() * ratio, self.width() * self.PANEL_CAP)))
 

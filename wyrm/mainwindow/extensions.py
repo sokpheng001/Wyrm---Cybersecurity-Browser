@@ -16,9 +16,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QTimer, Qt
+from PySide6.QtCore import QPoint, QSize, QTimer, Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QListWidget,
-                               QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
+                               QListWidgetItem, QPushButton, QStyle, QToolButton, QVBoxLayout, QWidget)
 
 from .. import extensions as ext
 
@@ -177,6 +177,13 @@ class ExtensionsMixin:
             if unsupported:
                 body += ("<br><br>⚠ <b>Heads-up:</b> part of this extension won't work in Wyrm.<br>• "
                          + "<br>• ".join(_esc(u) for u in unsupported))
+            # Tell the user up front whether this extension is expected to work here, and how to confirm it
+            # after adding — so they can tell whether what they installed actually runs.
+            works, compat = ext.compat_note(manifest)
+            mark = "✓" if works else "⚠"
+            body += (f"<br><br>{mark} <b>Compatibility:</b> {_esc(compat)}"
+                     "<br>After adding, open <b>Manage extensions</b> (or the Extensions menu) to check that it "
+                     "loaded and is running — the status there shows ✓ On, Limited, or a load error.")
             from ..ui.dialogs import security_warning
             if not security_warning(self, level, f"Add “{name}”?", body, risks,
                                     proceed="Add extension", back="Cancel"):
@@ -342,25 +349,54 @@ class ExtensionsMixin:
                 lst.addItem(it)
                 return
             enabled = self._ext_enabled()
+            accent = self.palette().highlight().color().name()   # theme accent (red in the default Venom theme)
+            SQ = 20                                               # shared square size for the On toggle + Remove
             for e in items:
                 row = QWidget()
                 h = QHBoxLayout(row)
                 h.setContentsMargins(8, 6, 8, 6)
+                h.setSpacing(10)
                 status, color = self._ext_status(e["folder"], e["path"], e["folder"] in enabled)
                 txt = QLabel(f"<b>{_esc(e['name'])}</b> <span style='color:gray'>{_esc(e['version'])}</span>"
                              f"<br><span style='color:{color}'>{_esc(status)}</span>"
                              f"<br><span style='color:gray'>{_esc(e['description'][:140])}</span>")
                 txt.setWordWrap(True)
+                txt.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
                 h.addWidget(txt, 1)
+                # The "On" toggle and the Remove button are matching red squares (same accent as the checked
+                # checkbox, so they track the theme) at the same size, sitting together on the right.
                 on = QCheckBox("On")
                 on.setChecked(e["folder"] in enabled)
+                # Borderless + filled so the indicator's TOTAL size is exactly SQ (a bordered indicator adds its
+                # border outside the width, rendering larger than the Remove button). Unchecked = faint filled
+                # square; checked = accent square (the themed checkmark image carries over from the global rule).
+                on.setStyleSheet(
+                    f"QCheckBox::indicator{{width:{SQ}px;height:{SQ}px;border:none;border-radius:6px;"
+                    f"background:rgba(255,255,255,0.14);}}"
+                    f"QCheckBox::indicator:checked{{background:{accent};border:none;}}")
                 on.toggled.connect(lambda c, f=e["folder"]: self._ext_set_enabled(f, c))
-                h.addWidget(on)
-                rm = QPushButton("Remove")
+                h.addWidget(on, 0, Qt.AlignmentFlag.AlignTop)
+                # QToolButton, not QPushButton: on macOS a QPushButton keeps the native button's fixed height and
+                # paints its background flattened inside a small fixed size, so it looked shorter than the On
+                # square. A QToolButton fills the exact SQ×SQ box, matching the checkbox indicator.
+                rm = QToolButton()
+                rm.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TrashIcon))   # recycle-bin icon
+                rm.setIconSize(QSize(SQ - 8, SQ - 8))
+                rm.setToolTip(f"Remove {e['name']}")
+                rm.setFixedSize(SQ, SQ)   # exact same width + height as the On indicator
+                rm.setCursor(Qt.CursorShape.PointingHandCursor)
+                rm.setStyleSheet(f"QToolButton{{background:{accent};border:none;border-radius:6px;padding:0;margin:0;}}"
+                                 f"QToolButton:hover{{background:{accent};}}"
+                                 f"QToolButton:pressed{{background:{accent};}}")
                 rm.clicked.connect(lambda _c=False, f=e["folder"]: (self._ext_remove(f), refresh()))
-                h.addWidget(rm)
+                h.addWidget(rm, 0, Qt.AlignmentFlag.AlignTop)
                 it = QListWidgetItem()
-                it.setSizeHint(row.sizeHint())
+                # Size the row to the FULL wrapped text at the dialog's minimum width, so no line is ever clipped
+                # by the row edge (a QListWidget doesn't re-measure word-wrapped item widgets by itself). Using the
+                # minimum width (560) gives the tallest the row ever needs — at a wider dialog it only has slack.
+                reserve = 180   # On checkbox + trash button + spacing + row margins (upper bound)
+                avail = max(240, 560 - 56 - reserve)   # 56 = dialog's left+right content margins
+                it.setSizeHint(QSize(avail + reserve, max(txt.heightForWidth(avail) + 18, 54)))
                 lst.addItem(it)
                 lst.setItemWidget(it, row)
 

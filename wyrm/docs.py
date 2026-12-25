@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -726,6 +726,8 @@ DOCS: dict[str, dict] = {
             "absolute body link is reset-link poisoning.",
             "Confirm the sink is reachable by a victim (e.g. the reset email actually uses the reflected host) "
             "before reporting — the probe proves the reflection, not the end-to-end delivery.",
+            "Click <b>Add to findings</b> to save the worst reflection (with the sink evidence) into the "
+            "engagement report.",
         ],
         "tips": [
             "Password-reset endpoints are the classic target: if the reset URL in the response is built from "
@@ -736,6 +738,179 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probe only reflects a "
                   "canary host — it never fires a real password-reset email or poisons a shared cache. Unauthorized "
                   "testing is a crime.",
+    },
+    "CORS": {
+        "slug": "cors",
+        "parent": "Tools",
+        "summary": "Probe how an endpoint's <b>CORS</b> policy responds to forged <code>Origin</code> headers. Wyrm "
+                   "requests the URL once per origin — an <b>arbitrary site</b>, <code>null</code>, your "
+                   "<b>domain as a prefix</b> (naive startsWith bypass), an <b>arbitrary subdomain</b>, and an "
+                   "<b>http downgrade</b> — and classifies the <code>Access-Control-Allow-Origin</code> (ACAO) and "
+                   "<code>Access-Control-Allow-Credentials</code> (ACAC) it returns. A reflected origin <b>with "
+                   "credentials</b> is critical: any website can read this user's authenticated responses.",
+        "needs": "A target URL in the engagement scope — an endpoint that returns user-specific data (an account or "
+                 "API route) is the highest signal. Optionally paste a session Cookie to reach an authenticated "
+                 "response. The probe sends direct requests and reads only the CORS response headers.",
+        "steps": [
+            "Open <b>Tools</b> → <b>CORS</b> and enter the <b>Target</b> URL (e.g. "
+            "<code>https://api.target/account</code>).",
+            "Optionally add a session <b>Cookie</b> under extra headers so the response is authenticated (that's when "
+            "credentialed CORS actually matters).",
+            "Click <b>Probe CORS</b>. Wyrm sends the request once per forged origin and labels each result "
+            "(critical / high / medium / low / safe) with the ACAO and whether credentials are allowed.",
+            "For a reflected-with-credentials result, confirm it by reading an authenticated response from an "
+            "attacker origin before reporting.",
+            "Click <b>Add to findings</b> to save the worst result (with the per-origin ACAO/credentials evidence) "
+            "straight into the engagement report.",
+        ],
+        "tips": [
+            "The dangerous combination is <b>reflected Origin + <code>Allow-Credentials: true</code></b> — that's a "
+            "cross-origin account-data read. A reflected origin without credentials, or a bare <code>*</code>, is "
+            "lower severity (public data only).",
+            "<code>null</code> is worth trusting to no one: an attacker page can send <code>Origin: null</code> from "
+            "a sandboxed iframe, so ACAO: null with credentials is directly exploitable.",
+            "Alongside the simple (GET) checks, the last row is a <b>preflight (OPTIONS)</b> probe with the arbitrary "
+            "origin — a credentialed cross-origin <i>write</i> (PUT) approved there is more serious than a read, so "
+            "it's rated accordingly.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probe only sets an "
+                  "Origin header and reads CORS response headers — it never changes data. Unauthorized testing is a "
+                  "crime.",
+    },
+    "Deserialize": {
+        "slug": "deserialize",
+        "parent": "Tools",
+        "summary": "Turn an <b>insecure-deserialization</b> sink into a <b>proof of remote code execution</b> — "
+                   "non-destructively. Paste a captured serialized value (a cookie, hidden field or header) and Wyrm "
+                   "identifies the platform (Java <code>rO0AB…</code>, PHP <code>O:…</code>, Python pickle, .NET, Ruby "
+                   "Marshal, Node <code>_$$ND_FUNC$$_</code>). It then builds a gadget whose <b>only action is a single "
+                   "callback to your OOB listener</b> — a hit there confirms the blob was deserialized and code ran, "
+                   "without the payload reading, writing or harming anything. Wyrm crafts the gadget itself for "
+                   "<b>Python pickle</b> and <b>Node node-serialize</b>; for Java / PHP / .NET it hands you the exact "
+                   "<b>ysoserial / phpggc / ysoserial.net</b> command (with the benign callback already filled in) to "
+                   "generate the blob, which you paste back and send.",
+        "needs": "A target URL <b>in the engagement scope</b>, the <b>OOB Interactions</b> listener running (it "
+                 "supplies the callback URL and records the hit), and a known injection point for the serialized value "
+                 "(a cookie, query param, or request body).",
+        "steps": [
+            "Open <b>OOB Interactions</b> and <b>Start</b> the listener (set a reachable address for internet targets).",
+            "Open <b>Tools</b> → <b>Deserialize</b>. Paste a captured serialized value and click <b>Detect format</b>, "
+            "or pick the format from the dropdown.",
+            "Enter the <b>Target</b> URL and choose how to <b>inject</b> the value (Cookie, Query param, or body) and "
+            "its name.",
+            "Click <b>Build proof payload</b>. For pickle / node Wyrm fills the payload box; for java / php / .NET it "
+            "shows the generator command — run it and paste the resulting blob into the payload box.",
+            "Click <b>Send &amp; watch OOB</b>. Wyrm injects the gadget and watches the listener — a callback with the "
+            "token confirms RCE.",
+        ],
+        "tips": [
+            "The gadget family must match a library the target actually loads (e.g. CommonsCollections for Java). No "
+            "callback doesn't clear the target — try another family or injection point.",
+            "The Python-pickle gadget targets a POSIX host (os.system). The callback command is a plain HTTP GET, so "
+            "the target must be able to reach your OOB listener.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The payload's only action is "
+                  "an OOB HTTP callback — it never runs a destructive command, and Wyrm never deserializes or executes "
+                  "anything locally. Unauthorized testing is a crime.",
+    },
+    "File → RCE": {
+        "slug": "file-rce",
+        "parent": "Tools",
+        "summary": "Chain a <b>file-read</b> or <b>file-write</b> primitive to <b>remote code execution</b>. "
+                   "<b>Read chain:</b> Wyrm finds a working path-traversal on a file parameter (proving it by reading "
+                   "<code>/etc/passwd</code>), then reads a curated set of <b>RCE-enabling files</b> through that same "
+                   "traversal — SSH keys, framework secrets (Laravel <code>APP_KEY</code>, Django/Flask "
+                   "<code>SECRET_KEY</code>, Rails <code>secret_key_base</code>), cloud credentials, "
+                   "<code>wp-config.php</code>, Tomcat users — and lists the concrete escalation each leak unlocks, "
+                   "confirmed by file content (never a status-code guess). <b>Write proof:</b> builds a "
+                   "<b>benign</b> file whose only action is a callback to your OOB listener — a hit confirms an upload "
+                   "directory executes code, without the file being a working webshell.",
+        "needs": "A target <b>in the engagement scope</b>. For the read chain: the URL and the name of the parameter "
+                 "that names a file. For the write proof: the <b>OOB Interactions</b> listener running, and an "
+                 "arbitrary-write / upload primitive to place the file where the server executes it.",
+        "steps": [
+            "Open <b>Tools</b> → <b>File → RCE</b>.",
+            "<b>Read chain:</b> enter the <b>Target</b> URL and the file <b>Param</b> (e.g. <code>file</code>), set "
+            "the traversal <b>Depth</b>, and click <b>Scan RCE-enabling files</b>. Wyrm finds the working traversal "
+            "then reports which secrets leaked and the RCE lead each one gives.",
+            "<b>Write proof:</b> start the OOB listener, pick the <b>Language</b>, click <b>Build proof file</b>, "
+            "upload the shown file via your write primitive, request it, then click <b>Watch OOB</b>.",
+        ],
+        "tips": [
+            "The read chain reuses one working traversal for every file, so it's a handful of requests, not a brute "
+            "force. If nothing leaks but the read is real, try a deeper traversal or app-specific config paths.",
+            "A leaked framework secret is the highest-value lead: it typically chains straight to a forged-session "
+            "or deserialization RCE (see the <b>Deserialize</b> tool).",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The read chain only reads "
+                  "files (it changes nothing); the write proof's only action is an OOB callback — it runs no command. "
+                  "Unauthorized testing is a crime.",
+    },
+    "CVE Exploits": {
+        "slug": "cve-exploits",
+        "parent": "Tools",
+        "summary": "Enter a CVE and Wyrm ranks it by real-world risk — <b>CISA KEV</b> (confirmed exploited in the "
+                   "wild) → <b>EPSS</b> (30-day exploit probability) → CVSS — and <b>pins the concrete public "
+                   "exploits</b>: vetted <b>Exploit-DB</b> references first, then the most-starred <b>GitHub PoC</b> "
+                   "repositories, each with an exploit-<b>maturity</b> label (weaponized / public-exploit / poc / "
+                   "none). It queries public catalogues only; it sends nothing to any target and never runs an "
+                   "exploit — it hands you a ranked list to review.",
+        "needs": "A CVE id (e.g. <code>CVE-2021-44228</code>). Network access to the public sources (NVD, CISA KEV, "
+                 "FIRST EPSS, and the nomi-sec PoC-in-GitHub index).",
+        "steps": [
+            "Open <b>Tools</b> → <b>CVE Exploits</b> and enter a <b>CVE</b> id (the one a scan or the stack-CVE "
+            "lookup flagged).",
+            "Click <b>Find exploits</b>. Wyrm shows the maturity label, KEV/EPSS/CVSS, and a pinned list of real "
+            "exploit references and PoC repos, best first.",
+            "Open a reference to review it. <b>Read third-party exploit code before running it</b>, and only use it "
+            "against targets you are authorized to test.",
+        ],
+        "tips": [
+            "Maturity ranks the signal: <b>weaponized</b> (on KEV) is the strongest, then a vetted <b>public-exploit</b> "
+            "reference, then community <b>poc</b> code — use it to prioritise which CVE to chase first.",
+            "Pair it with the stack-CVE lookup in <b>Recon</b> / <b>Overview</b>: that finds the CVEs for a detected "
+            "version; this pins the exploit for the one you pick.",
+        ],
+        "safety": "Read-only lookups of public catalogues — nothing is sent to a target and no exploit is run. Any "
+                  "exploit you then use is your responsibility: review the code, and test only authorized systems. "
+                  "Unauthorized testing is a crime.",
+    },
+    "Password Spray": {
+        "slug": "password-spray",
+        "parent": "Tools",
+        "summary": "Test a few likely passwords across <i>many</i> accounts without tripping account lockout. Unlike "
+                   "brute force (many passwords at one account), spraying tries <b>one password across every account "
+                   "per round</b>, so no single account accumulates enough failures to lock. Wyrm schedules the run "
+                   "under the target's stated lockout policy (attempts ÷ window), establishes a <b>known-failure "
+                   "baseline</b> to judge each response, and <b>stops the instant a lockout signature appears</b>. "
+                   "Active credential testing — authorized, in-scope logins only.",
+        "needs": "A login URL <b>in the current engagement's scope</b>, an authorization tick, the username/password "
+                 "field names, a short list of accounts and passwords, and the target's lockout policy (attempts and "
+                 "window) so the schedule stays safe.",
+        "steps": [
+            "Open <b>Tools</b> → <b>Password Spray</b>. Enter the login URL, the form field names, and (if needed) "
+            "extra body fields such as a CSRF token; pick <b>form</b> or <b>json</b> body.",
+            "Paste the usernames and the small password set, set the lockout policy (e.g. 5 attempts / 900 s) and a "
+            "per-request delay.",
+            "Click <b>Preview plan</b> to see the attempt count, how many rounds fit per lockout window, the pauses, "
+            "and whether the schedule is lockout-safe.",
+            "Tick the authorization box and click <b>Start spray</b>. Wyrm sends a deliberate wrong password first "
+            "(the baseline), then sprays round by round, pausing to stay under the window and halting on any lockout.",
+            "Review any hit — classification is heuristic, so <b>confirm each credential manually</b> before relying "
+            "on it.",
+        ],
+        "tips": [
+            "Keep the password list short and plausible (season+year, company name) — spraying is about breadth across "
+            "accounts, not depth per account.",
+            "Set the lockout policy conservatively if you are unsure: a tighter policy means more pausing but a smaller "
+            "chance of locking a real user out.",
+            "If the preview says the policy is too tight for a safe margin, drop passwords or widen the window rather "
+            "than risk a lockout.",
+        ],
+        "safety": "Active credential testing sends real login attempts. Run it only against a login that is in the "
+                  "engagement scope and that you are authorized to test, and only with the authorization tick set. "
+                  "Wyrm halts on the first lockout signature to avoid locking accounts, but you are responsible for "
+                  "the policy you enter. Unauthorized credential testing is a crime.",
     },
     "Exploit": {
         "slug": "exploit",
@@ -897,8 +1072,11 @@ DOCS: dict[str, dict] = {
         ],
         "tips": [
             "The PDF, HTML and Markdown reports lead with a confidential cover (engagement, assessment window, "
-            "classification), an executive summary with a risk statement and severity counts, scope, methodology "
-            "and a severity-rating key, then the findings.",
+            "classification), an executive summary with a risk statement, severity counts and a priority-findings "
+            "rollup (the critical/high items to fix first), scope, methodology and a severity-rating key, then the "
+            "findings, and close with a retest checklist (one tick-box row per finding for tracking sign-off).",
+            "When a finding's evidence is a captured HTTP exchange, the report formats it as a proof of concept and "
+            "splits the request from the response so the reader can reproduce it.",
             "An HTML report opens in a new tab after export so you can check it; a PDF is written straight to the "
             "file you chose.",
             "Scanner findings include remediation guidance and references (OWASP, PortSwigger) in the PDF, HTML, "

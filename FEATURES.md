@@ -119,6 +119,9 @@
   browsing, privacy, the start page, themes, every keyboard shortcut and troubleshooting. *How to use the security
   tools* (⋮ → *Security tools guide*, `wyrm://docs`, or **? How to use** on any tool): the Security panel,
   engagements &amp; findings, and every tool step by step. Each links to the other.
+- **Roadmap in-app** (⋮ → *Roadmap — what's shipped &amp; coming*, `wyrm://roadmap`) — the development roadmap
+  rendered inside the browser: a tally of **shipped / in review / planned** work, then every item grouped by track
+  with a status badge, read from the roadmap bundled with your build.
 - **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,
   Dark Reading, The Record), refreshed every 30 minutes while online.
 - **Red team / Blue team modes** — swap an offensive (red) vs defensive (blue) accent and start-page emphasis.
@@ -287,7 +290,41 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   with each host header (`Host`, `X-Forwarded-Host`, `X-Host`, `X-Forwarded-Server`, `Forwarded`) set to a unique
   canary domain and reports **where** it comes back — a `Location` redirect, a `Set-Cookie`, another header, or an
   absolute link in the body (**password-reset-link poisoning**) — ranked by severity. Non-destructive: it only
-  reflects a canary host, never fires a real reset email or poisons a cache. In-scope targets only.
+  reflects a canary host, never fires a real reset email or poisons a cache. **Add to findings** saves the worst
+  reflection into the report. In-scope targets only.
+- **CORS** — probe an endpoint's **cross-origin trust**. Wyrm requests the URL once per forged `Origin` — an
+  **arbitrary site**, `null`, your **domain as a prefix** (naive `startsWith` bypass), an **arbitrary subdomain**,
+  and an **http downgrade** — and classifies the `Access-Control-Allow-Origin` / `Access-Control-Allow-Credentials`
+  it returns. A **reflected origin with credentials** is flagged **critical** (any site can read this user's
+  authenticated responses); `null`-with-credentials is high; wildcard/no-credential cases are ranked lower. It also
+  sends a **preflight (OPTIONS)** probe — a credentialed cross-origin **write** (PUT) approved there is rated above
+  a read. Non-destructive: it only sets an `Origin` header and reads CORS response headers. **Add to findings**
+  saves the worst result (with per-origin ACAO/credentials evidence) into the report. In-scope targets only.
+- **Deserialize** — turn an **insecure-deserialization** sink into a **proof of remote code execution**, non-
+  destructively. Paste a captured serialized value and Wyrm identifies the platform (Java `rO0AB…`, PHP `O:…`,
+  Python pickle, .NET, Ruby Marshal, Node `_$$ND_FUNC$$_`), then builds a gadget whose **only action is a single
+  callback to your OOB listener** — a hit confirms code ran, while the payload reads, writes and harms nothing.
+  Wyrm crafts the gadget itself for **Python pickle** and **Node node-serialize**; for Java / PHP / .NET it hands
+  you the exact **ysoserial / phpggc / ysoserial.net** command (benign callback pre-filled) to generate the blob.
+  Scope-gated; in-scope targets only.
+- **File → RCE** — chain a **file-read or file-write primitive to RCE**. *Read chain:* Wyrm finds a working
+  path-traversal (proving it by reading `/etc/passwd`), then reads a curated set of **RCE-enabling files** through
+  it — SSH keys, framework secrets (Laravel `APP_KEY`, Django/Flask `SECRET_KEY`, Rails `secret_key_base`), cloud
+  credentials, `wp-config.php`, Tomcat users — and lists the concrete escalation each leak unlocks, confirmed by
+  file content. *Write proof:* a **benign** file whose only action is an OOB callback, proving an upload directory
+  executes code without being a working webshell. Read-only / callback-only; scope-gated, in-scope targets only.
+- **CVE Exploits** — enter a CVE and Wyrm ranks it by real-world risk (**CISA KEV** → **EPSS** → CVSS) and **pins
+  the concrete public exploits**: vetted **Exploit-DB** references first, then the most-starred **GitHub PoC**
+  repos, each with an exploit-**maturity** label (weaponized / public-exploit / poc / none). Public-catalogue
+  lookups only — nothing is sent to a target and no exploit is run; it hands you a ranked list to review before
+  use, against authorized targets only.
+- **Password Spray** — **lockout-aware** credential testing. Instead of brute-forcing one account (which locks it),
+  it tries **one password across every account per round**, so no single account piles up failures. Wyrm schedules
+  the run under the target's stated lockout policy (attempts ÷ window), shows a **Preview plan** (attempt count,
+  rounds per window, pauses, lockout-safe verdict), establishes a **deliberate known-failure baseline** to classify
+  each response (success / failure / lockout / unknown), pauses to stay under the window, and **halts the instant a
+  lockout signature appears**. Runs **only on logins in the active engagement's scope**, behind an explicit
+  authorization tick — active credential testing against authorized systems only.
 - **Exploit** — scope-gated **proof-of-impact** exploitation: turn a *detected* vulnerability into *confirmed,
   evidenced* impact for the report. **Blind SQL injection data extraction** recovers a read-only value (DB
   version, current user, database name) one character at a time via a boolean/time oracle across five DBMS
@@ -426,8 +463,11 @@ Every finding carries severity, evidence, remediation guidance and references.
 - **Findings → report** — export a **client-ready PDF** (one click, rendered by Wyrm), or **HTML, Markdown, JSON,
   CSV**, or **SARIF 2.1.0** (for GitHub code scanning / CI). The PDF/HTML/Markdown reports lead with a
   confidential cover (engagement, assessment window, classification), an **executive summary** with a risk
-  statement and severity counts, scope, **methodology**, a **severity-rating key**, then the findings — each with
-  **remediation guidance &amp; references** (OWASP/PortSwigger) and a point-in-time disclaimer.
+  statement, severity counts and a **priority-findings rollup** (the critical/high items to fix first), scope,
+  **methodology**, a **severity-rating key**, then the findings — each with **remediation guidance &amp;
+  references** (OWASP/PortSwigger). Evidence that is a captured HTTP exchange is formatted as a **proof of concept**
+  with the request and response split out, and the report closes with a **retest checklist** (one tick-box row per
+  finding, for tracking remediation and sign-off) and a point-in-time disclaimer.
 - **Security Search** (default engine) — CVE/CWE/IP/domain/hash intel, ranked by real-world risk
   (CISA KEV → EPSS → CVSS), with recon and bug-bounty pivots.
 

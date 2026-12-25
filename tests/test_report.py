@@ -52,6 +52,52 @@ def test_risk_line_handles_empty_and_clean_results():
     assert "1 finding (" in report._risk_line({"critical": 0, "high": 1, "medium": 0, "low": 0, "info": 0})
 
 
+def test_priority_rollup_lists_critical_and_high_first():
+    # both reports surface a priority list naming the high findings, and skip the low one
+    for fn in (report.to_html, report.to_markdown):
+        out = fn(ENG, FINDINGS)
+        assert "Priority findings" in out
+    # the helper picks only critical/high, in report order
+    prio = report._priority_findings(FINDINGS)
+    assert [f["severity"] for f in prio] == ["high", "high"]
+    # a clean engagement (no critical/high) shows no priority block
+    low_only = [{"title": "Missing HSTS", "severity": "low", "url": "", "created": "2026-12-01",
+                 "description": "", "evidence": ""}]
+    assert "Priority findings" not in report.to_markdown(ENG, low_only)
+
+
+def test_retest_checklist_present_with_an_item_per_finding():
+    md = report.to_markdown(ENG, FINDINGS)
+    assert "Retest checklist" in md
+    assert md.count("| \u2610 |") == len(FINDINGS)      # one unchecked box per finding
+    html = report.to_html(ENG, FINDINGS)
+    assert "Retest checklist" in html and "retest" in html
+    # no checklist when there are no findings
+    assert "Retest checklist" not in report.to_markdown(ENG, [])
+
+
+def test_poc_segments_split_http_request_and_response():
+    exchange = ("POST /login HTTP/1.1\r\nHost: acme.test\r\n\r\nuser=a&pass=b\n\n"
+                "HTTP/1.1 302 Found\r\nLocation: /home\r\n")
+    segs = report._poc_segments(exchange)
+    assert [s[0] for s in segs] == ["Request", "Response"]
+    assert "POST /login" in segs[0][1] and "302 Found" in segs[1][1]
+    assert report._is_poc(exchange)
+    # plain evidence is one unlabelled block and is not treated as a PoC
+    plain = report._poc_segments("<script>alert(1)</script>")
+    assert plain == [("", "<script>alert(1)</script>")]
+    assert not report._is_poc("<script>alert(1)</script>")
+    assert report._poc_segments("") == []
+
+
+def test_poc_evidence_labelled_in_both_reports():
+    f = [{"title": "SQLi", "severity": "critical", "url": "https://acme.test/x", "created": "2026-12-02",
+          "description": "boolean oracle", "evidence": "GET /x?id=1 HTTP/1.1\nHost: acme.test\n\nHTTP/1.1 500 Error"}]
+    for fn in (report.to_html, report.to_markdown):
+        out = fn(ENG, f)
+        assert "Proof of concept" in out
+
+
 def test_window_from_finding_dates():
     assert report._window([]) == ""
     assert report._window([{"created": "2026-12-05"}]) == "2026-12-05"

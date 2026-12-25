@@ -68,7 +68,7 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
                      "dom xss sink source javascript"),
     "OOB Interactions": ("Callback listener with unique payload URLs for blind bugs",
                          "oob out-of-band collaborator interactsh dns blind callback"),
-    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, AI Triage",
+    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, CORS, Deserialize, File → RCE, CVE Exploits, Password Spray, AI Triage",
               "repeater decoder jwt hash utilities graphql api authz bola mass assignment smuggle desync "
               "cache poisoning unkeyed header cache deception host header injection reset link"),
     "Intruder": ("Scope-gated, rate-limited payload testing of one request",
@@ -113,6 +113,21 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
         "Host Header": ("Prove a spoofed Host reaches a sensitive sink — redirect, Set-Cookie or reset-link",
                         "host header injection x-forwarded-host spoof redirect location set-cookie password reset "
                         "poisoning open redirect absolute link sink reflect proof"),
+        "CORS": ("Probe CORS trust — forged Origins (arbitrary/null/prefix/subdomain/http) vs ACAO + credentials",
+                 "cors cross-origin resource sharing access-control-allow-origin acao allow-credentials acac "
+                 "origin reflection null wildcard misconfiguration arbitrary origin account takeover preflight"),
+        "Deserialize": ("Prove insecure deserialization → RCE with a benign OOB callback (no destructive command)",
+                        "deserialization insecure deserialize rce gadget ysoserial phpggc pickle java php dotnet "
+                        "node-serialize ruby marshal unserialize readObject oob callback proof scope-gated"),
+        "File → RCE": ("Chain a file-read/write primitive to RCE — read secrets that unlock it, or a benign write proof",
+                       "file read write lfi path traversal rce chain etc passwd ssh key secret_key app_key env "
+                       "aws credentials wp-config tomcat upload webshell oob callback escalation proof scope-gated"),
+        "CVE Exploits": ("Rank a CVE by KEV/EPSS and pin the concrete public exploits — Exploit-DB refs + top GitHub PoCs",
+                         "cve exploit matching kev epss cvss cisa known exploited exploit-db poc proof-of-concept "
+                         "github nomi-sec maturity weaponized ranked pinned public exploit lookup"),
+        "Password Spray": ("Lockout-aware password spray — one password across all accounts per round, halts on lockout",
+                           "password spray spraying credential stuffing login brute force lockout policy "
+                           "account takeover authorized scope-gated low-and-slow baseline classify"),
         "Exploit": ("Prove impact on an in-scope target — blind SQLi extraction and SSRF reach (authorized only)",
                     "exploit sqli ssrf proof blind extraction impact red team"),
         "AI Triage": ("AI-assisted review of a request with any AI model (scope-gated, you approve)",

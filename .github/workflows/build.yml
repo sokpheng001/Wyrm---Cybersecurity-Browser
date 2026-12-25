@@ -130,6 +130,11 @@ jobs:
               echo "::error::missing from the frozen build: $f"; exit 1
             fi
           done
+          for f in CHANGELOG.md ROADMAP.md; do   # bundled at the top level; read at runtime (What's new / wyrm://roadmap)
+            if ! find dist -name "$f" | grep -q .; then
+              echo "::error::missing from the frozen build: $f"; exit 1
+            fi
+          done
           echo "all required data files are bundled"
       # Optional Windows code signing through SignPath Foundation (free for open-source projects). Skipped until
       # the repo has the secret SIGNPATH_API_TOKEN and the variables SIGNPATH_ORGANIZATION_ID and

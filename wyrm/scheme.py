@@ -180,6 +180,8 @@ class HiddenSchemeHandler(QWebEngineUrlSchemeHandler):
             self._reply(job, pages.render_help(sys.platform == "darwin"))
         elif host == "docs":  # per-tool documentation (how to use each Security-panel tool + AI agents)
             self._reply(job, pages.render_docs(sys.platform == "darwin"))
+        elif host == "roadmap":  # development roadmap — shipped / in review / planned
+            self._reply(job, pages.render_roadmap())
         elif host == "welcome":  # first-run welcome screen
             self._reply(job, pages.render_welcome())
         elif host == "assets":  # bundled fonts for internal pages
