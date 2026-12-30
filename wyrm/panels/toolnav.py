@@ -68,7 +68,7 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
                      "dom xss sink source javascript"),
     "OOB Interactions": ("Callback listener with unique payload URLs for blind bugs",
                          "oob out-of-band collaborator interactsh dns blind callback"),
-    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, CORS, Deserialize, File → RCE, SSTI, CVE Exploits, Password Spray, AI Triage",
+    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CVE Exploits, Password Spray, AI Triage",
               "repeater decoder jwt hash utilities graphql api authz bola mass assignment smuggle desync "
               "cache poisoning unkeyed header cache deception host header injection reset link"),
     "Intruder": ("Scope-gated, rate-limited payload testing of one request",
@@ -127,6 +127,11 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
                  "ssti server-side template injection jinja2 twig freemarker velocity smarty mako erb ejs "
                  "thymeleaf razor nunjucks handlebars arithmetic 7*7 differential evaluate reflect engine "
                  "fingerprint rce gadget oob callback proof scope-gated portswigger"),
+        "Open Redirect": ("Confirm an unvalidated redirect — fire bypass payloads with a canary host and resolve "
+                          "where each response would send a victim",
+                          "open redirect unvalidated redirect url next return redirect_uri bypass canary "
+                          "scheme-relative backslash userinfo location header meta refresh javascript location "
+                          "oauth token theft phishing ssrf proof confirm portswigger"),
         "CVE Exploits": ("Rank a CVE by KEV/EPSS and pin the concrete public exploits — Exploit-DB refs + top GitHub PoCs",
                          "cve exploit matching kev epss cvss cisa known exploited exploit-db poc proof-of-concept "
                          "github nomi-sec maturity weaponized ranked pinned public exploit lookup"),

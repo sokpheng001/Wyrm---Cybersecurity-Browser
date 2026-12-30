@@ -330,6 +330,14 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   like). Then, opt-in, Wyrm builds that engine's **RCE gadget** (Jinja2, Twig, Nunjucks, Freemarker, Velocity,
   Smarty, Mako, ERB, EJS, Thymeleaf, Razor) whose only action is a single **OOB callback** — a hit proves remote
   code execution without reading, writing or harming anything. Scope-gated, in-scope targets only.
+- **Open Redirect** — turn a *suspected* unvalidated redirect into a **reproducible proof**. Wyrm fires a curated
+  set of **bypass payloads** at the redirect parameter — scheme-relative (`//canary`), backslash (`/\canary`),
+  single-slash (`https:/canary`), userinfo (`target@canary`), triple-slash, and fragment/question confusion — each
+  carrying a unique **canary host**, then resolves **the browser's own way** where each response would send a victim
+  (folding backslashes to slashes, honouring userinfo and the single-slash quirk). A destination of the canary host
+  across the **Location**/**Refresh** header or a `<meta refresh>` / JavaScript `location` body sink is a confirmed
+  open redirect; it also calls out the escalation (OAuth/SSO token theft on a `redirect_uri`, phishing, SSRF).
+  Read-only (it never follows the redirect); scope-gated, in-scope targets only.
 - **CVE Exploits** — enter a CVE and Wyrm ranks it by real-world risk (**CISA KEV** → **EPSS** → CVSS) and **pins
   the concrete public exploits**: vetted **Exploit-DB** references first, then the most-starred **GitHub PoC**
   repos, each with an exploit-**maturity** label (weaponized / public-exploit / poc / none). Public-catalogue

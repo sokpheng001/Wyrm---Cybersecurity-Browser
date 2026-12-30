@@ -44,6 +44,9 @@ most important points first. Each build of a version adds an "Also in this build
     or drop a benign OOB-callback write proof.
   - <b>SSTI</b> — confirm server-side template injection with an arithmetic differential across template syntaxes
     (the product returns, the literal does not), fingerprint the engine, then build a benign OOB RCE gadget for it.
+  - <b>Open Redirect</b> — confirm an unvalidated redirect with canary-carrying bypass payloads
+    (<code>//canary</code>, <code>/\canary</code>, <code>https:/canary</code>, <code>target@canary</code>…),
+    resolving the destination the browser's way across Location/Refresh headers and meta/JS body sinks.
   - <b>CVE Exploits</b> — rank a CVE by KEV/EPSS/CVSS and pin the concrete public exploits (Exploit-DB refs and
     top GitHub PoCs) with a maturity label; lookup only, never runs them.
   - <b>Password Spray</b> — lockout-aware credential spraying: one password across every account per round,

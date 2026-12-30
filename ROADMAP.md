@@ -98,6 +98,14 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   Freemarker/Velocity/Smarty/Mako/ERB/EJS/Thymeleaf/Razor) whose only action is an OOB callback. Backend
   `wyrm/security/ssti.py` (`arithmetic_probes`/`evaluated`/`candidate_engines`/`narrowing_probe`/`identify_engine`/
   `rce_payloads`/`oob_command`/`verdict_eval`/`verdict_rce` + tests, 12/12), UI in `panels/tools.py`.
+- 🧪 **Open-redirect confirmation** (Tools → Open Redirect) — _started 2026-12-30_. Promotes the scanner's
+  _suspected_ unvalidated redirect to a reproducible PoC. Fires a curated bypass set (`//canary`, `/\canary`,
+  `https:/canary`, `target@canary`, triple-slash, fragment/question confusion) carrying a unique canary host, then
+  resolves the destination the way a browser would (backslash→slash, userinfo, single-slash quirk) across the
+  Location/Refresh headers and `<meta refresh>` / JS `location` body sinks — a destination of the canary host is a
+  confirmed open redirect, with an OAuth/phishing/SSRF chaining note. Read-only (never follows the redirect).
+  Backend `wyrm/security/openredirect.py` (`payloads`/`destination_host`/`classify`/`body_redirect_targets`/
+  `find_sink`/`chaining_note`/`verdict` + tests, 11/11), UI in `panels/tools.py`.
 - 🧪 **Known-CVE → exploit matching** (Tools → CVE Exploits) — _started 2026-12-25_. Pins the *concrete* public
   exploits for a CVE on top of the existing KEV/EPSS/CVSS ranking (`secsearch`): vetted Exploit-DB references
   first, then the most-starred GitHub PoCs (nomi-sec PoC-in-GitHub), with an exploit-maturity label

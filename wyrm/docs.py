@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, CORS, Deserialize, File → RCE, SSTI, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -881,6 +881,42 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The confirm and fingerprint "
                   "probes are harmless arithmetic; the RCE gadget's only action is an OOB HTTP callback — it runs no "
                   "destructive command. Unauthorized testing is a crime.",
+    },
+    "Open Redirect": {
+        "slug": "open-redirect",
+        "parent": "Tools",
+        "summary": "Turn a <b>suspected</b> unvalidated redirect into a <b>reproducible proof</b>. Wyrm fires a "
+                   "curated set of <b>bypass payloads</b> at the redirect parameter — scheme-relative "
+                   "(<code>//canary</code>), backslash (<code>/\\canary</code>), single-slash "
+                   "(<code>https:/canary</code>), userinfo (<code>target@canary</code>), triple-slash, fragment and "
+                   "question-mark confusion — each carrying a unique <b>canary host</b>. It follows the response "
+                   "without redirecting and decides <b>the browser's own way</b> where each would send a victim "
+                   "(folding backslashes to slashes, honouring userinfo and the single-slash quirk). A destination "
+                   "of the canary host is a confirmed open redirect — checked across the <b>Location</b> header, a "
+                   "<b>Refresh</b> header, and <code>&lt;meta refresh&gt;</code> / JavaScript <code>location</code> "
+                   "sinks in the body. It also calls out the escalation (OAuth/SSO token theft on a "
+                   "<code>redirect_uri</code>, phishing, SSRF).",
+        "needs": "A target URL <b>in the engagement scope</b> and the name of the redirect parameter (Wyrm "
+                 "suggests the common ones).",
+        "steps": [
+            "Open <b>Tools</b> → <b>Open Redirect</b>. Enter the <b>Target</b> URL.",
+            "Pick or type the <b>Redirect param</b> (e.g. <code>next</code>, <code>redirect_uri</code>, "
+            "<code>returnUrl</code>).",
+            "Leave <b>also check meta/JS body sinks</b> ticked to catch client-side redirects, then click "
+            "<b>Test open redirect</b>.",
+            "Read the table: a row that resolves <b>→ canary host</b> is a confirmed open redirect (with the sink "
+            "that carried it); <i>off-site</i> rows left the host but not to the canary; <i>stayed on host</i> rows "
+            "were validated.",
+        ],
+        "tips": [
+            "Each payload beats a different filter — if <code>https://canary</code> is blocked, "
+            "<code>//canary</code> or <code>/\\canary</code> often slips through a naive check.",
+            "On an OAuth/SSO <code>redirect_uri</code> this is high severity: the victim's auth code/token bounces "
+            "to your host. Report with the exact request and the resolved destination.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The test only issues GETs "
+                  "with a canary redirect target and reads where the response points — it never follows the redirect "
+                  "or sends a victim anywhere. Unauthorized testing is a crime.",
     },
     "CVE Exploits": {
         "slug": "cve-exploits",

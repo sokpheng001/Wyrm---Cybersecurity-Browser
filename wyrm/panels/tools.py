@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, Q
 from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, compose_request, mono, split_request
 from ..security import apiauthz, graphql as gql, reqexport, tools
 from ..security import apispec, bola, cachedeception, cachepoison, cors, deser, desync, exploit, exploitmatch
-from ..security import filechain, hostheader, secsearch, smuggle, spray, ssti
+from ..security import filechain, hostheader, openredirect, secsearch, smuggle, spray, ssti
 from ..widgets import SkeletonOverlay, WrapRow
 
 
@@ -63,7 +63,7 @@ class ToolsTab(QWidget):
                               ("Cache Deception", self._cachedeception), ("Host Header", self._hostheader),
                               ("CORS", self._cors),
                               ("Deserialize", self._deser), ("File → RCE", self._filechain),
-                              ("SSTI", self._ssti),
+                              ("SSTI", self._ssti), ("Open Redirect", self._openredir),
                               ("CVE Exploits", self._cveexp), ("Password Spray", self._spray),
                               ("Match & Replace", self._rewrite),
                               ("Exploit", self._exploit), ("AI Triage", self._triage)):
@@ -2500,6 +2500,156 @@ class ToolsTab(QWidget):
         if not result["sent"] and result.get("err"):
             parts.append(f"<pre style='color:#da1e28;white-space:pre-wrap'>{escape(result['err'])}</pre>")
         self.st_out.setHtml("".join(parts))
+
+    # ---------------------------------------------------------------- Open redirect proof
+    def _openredir(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        info = QLabel(
+            "<b>Open-redirect proof.</b> Turn a <i>suspected</i> unvalidated redirect into a reproducible PoC. "
+            "Wyrm fires a set of <b>bypass payloads</b> (<code>//canary</code>, <code>/\\canary</code>, "
+            "<code>https:/canary</code>, <code>target@canary</code>, …) that each carry a unique <b>canary host</b>, "
+            "follows the response without redirecting, and decides — the browser's own way — where each would send a "
+            "victim. A destination of the canary host is a confirmed open redirect. In-scope targets only.")
+        info.setWordWrap(True)
+        info.setObjectName("Muted")
+        v.addWidget(info)
+
+        trow = QHBoxLayout()
+        trow.addWidget(QLabel("Target"))
+        self.orr_url = mono(QLineEdit())
+        self.orr_url.setPlaceholderText("https://app.target/login?next=FUZZ")
+        trow.addWidget(self.orr_url, 1)
+        v.addLayout(trow)
+
+        prow = QHBoxLayout()
+        prow.addWidget(QLabel("Redirect param"))
+        self.orr_param = QComboBox()
+        self.orr_param.setEditable(True)
+        self.orr_param.addItems(list(openredirect.REDIRECT_PARAMS))
+        self.orr_param.setToolTip("The query parameter that carries the redirect target (editable)")
+        prow.addWidget(self.orr_param)
+        prow.addWidget(QLabel("Watch"))
+        self.orr_follow = QCheckBox("also check meta/JS body sinks")
+        self.orr_follow.setChecked(True)
+        prow.addWidget(self.orr_follow)
+        prow.addStretch(1)
+        v.addLayout(prow)
+
+        brow = QHBoxLayout()
+        rb = QPushButton("Test open redirect")
+        rb.setObjectName("Primary")
+        rb.setToolTip("Fire every bypass payload at the parameter and classify where each response would navigate")
+        rb.clicked.connect(self._orr_run)
+        brow.addWidget(rb)
+        brow.addStretch(1)
+        v.addLayout(brow)
+
+        self.orr_out = QTextBrowser()
+        self.orr_out.setOpenLinks(False)
+        v.addWidget(self.orr_out, 1)
+        return w
+
+    def _orr_run(self):
+        raw = self.orr_url.text().strip()
+        if not raw:
+            self.win.toast("Enter a target URL first.", 3000)
+            return
+        base = raw if "://" in raw else "https://" + raw
+        sp = urlparse(base)
+        host = sp.hostname
+        if not host:
+            self.win.toast("Enter a valid URL.", 3000)
+            return
+        if not self._orr_guard(host):
+            return
+        param = (self.orr_param.currentText() or "next").strip()
+        token = secrets.token_hex(4)
+        canary = openredirect.canary_host(token)
+        probes = openredirect.payloads(canary, host)
+        check_body = self.orr_follow.isChecked()
+        px = self.win.proxies() if hasattr(self.win, "proxies") else None
+        vf = self.win.verify_tls() if hasattr(self.win, "verify_tls") else True
+        self.orr_out.setHtml(f"<p style='color:#8d8d8d'>Testing <b>{escape(param)}</b> with "
+                             f"{len(probes)} payloads (canary <code>{escape(canary)}</code>)…</p>")
+
+        def work():
+            from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+            import requests
+            out = []
+            for pr in probes:
+                s = urlsplit(base)
+                q = dict(parse_qsl(s.query, keep_blank_values=True))
+                q[param] = pr["payload"]
+                target = urlunsplit((s.scheme, s.netloc, s.path, urlencode(q), s.fragment))
+                row = {"technique": pr["technique"], "payload": pr["payload"]}
+                try:
+                    resp = requests.get(target, timeout=15.0, proxies=px, verify=vf, allow_redirects=False)
+                except Exception as e:  # noqa: BLE001
+                    row["err"] = str(e)
+                    out.append(row)
+                    continue
+                body = resp.text if check_body else ""
+                sink = openredirect.find_sink(resp.status_code, dict(resp.headers), body, base, canary)
+                loc = resp.headers.get("Location", "")
+                cls = openredirect.classify(loc, base, canary) if loc else {"dest": "", "offsite": False}
+                row.update({"status": resp.status_code, "location": loc, "sink": sink,
+                            "dest": (sink or cls).get("dest", ""), "offsite": cls.get("offsite", False)})
+                out.append(row)
+            return {"rows": out, "param": param, "canary": canary}
+
+        self.win.runner.run(work, self._orr_show)
+
+    def _orr_guard(self, host: str) -> bool:
+        eng = self.win.engagement
+        if eng and eng.scope and not eng.in_scope(host) and host not in self._confirmed_hosts:
+            ok = QMessageBox.question(
+                self, "Test an out-of-scope host for open redirect?",
+                f"<b>{host}</b> is not in the scope of engagement '{eng.name}'.\n\n"
+                "Only test systems you are authorized to test. Proceed?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if ok != QMessageBox.StandardButton.Yes:
+                return False
+            self._confirmed_hosts.add(host)
+        return True
+
+    def _orr_show(self, ok, result):
+        if not ok:
+            self.orr_out.setHtml(f"<pre style='color:#da1e28;white-space:pre-wrap'>Test failed: "
+                                 f"{escape(str(result))}</pre>")
+            return
+        rows = result["rows"]
+        confirmed = [r for r in rows if r.get("sink")]
+        offsite = any(r.get("offsite") for r in rows)
+        v = openredirect.verdict(bool(confirmed), offsite)
+        head = ("#da1e28", "⚠ Open redirect confirmed") if confirmed else ("#8d8d8d", "No open redirect confirmed")
+        parts = [f"<p style='color:{head[0]}'><b>{head[1]}</b></p>",
+                 f"<p style='color:#8d8d8d'>{escape(v['detail'])}</p>"]
+        if confirmed:
+            parts.append(f"<p style='color:#8d8d8d'>{escape(openredirect.chaining_note(result['param']))}</p>")
+        table = ["<table cellpadding=4 style='border-collapse:collapse'>",
+                 "<tr style='color:#8d8d8d'><th align=left>Technique</th><th align=left>Payload</th>"
+                 "<th align=left>Status</th><th align=left>Result</th></tr>"]
+        for r in rows:
+            if r.get("err"):
+                res = f"<span style='color:#ff832b'>error: {escape(r['err'][:50])}</span>"
+                st = "—"
+            elif r.get("sink"):
+                res = (f"<span style='color:#da1e28'><b>→ {escape(r['dest'])}</b> "
+                       f"({escape(r['sink']['sink'])})</span>")
+                st = escape(str(r.get("status", "")))
+            elif r.get("offsite"):
+                res = f"<span style='color:#ff832b'>off-site → {escape(r.get('dest', ''))}</span>"
+                st = escape(str(r.get("status", "")))
+            else:
+                res = "<span style='color:#8d8d8d'>stayed on host</span>"
+                st = escape(str(r.get("status", "")))
+            table.append(f"<tr><td>{escape(r['technique'])}</td><td><code>{escape(r['payload'])}</code></td>"
+                         f"<td>{st}</td><td>{res}</td></tr>")
+        table.append("</table>")
+        parts.append("".join(table))
+        self.orr_out.setHtml("".join(parts))
 
     # ---------------------------------------------------------------- File read/write → RCE chaining
     def _filechain(self):
