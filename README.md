@@ -5,6 +5,7 @@ Chromium engine, built-in ad/malware/phishing protection, Tor windows, anti-fing
 panel of tools for **authorized** web security testing.
 
 Built by **[ByKh R&D Group](https://bykh.org)** and **HackPi — Ethical Hackers Group** · Website: [bykh.org](https://bykh.org)
+Funded by **ByKh Group** & **Kim Enterprise**
 Copyright © 2023–present ByKh R&D Group · Version 0.5.0
 
 ### History
@@ -221,6 +222,8 @@ Wyrm is built and maintained by **[ByKh R&D Group](https://bykh.org)** and **Hac
 - **Buri**
 
 ## Credits
+
+**Funding:** this project is funded by **ByKh Group** & **Kim Enterprise**.
 
 Qt WebEngine (Chromium) · ad/tracker blocking via community filter lists (EasyList, EasyPrivacy, uBlock Origin,
 URLhaus, phishing-filter) · Tor Project (Tor, stem) · NVD, CISA KEV, FIRST EPSS, OSV, Shodan InternetDB ·

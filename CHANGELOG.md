@@ -6,6 +6,15 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **Wyrm now speaks <b>Khmer (ខ្មែរ)</b> as well as English.** Pick your language right on the first-run
+  welcome screen or anytime from <b>⋮ → Language</b> — the menu and built-in pages re-render on the spot, and a
+  restart applies it everywhere. Translations load from bundled locale files, so more languages can be added
+  without a rebuild. Want to help translate? Visit <b>bykh.org</b>.
+- **Editions — Standard vs Enterprise.** A new in-app page (<b>⋮ → Editions</b>, <code>wyrm://editions</code>)
+  honestly compares the open <b>Standard</b> edition you have today — the complete toolkit, no account — with the
+  planned <b>Enterprise</b> direction (team collaboration, governance, SSO, support). Positioning only: nothing is
+  locked, and unbuilt items are marked <b>Planned</b>. Your edition also shows in <b>About Wyrm</b>.
+- **Funding.** Wyrm is funded by <b>ByKh Group</b> &amp; <b>Kim Enterprise</b> (shown in About and the README).
 - **A new signature look — the <b>Venom</b> theme, now the default.** Wyrm's own emerald-on-near-black identity
   with a faint acid-green glow on actions and mono data views; Red-team mode shifts the accent to coral-red. It
   only applies to fresh installs — your saved theme is never overridden. Switch anytime from <b>⋮ → Theme</b> or

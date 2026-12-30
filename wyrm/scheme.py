@@ -182,6 +182,18 @@ class HiddenSchemeHandler(QWebEngineUrlSchemeHandler):
             self._reply(job, pages.render_docs(sys.platform == "darwin"))
         elif host == "roadmap":  # development roadmap — shipped / in review / planned
             self._reply(job, pages.render_roadmap())
+        elif host == "editions":  # Standard vs Enterprise positioning (info only, no gating)
+            self._reply(job, pages.render_editions())
+        elif host == "setlang":  # switch UI language (from the first-run page or an internal link)
+            initiator = job.initiator().scheme() if not job.initiator().isEmpty() else ""
+            if initiator in ("", "wyrm"):  # only our own chrome may change a setting, never a website
+                from . import i18n
+                from PySide6.QtCore import QSettings
+                applied = i18n.set_language((params.get("v") or [""])[0])
+                QSettings().setValue("appearance/language", applied)
+            dest = (params.get("to") or ["welcome"])[0]
+            dest = dest if dest in ("welcome", "home", "editions") else "welcome"
+            job.redirect(QUrl(f"wyrm://{dest}"))
         elif host == "welcome":  # first-run welcome screen
             self._reply(job, pages.render_welcome())
         elif host == "assets":  # bundled fonts for internal pages

@@ -206,6 +206,12 @@ def main():
     app.setFont(theme.app_font())
     app.setStyle(theme.AppStyle())  # Fusion on every OS + hand cursor / visible scrollbar on dropdowns
 
+    try:  # apply the saved UI language (English default) before any window is built
+        from wyrm import i18n
+        i18n.set_language(QSettings().value("appearance/language", i18n.BASE, type=str))
+    except Exception:  # noqa: BLE001 — language must never block startup
+        pass
+
     if tor_mode:
         data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         tor = TorManager(data_dir)

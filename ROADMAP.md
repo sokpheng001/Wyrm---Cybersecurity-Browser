@@ -114,6 +114,23 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   (`parse`/`load`, bundled via `wyrm.spec` + a build-time presence check) + `pages.render_roadmap` + tests
   (`test_roadmap.py`, 4/4).
 
+## Product / UX track
+- 🧪 **Editions — Standard vs Enterprise** — _started 2026-12-29._ An honest in-app comparison at **wyrm://editions**
+  (⋮ → _Editions — Standard vs Enterprise_, linked from both guides): Standard = the complete single-user toolkit
+  shipping today; Enterprise = the planned team/org direction (collaboration, governance, SSO, support). Positioning
+  only — no feature gating; unbuilt items are marked **Planned**. The edition also shows in **About Wyrm**.
+  `wyrm/edition.py` (single source of truth) + `pages.render_editions` + tests (`test_edition.py`, 8/8).
+- ⏳ **Enterprise capabilities** — team engagements, centralized findings, RBAC, audit log, SSO/SAML, custom report
+  branding, priority support. Positioned on the Editions page today; implementation to follow.
+- 🧪 **Localization — English & Khmer (ខ្មែរ)** — _started 2026-12-29._ A dependency-free translation layer
+  (`wyrm/i18n.py`): English in-code, other locales lazy-loaded from bundled `wyrm/locales/<code>.json`, with
+  English→key fallback so a missing string never crashes the UI. First version ships **English + Khmer**, switchable
+  from ⋮ → _Language_ **or right on the first-run welcome screen** (internal pages re-render on the spot; restart
+  applies it everywhere). The ⋮ menu, the welcome page and the Editions page are wired through `t()`. Tests
+  (`test_i18n.py`, 10/10). More languages drop in as reviewed JSON files.
+- ⏳ **Full UI localization** — extend `t()` coverage to every panel, dialog and built-in guide, and add more
+  reviewed languages (Korean, Chinese, Japanese, Spanish, French are registered).
+
 ---
 _Shipped features live in [FEATURES.md](FEATURES.md); the offensive-capability catalog is in
 [EXPLOITATION.md](EXPLOITATION.md). This file tracks what's next and what's awaiting review._

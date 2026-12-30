@@ -1592,14 +1592,24 @@ def render_welcome() -> str:
         ("Make it yours", "Set an image or video background and a theme (Venom, the emerald default, plus Hacker) from Customize on the "
                           "start page."),
     ]
+    from . import i18n
     cards = "".join(f"<div class='wcard'><h3>{t}</h3><p>{d}</p></div>" for t, d in feats)
-    body = (f"{logo}<h1>Welcome to <b>Wyrm</b> Browser</h1>"
-            "<p class='wsub'>A privacy- and security-focused browser for ethical hackers and pentesters, "
-            "by ByKh R&amp;D Group · HackPi.</p>"
+    # First-run language chooser — a Khmer (or other) user can pick their language right away.
+    langs = i18n.available_languages()
+    cur = i18n.current()
+    chooser = ""
+    if len(langs) > 1:
+        items = " · ".join(
+            (f"<b>{escape(i18n.language_name(c))}</b>" if c == cur else
+             f"<a href='wyrm://setlang?v={escape(c, quote=True)}&amp;to=welcome'>{escape(i18n.language_name(c))}</a>")
+            for c in langs)
+        chooser = f"<div class='wlang'>{items}</div>"
+    body = (f"{chooser}{logo}<h1>Welcome to <b>Wyrm</b> Browser</h1>"
+            f"<p class='wsub'>{escape(i18n.t('welcome.subtitle'))}</p>"
             f"<div class='wgrid'>{cards}</div>"
-            "<p class='wnote'>Only test systems you own or are explicitly authorized to test.</p>"
-            "<div class='wact'><a class='wbtn' href='wyrm://home'>Get started</a>"
-            "<a class='wlink' href='wyrm://help'>Read the guide (F1)</a></div>")
+            f"<p class='wnote'>{escape(i18n.t('welcome.note'))}</p>"
+            f"<div class='wact'><a class='wbtn' href='wyrm://home'>{escape(i18n.t('welcome.get_started'))}</a>"
+            f"<a class='wlink' href='wyrm://help'>{escape(i18n.t('welcome.read_guide'))}</a></div>")
     css = """
 main.welcome{max-width:860px;padding-top:6vh;text-align:center}
 .wlogo{width:72px;height:72px;margin:0 auto 14px;display:block}
@@ -1615,6 +1625,9 @@ main.welcome{max-width:860px;padding-top:6vh;text-align:center}
 .wbtn{background:var(--btn);color:#fff;font-weight:600;padding:12px 28px;font-size:15px}
 .wbtn:hover{background:var(--btn-hover,#0353e9);text-decoration:none}
 .wlink{color:var(--link);font-size:14px}
+.wlang{font-size:13px;color:var(--muted);margin:0 0 18px}
+.wlang a{color:var(--link)}
+.wlang b{color:var(--fg);font-weight:600}
 @media(max-width:720px){.wgrid{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.wgrid{grid-template-columns:1fr}}
 """
@@ -1924,7 +1937,7 @@ guide:</p>{SECURITY_GUIDE_LINK}
 <p>Inside the panel, the <b>How to use</b> button at the top of each tool opens that tool's section of the guide.</p>"""))
     nav = "<b>ON THIS PAGE</b>" + "".join(f"<a href='#{sid}'>{title}</a>" for sid, title, _ in sections)
     nav += ("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://docs'>Security tools →</a>"
-            "<a href='wyrm://roadmap'>Roadmap →</a>")
+            "<a href='wyrm://roadmap'>Roadmap →</a><a href='wyrm://editions'>Editions →</a>")
     body = "".join(f"<section id='{sid}'><h2>{title}</h2>{html}</section>" for sid, title, html in sections)
     content = (f"<nav>{nav}</nav><div><h1>How to use Wyrm</h1>"
                "<p class='lead'>A quick guide to everyday browsing with Wyrm — privacy, the start page, tabs, themes "
@@ -2083,7 +2096,7 @@ def render_docs(mac: bool = False) -> str:
     nav.append("<div class='grp'>AI</div><a href='#ai-agents'>AI agents (MCP)</a>")
     body.append(_docs_ai_section())
     nav.append("<b style='margin-top:18px'>MORE GUIDES</b><a href='wyrm://help'>How to use Wyrm →</a>"
-               "<a href='wyrm://roadmap'>Roadmap →</a>")
+               "<a href='wyrm://roadmap'>Roadmap →</a><a href='wyrm://editions'>Editions →</a>")
     back = _guide_link("wyrm://help", "How to use Wyrm",
                        "Everyday browsing, privacy, the start page, themes and every keyboard shortcut.",
                        GUIDE_ICON_WYRM)
@@ -2154,6 +2167,82 @@ def render_roadmap() -> str:
         "<a href='wyrm://docs'>Security tools guide</a> and the <a href='wyrm://help'>user guide</a>. "
         "Status reflects the roadmap bundled with this build.</p>")
     return _page("Wyrm roadmap", content, ROADMAP_CSS, "road")
+
+
+# ====================================================================== editions (wyrm://editions)
+EDITIONS_CSS = """
+main.edi{max-width:900px}
+.edi h1{font-size:28px;font-weight:300;margin:0 0 6px}
+.edi .lead{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 24px;max-width:72ch}
+.edi .cards{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 30px}
+.edi .card{flex:1;min-width:240px;border:1px solid var(--line);border-radius:12px;padding:18px 18px 20px;background:var(--layer)}
+.edi .card.cur{border-color:var(--btn);box-shadow:0 0 0 1px var(--btn) inset}
+.edi .card .en{display:flex;align-items:center;gap:9px;margin:0 0 8px}
+.edi .card .en .nm{font-size:18px;font-weight:600}
+.edi .card .pill{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;
+  padding:3px 9px;background:var(--btn);color:#fff;white-space:nowrap}
+.edi .card .tg{font-size:13px;color:var(--muted);line-height:1.55;margin:0}
+.edi table{width:100%;border-collapse:collapse;margin:0 0 10px}
+.edi caption{text-align:left;font-size:13px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);
+  padding:22px 0 8px}
+.edi th{font-size:12px;font-weight:600;color:var(--muted);text-align:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+.edi th.cap{text-align:left}
+.edi td{font-size:13px;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.edi td.cap{color:var(--fg);width:58%}
+.edi td.cell{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.edi td.cell.yes{color:#24a148;font-weight:600}
+.edi td.cell.no{color:var(--muted)}
+.edi td.cell.soon{color:#d2a106;font-weight:600}
+.edi .foot{margin-top:30px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:14px;line-height:1.6}
+"""
+
+
+def _edi_cell(ed, i18n, value) -> str:
+    """Localize a comparison cell: Yes / — / Planned are translated; other
+    short strings (e.g. 'Basic') stay as authored until a reviewed translation."""
+    if value is True:
+        return i18n.t("cell.yes")
+    if value is False or value is None:
+        return "\u2014"
+    if value == "Planned":
+        return i18n.t("cell.planned")
+    return str(value)
+
+
+def render_editions() -> str:
+    """wyrm://editions — an honest Standard vs Enterprise comparison (positioning, no feature gating)."""
+    from . import edition as ed
+    from . import i18n
+    cur = ed.current()
+    cards = ""
+    for name in (ed.STANDARD, ed.ENTERPRISE):
+        is_cur = name == cur
+        pill = f"<span class='pill'>{escape(i18n.t('editions.your_edition'))}</span>" if is_cur else ""
+        cards += (f"<div class='card{' cur' if is_cur else ''}'>"
+                  f"<div class='en'><span class='nm'>{escape(name)}</span>{pill}</div>"
+                  f"<p class='tg'>{escape(ed.tagline(name))}</p></div>")
+    cap_h = escape(i18n.t("editions.capability"))
+    tables = ""
+    for g in ed.comparison():
+        rows = ""
+        for r in g["rows"]:
+            rows += (f"<tr><td class='cap'>{escape(r['cap'])}</td>"
+                     f"<td class='cell {ed.cell_kind(r['std'])}'>{escape(_edi_cell(ed, i18n, r['std']))}</td>"
+                     f"<td class='cell {ed.cell_kind(r['ent'])}'>{escape(_edi_cell(ed, i18n, r['ent']))}</td></tr>")
+        tables += (f"<table><caption>{escape(g['name'])}</caption>"
+                   f"<tr><th class='cap'>{cap_h}</th>"
+                   f"<th>{escape(ed.STANDARD)}</th><th>{escape(ed.ENTERPRISE)}</th></tr>"
+                   f"{rows}</table>")
+    foot_links = (f"<a href='wyrm://docs'>{escape(i18n.t('menu.docs'))}</a> · "
+                  f"<a href='wyrm://roadmap'>{escape(i18n.t('menu.roadmap'))}</a>")
+    content = (
+        f"<h1>{escape(i18n.t('editions.title'))}</h1>"
+        f"<p class='lead'>{escape(i18n.t('editions.lead'))}</p>"
+        f"<div class='cards'>{cards}</div>"
+        f"{tables}"
+        f"<p class='foot'>{escape(i18n.t('editions.foot'))}<br>{foot_links} · "
+        "<a href='https://bykh.org'>bykh.org</a></p>")
+    return _page(i18n.t("editions.title"), content, EDITIONS_CSS, "edi")
 
 
 # ====================================================================== history (wyrm://history) — developer: @kwan

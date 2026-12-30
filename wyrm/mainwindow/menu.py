@@ -21,18 +21,19 @@ class MenuMixin:
     """The ⋮ main menu and the dialogs it opens (help, settings, about). (Mixed into MainWindow.)"""
 
     def _build_menu(self) -> QMenu:
+        from .. import i18n
         m = QMenu(self)
         # shortcut (Ctrl+K) is bound on the window; show it in the label only, so it isn't an ambiguous 2nd binding
         _ck = QKeySequence("Ctrl+K").toString(QKeySequence.SequenceFormat.NativeText)
         m.addAction(f"Command palette…   {_ck}", self._open_command_palette)
         m.addSeparator()
         m.addAction(self._act_newtab)   # the single Ctrl+T action (bound once on the window — see chrome.py)
-        m.addAction("New window", self.open_new_window, QKeySequence("Ctrl+N"))
+        m.addAction(i18n.t("menu.new_window"), self.open_new_window, QKeySequence("Ctrl+N"))
         a = m.addAction("New Tor window", self.open_tor_window, QKeySequence("Ctrl+Alt+N"))
         a.setEnabled(not self.tor)
         # shortcut lives on the window (works with the menu closed); label shows it the OS's way (⇧⌘N / Ctrl+Shift+N)
         keys = QKeySequence("Ctrl+Shift+N").toString(QKeySequence.SequenceFormat.NativeText)
-        m.addAction(f"New private window   {keys}", self.open_private_window)
+        m.addAction(f"{i18n.t('menu.new_private_window')}   {keys}", self.open_private_window)
         if self.tor:
             m.addAction("New Tor identity (new circuit)", self.tor_new_identity)
             m.addAction("Disconnect Tor && close window", self.disconnect_tor)
@@ -47,7 +48,7 @@ class MenuMixin:
             act.setChecked(key == self.mode)
             mgroup.addAction(act)
             self._mode_actions[key] = act
-        tm = m.addMenu("Theme")
+        tm = m.addMenu(i18n.t("menu.theme"))
         group = QActionGroup(self)
         self._theme_actions = {}
         for mode, label in (("venom", "Venom (emerald)"), ("system", "Follow system"), ("dark", "Dark"),
@@ -65,7 +66,7 @@ class MenuMixin:
         fi = tm.addAction("Festive app icon", self._toggle_festive_icon)
         fi.setCheckable(True)
         fi.setChecked(bool(self.settings.value("appearance/festive_icon", True, type=bool)))
-        vm = m.addMenu("Layout")
+        vm = m.addMenu(i18n.t("menu.layout"))
         a = vm.addAction("Bookmarks bar", self._toggle_bookmarks_bar)
         a.setCheckable(True)
         a.setChecked(self.settings.value("ui/bookmarks_bar", True, type=bool))
@@ -73,20 +74,20 @@ class MenuMixin:
         a.setCheckable(True)
         a.setChecked(self.settings.value("ui/vtabs", False, type=bool))
         m.addSeparator()
-        m.addAction("Settings…", self._open_settings, QKeySequence("Ctrl+,"))
+        m.addAction(i18n.t("menu.settings"), self._open_settings, QKeySequence("Ctrl+,"))
         m.addAction("Shields && privacy panel", lambda: self.security.show_tab("Shields"))
         hk = QKeySequence(self.HISTORY_KEYS[0]).toString(QKeySequence.SequenceFormat.NativeText)
-        m.addAction(f"History   {hk}", self.open_history)
-        m.addAction("Clear browsing data…", self.clear_browsing_data)
+        m.addAction(f"{i18n.t('menu.history')}   {hk}", self.open_history)
+        m.addAction(i18n.t("menu.clear_data"), self.clear_browsing_data)
         m.addAction("Clear search history", self._clear_history_confirm)
         a = m.addAction("Intercept requests…   Ctrl+Alt+I", self.open_intercept)
         a.setEnabled(not self.tor)
-        em = m.addMenu("Extensions")
+        em = m.addMenu(i18n.t("menu.extensions"))
         em.aboutToShow.connect(lambda menu=em: self._ext_fill_menu(menu))
-        m.addAction("Bookmark this page   Ctrl+D", self._bookmark_current)
-        m.addAction("Downloads   Ctrl+J", self.show_downloads)
+        m.addAction(f"{i18n.t('menu.bookmark')}   Ctrl+D", self._bookmark_current)
+        m.addAction(f"{i18n.t('menu.downloads')}   Ctrl+J", self.show_downloads)
         # Tools (shortcuts shown in the labels; the keys themselves are bound on the window, so not re-bound here)
-        tools = m.addMenu("More tools")
+        tools = m.addMenu(i18n.t("menu.more_tools"))
         tools.addAction("Find in page   Ctrl+F", self._show_find)
         # zoom row: −  100%  +  (the −/+/% buttons keep the menu open and the % updates live), like other browsers
         from PySide6.QtCore import Qt
@@ -124,14 +125,51 @@ class MenuMixin:
                         + self.current_view().url().toString(), new_tab=True))
         tools.addAction("Developer tools   F12", lambda: self.inspect(element=False))
         m.addSeparator()
-        m.addAction("Help — how to use Wyrm (F1)", self.open_help)
-        m.addAction("Security tools guide", lambda: self.open_docs())
-        m.addAction("Roadmap — what's shipped && coming", self.open_roadmap)
+        m.addAction(f"{i18n.t('menu.help')} (F1)", self.open_help)
+        m.addAction(i18n.t("menu.docs"), lambda: self.open_docs())
+        # "&" is the menu mnemonic marker in Qt; double it so it renders literally.
+        m.addAction(i18n.t("menu.roadmap").replace("&", "&&"), self.open_roadmap)
+        m.addAction(i18n.t("menu.editions"), self.open_editions)
+        self._build_language_menu(m.addMenu(i18n.t("settings.language")))
         # Update item shows a count when an update is available/downloaded, and refreshes each time the menu opens.
-        self._menu_update_action = m.addAction("Check for updates…", self._update_menu_clicked)
-        m.addAction("About Wyrm Browser", self._about)
+        self._menu_update_action = m.addAction(i18n.t("menu.check_updates"), self._update_menu_clicked)
+        m.addAction(i18n.t("menu.about"), self._about)
         m.aboutToShow.connect(self._refresh_menu_update)
         return m
+
+    def _build_language_menu(self, sub):
+        """A checkable language picker. Applies to internal pages immediately and
+        prompts a restart so every surface (menus, panels) re-renders."""
+        from PySide6.QtGui import QActionGroup
+        from PySide6.QtCore import QSettings
+        from .. import i18n
+        grp = QActionGroup(sub)
+        grp.setExclusive(True)
+        cur = i18n.current()
+        for code in i18n.available_languages():
+            act = sub.addAction(i18n.language_name(code))
+            act.setCheckable(True)
+            act.setChecked(code == cur)
+            grp.addAction(act)
+            act.triggered.connect(lambda _checked=False, c=code: self._set_language(c))
+        sub.addSeparator()
+        hint = sub.addAction(i18n.t("settings.language.hint"))
+        hint.setEnabled(False)
+        _ = QSettings  # (settings written in _set_language)
+
+    def _set_language(self, code: str):
+        from PySide6.QtCore import QSettings
+        from .. import i18n
+        if code == i18n.current():
+            return
+        i18n.set_language(code)
+        QSettings().setValue("appearance/language", code)
+        # Internal pages pick up the new language on reload; a full restart localizes menus/panels too.
+        v = self.current_view()
+        if v is not None:
+            v.reload()
+        QMessageBox.information(self, i18n.t("settings.language"),
+                               i18n.t("settings.language.changed"))
 
     def _refresh_menu_update(self):
         act = getattr(self, "_menu_update_action", None)
@@ -143,7 +181,8 @@ class MenuMixin:
         elif info and info.get("newer"):
             act.setText(f"⬆  Update to Wyrm {info.get('version', '')}   (1)")
         else:
-            act.setText("Check for updates…")
+            from .. import i18n
+            act.setText(i18n.t("menu.check_updates"))
 
     def _update_menu_clicked(self):
         if getattr(self, "_pending_update", None):
@@ -165,6 +204,10 @@ class MenuMixin:
         """The development roadmap (wyrm://roadmap) — shipped, in-review and planned features — in a new tab."""
         self.open_url("wyrm://roadmap", new_tab=True)
 
+    def open_editions(self):
+        """Standard vs Enterprise comparison (wyrm://editions) — honest positioning, no feature gating — in a new tab."""
+        self.open_url("wyrm://editions", new_tab=True)
+
     def _clear_history_confirm(self):
         if QMessageBox.question(self, "Clear history", "Clear the saved search & address-bar history?") \
                 == QMessageBox.StandardButton.Yes:
@@ -177,13 +220,15 @@ class MenuMixin:
             engine = f"<br>Chromium {qWebEngineChromiumVersion()} · Qt WebEngine {qWebEngineVersion()}"
         except Exception:  # noqa: BLE001
             engine = ""
+        from .. import edition as _ed
         box = QMessageBox(self)
         box.setWindowTitle("About Wyrm Browser")
         box.setIconPixmap(self.windowIcon().pixmap(64, 64))
-        box.setText(f"<b>Wyrm Browser</b> {version_label()}")
+        box.setText(f"<b>Wyrm Browser</b> {version_label()} · {_ed.current()} edition")
         box.setInformativeText(
                     "A <i>wyrm</i> is a wingless dragon — our mark, and the name of this browser.<br><br>"
                     "Built by <b>ByKh R&amp;D Group</b> · <b>bykh.org</b><br><b>HackPi</b> — Ethical Hackers Group<br>"
+                    "Funded by <b>ByKh Group</b> &amp; <b>Kim Enterprise</b><br>"
                     f"Copyright © {years()} ByKh R&amp;D Group · HackPi{tor}{engine}<br><br>"
                     "Chromium engine via Qt WebEngine · Ad/tracker blocking via community filter lists · Tor: Tor Project")
         visit = box.addButton("Visit bykh.org", QMessageBox.ButtonRole.ActionRole)
