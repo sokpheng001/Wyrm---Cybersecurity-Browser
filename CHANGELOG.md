@@ -42,6 +42,8 @@ most important points first. Each build of a version adds an "Also in this build
     the rest).
   - <b>File → RCE</b> — chain a file read/write primitive to RCE: read the secrets a working traversal unlocks,
     or drop a benign OOB-callback write proof.
+  - <b>SSTI</b> — confirm server-side template injection with an arithmetic differential across template syntaxes
+    (the product returns, the literal does not), fingerprint the engine, then build a benign OOB RCE gadget for it.
   - <b>CVE Exploits</b> — rank a CVE by KEV/EPSS/CVSS and pin the concrete public exploits (Exploit-DB refs and
     top GitHub PoCs) with a maturity label; lookup only, never runs them.
   - <b>Password Spray</b> — lockout-aware credential spraying: one password across every account per round,

@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, CORS, Deserialize, File → RCE, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, SSTI, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -845,6 +845,42 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The read chain only reads "
                   "files (it changes nothing); the write proof's only action is an OOB callback — it runs no command. "
                   "Unauthorized testing is a crime.",
+    },
+    "SSTI": {
+        "slug": "ssti",
+        "parent": "Tools",
+        "summary": "Promote a <b>suspected</b> server-side template injection to a <b>confirmed</b> one — "
+                   "non-destructively. Wyrm sends one arithmetic probe per template syntax "
+                   "(<code>{{a*b}}</code>, <code>${a*b}</code>, <code>#{a*b}</code>, <code>&lt;%= a*b %&gt;</code>, "
+                   "<code>@(a*b)</code>) with <b>fresh random operands</b>: when the <i>product</i> comes back but the "
+                   "literal expression does not, the server evaluated it — that is template injection, not plain "
+                   "reflection, and the random operands keep the product from colliding with numbers already on the "
+                   "page. A follow-up probe <b>fingerprints the engine</b> (e.g. <code>{{7*'7'}}</code> → "
+                   "<code>7777777</code> on Jinja2 vs <code>49</code> on Twig). Then, opt-in, Wyrm builds that "
+                   "engine's <b>RCE gadget</b> (Jinja2, Twig, Nunjucks, Freemarker, Velocity, Smarty, Mako, ERB, EJS, "
+                   "Thymeleaf, Razor) whose <b>only action is a single OOB callback</b> — a hit confirms remote code "
+                   "execution without reading, writing or harming anything.",
+        "needs": "A target URL <b>in the engagement scope</b> and a reflected parameter to inject. For the RCE step, "
+                 "the <b>OOB Interactions</b> listener running (it supplies the callback URL and records the hit).",
+        "steps": [
+            "Open <b>Tools</b> → <b>SSTI</b>. Enter the <b>Target</b> URL, choose how to <b>inject</b> (query param, "
+            "body field/raw, cookie or header) and the parameter <b>Name</b>.",
+            "Click <b>Confirm SSTI (arithmetic)</b>. Wyrm sends a probe per syntax and marks which evaluated — any "
+            "<i>evaluated → SSTI</i> row is a confirmed finding; it also lists the candidate engines.",
+            "Click <b>Fingerprint engine</b> to send the follow-up probe that pins the exact engine, which sets the "
+            "<b>Engine</b> selector.",
+            "For a proof of impact, start the OOB listener, click <b>Build RCE gadget</b> (it fills the gadget box), "
+            "then <b>Send &amp; watch OOB</b> — a callback with the token confirms RCE.",
+        ],
+        "tips": [
+            "The arithmetic eval alone is a solid, reportable SSTI — the RCE gadget is an optional escalation that must "
+            "match the exact engine and may be blocked by a sandbox.",
+            "If nothing evaluates, the parameter is reflected but not rendered through a template; try another "
+            "injection point. Random operands mean you can re-run the confirm step to rule out a coincidence.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The confirm and fingerprint "
+                  "probes are harmless arithmetic; the RCE gadget's only action is an OOB HTTP callback — it runs no "
+                  "destructive command. Unauthorized testing is a crime.",
     },
     "CVE Exploits": {
         "slug": "cve-exploits",

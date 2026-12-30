@@ -322,6 +322,14 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   credentials, `wp-config.php`, Tomcat users — and lists the concrete escalation each leak unlocks, confirmed by
   file content. *Write proof:* a **benign** file whose only action is an OOB callback, proving an upload directory
   executes code without being a working webshell. Read-only / callback-only; scope-gated, in-scope targets only.
+- **SSTI** — promote a *suspected* **server-side template injection** to a confirmed one, non-destructively. Wyrm
+  sends one **arithmetic** probe per template syntax (`{{a*b}}`, `${a*b}`, `#{a*b}`, `<%= a*b %>`, `@(a*b)`) with
+  **fresh random operands**: when the *product* returns but the literal expression does not, the server evaluated it
+  — template injection, not plain reflection, and random operands rule out a coincidental number already on the
+  page. A follow-up probe **fingerprints the engine** (`{{7*'7'}}` → `7777777` on Jinja2 vs `49` on Twig, and the
+  like). Then, opt-in, Wyrm builds that engine's **RCE gadget** (Jinja2, Twig, Nunjucks, Freemarker, Velocity,
+  Smarty, Mako, ERB, EJS, Thymeleaf, Razor) whose only action is a single **OOB callback** — a hit proves remote
+  code execution without reading, writing or harming anything. Scope-gated, in-scope targets only.
 - **CVE Exploits** — enter a CVE and Wyrm ranks it by real-world risk (**CISA KEV** → **EPSS** → CVSS) and **pins
   the concrete public exploits**: vetted **Exploit-DB** references first, then the most-starred **GitHub PoC**
   repos, each with an exploit-**maturity** label (weaponized / public-exploit / poc / none). Public-catalogue

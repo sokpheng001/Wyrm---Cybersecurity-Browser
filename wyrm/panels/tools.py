@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, Q
 from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, compose_request, mono, split_request
 from ..security import apiauthz, graphql as gql, reqexport, tools
 from ..security import apispec, bola, cachedeception, cachepoison, cors, deser, desync, exploit, exploitmatch
-from ..security import filechain, hostheader, secsearch, smuggle, spray
+from ..security import filechain, hostheader, secsearch, smuggle, spray, ssti
 from ..widgets import SkeletonOverlay, WrapRow
 
 
@@ -63,6 +63,7 @@ class ToolsTab(QWidget):
                               ("Cache Deception", self._cachedeception), ("Host Header", self._hostheader),
                               ("CORS", self._cors),
                               ("Deserialize", self._deser), ("File → RCE", self._filechain),
+                              ("SSTI", self._ssti),
                               ("CVE Exploits", self._cveexp), ("Password Spray", self._spray),
                               ("Match & Replace", self._rewrite),
                               ("Exploit", self._exploit), ("AI Triage", self._triage)):
@@ -2161,6 +2162,344 @@ class ToolsTab(QWidget):
                      "or gadget family (the chain must match a library the target loads). The payload only fetches "
                      "your OOB URL; it changes nothing on the target.</p>")
         self.ds_out.setHtml("".join(parts))
+
+    # ---------------------------------------------------------------- Server-side template injection (SSTI)
+    def _ssti(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        info = QLabel(
+            "<b>Server-side template injection proof.</b> Turn a <i>suspected</i> SSTI into a confirmed one — "
+            "<b>non-destructively</b>. Wyrm sends an arithmetic expression per template syntax "
+            "(<code>{{a*b}}</code>, <code>${a*b}</code>, <code>#{a*b}</code>…) with <b>fresh random</b> operands: "
+            "if the <i>product</i> comes back but the literal does not, the server evaluated it — that is SSTI, not "
+            "plain reflection. A second probe fingerprints the engine; then, opt-in, Wyrm builds that engine's "
+            "RCE gadget whose only action is a single <b>OOB callback</b>. In-scope targets only.")
+        info.setWordWrap(True)
+        info.setObjectName("Muted")
+        v.addWidget(info)
+
+        trow = QHBoxLayout()
+        trow.addWidget(QLabel("Target"))
+        self.st_url = mono(QLineEdit())
+        self.st_url.setPlaceholderText("https://app.target/greet?name=WYRM")
+        trow.addWidget(self.st_url, 1)
+        v.addLayout(trow)
+
+        irow = QHBoxLayout()
+        irow.addWidget(QLabel("Inject via"))
+        self.st_where = QComboBox()
+        self.st_where.addItems(["Query param", "Body form field", "Body (raw)", "Cookie", "Header"])
+        irow.addWidget(self.st_where)
+        irow.addWidget(QLabel("Name"))
+        self.st_name = mono(QLineEdit())
+        self.st_name.setPlaceholderText("name")
+        self.st_name.setFixedWidth(140)
+        irow.addWidget(self.st_name)
+        irow.addWidget(QLabel("Watch"))
+        self.st_timeout = QSpinBox()
+        self.st_timeout.setRange(5, 60)
+        self.st_timeout.setValue(20)
+        self.st_timeout.setSuffix(" s")
+        irow.addWidget(self.st_timeout)
+        irow.addStretch(1)
+        v.addLayout(irow)
+
+        crow = QHBoxLayout()
+        cb = QPushButton("Confirm SSTI (arithmetic)")
+        cb.setObjectName("Primary")
+        cb.setToolTip("Send one arithmetic probe per template syntax and detect which one the server evaluates")
+        cb.clicked.connect(self._ssti_confirm)
+        crow.addWidget(cb)
+        fb = QPushButton("Fingerprint engine")
+        fb.setToolTip("Send the follow-up probe that tells the exact engine apart (Jinja2 vs Twig, …)")
+        fb.clicked.connect(self._ssti_fingerprint)
+        crow.addWidget(fb)
+        crow.addStretch(1)
+        v.addLayout(crow)
+
+        erow = QHBoxLayout()
+        erow.addWidget(QLabel("Engine"))
+        self.st_engine = QComboBox()
+        self.st_engine.addItems(["Jinja2", "Twig", "Nunjucks", "Freemarker", "Velocity", "Smarty", "Mako",
+                                 "ERB", "EJS", "Thymeleaf", "Razor", "Handlebars"])
+        erow.addWidget(self.st_engine)
+        bg = QPushButton("Build RCE gadget")
+        bg.setToolTip("Arm an OOB token and build the chosen engine's benign code-execution gadget")
+        bg.clicked.connect(self._ssti_build)
+        erow.addWidget(bg)
+        sb = QPushButton("Send && watch OOB")
+        sb.setToolTip("Inject the gadget and watch the OOB listener for the callback (proof of RCE)")
+        sb.clicked.connect(self._ssti_send)
+        erow.addWidget(sb)
+        erow.addStretch(1)
+        v.addLayout(erow)
+
+        v.addWidget(QLabel("Gadget to send (filled by ‘Build RCE gadget’)"))
+        self.st_blob = mono(QPlainTextEdit())
+        self.st_blob.setFixedHeight(48)
+        v.addWidget(self.st_blob)
+
+        self.st_out = QTextBrowser()
+        self.st_out.setOpenLinks(False)
+        v.addWidget(self.st_out, 1)
+        return w
+
+    def _ssti_guard(self, host: str) -> bool:
+        eng = self.win.engagement
+        if eng and eng.scope and not eng.in_scope(host) and host not in self._confirmed_hosts:
+            ok = QMessageBox.question(
+                self, "Send a template-injection probe to an out-of-scope host?",
+                f"<b>{host}</b> is not in the scope of engagement '{eng.name}'.\n\n"
+                "Only test systems you are authorized to test. Proceed?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if ok != QMessageBox.StandardButton.Yes:
+                return False
+            self._confirmed_hosts.add(host)
+        return True
+
+    def _ssti_target(self):
+        """(base, host) from the Target box, or (None, None) with a toast."""
+        raw = self.st_url.text().strip()
+        if not raw:
+            self.win.toast("Enter a target URL first.", 3000)
+            return None, None
+        base = raw if "://" in raw else "https://" + raw
+        host = urlparse(base).hostname
+        if not host:
+            self.win.toast("Enter a valid URL.", 3000)
+            return None, None
+        return base, host
+
+    @staticmethod
+    def _ssti_request(base, where, name, payload):
+        """Shape one request that carries `payload` at the chosen injection point. Returns
+        (method, target, headers, data)."""
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+        headers, data, target, method = {}, None, base, "GET"
+        if where == "Query param":
+            sp = urlsplit(base)
+            q = dict(parse_qsl(sp.query))
+            q[name] = payload
+            target = urlunsplit((sp.scheme, sp.netloc, sp.path, urlencode(q), sp.fragment))
+        elif where == "Body form field":
+            data, method = {name: payload}, "POST"
+        elif where == "Body (raw)":
+            data, method = payload.encode("utf-8", "ignore"), "POST"
+        elif where == "Cookie":
+            headers["Cookie"] = f"{name}={payload}"
+        else:  # Header
+            headers[name or "X-Wyrm"] = payload
+        return method, target, headers, data
+
+    def _ssti_confirm(self):
+        base, host = self._ssti_target()
+        if not base:
+            return
+        if not self._ssti_guard(host):
+            return
+        import random as _r
+        a, b = ssti.random_operands(_r.Random())
+        probes = ssti.arithmetic_probes(a, b)
+        where = self.st_where.currentText()
+        name = self.st_name.text().strip() or "name"
+        timeout = min(float(self.st_timeout.value()), 20.0)
+        px = self.win.proxies() if hasattr(self.win, "proxies") else None
+        vf = self.win.verify_tls() if hasattr(self.win, "verify_tls") else True
+        self.st_out.setHtml(f"<p style='color:#8d8d8d'>Sending {len(probes)} arithmetic probes "
+                            f"(operands {a}×{b}={a*b})…</p>")
+
+        def work():
+            import requests
+            results = []
+            for p in probes:
+                method, target, headers, data = self._ssti_request(base, where, name, p["payload"])
+                body = ""
+                try:
+                    resp = requests.request(method, target, headers=headers, data=data, timeout=timeout,
+                                            proxies=px, verify=vf, allow_redirects=False)
+                    body = resp.text or ""
+                except Exception as e:  # noqa: BLE001
+                    results.append({"family": p["family"], "err": str(e)})
+                    continue
+                ev = ssti.evaluated(body, p["product"], p["payload"])
+                results.append({"family": p["family"], "payload": p["payload"], "product": p["product"],
+                                "reflected": ev["reflected"], "evaluated": ev["evaluated"]})
+            return results
+
+        self.win.runner.run(work, self._ssti_confirm_show)
+
+    def _ssti_confirm_show(self, ok, result):
+        if not ok:
+            self.st_out.setHtml(f"<pre style='color:#da1e28;white-space:pre-wrap'>Probe failed: "
+                                f"{escape(str(result))}</pre>")
+            return
+        evaluating = [r["family"] for r in result if r.get("evaluated")]
+        self._st_eval_families = evaluating
+        rows = ["<table cellpadding=4 style='border-collapse:collapse'>",
+                "<tr style='color:#8d8d8d'><th align=left>Syntax</th><th align=left>Probe</th>"
+                "<th align=left>Result</th></tr>"]
+        for r in result:
+            if r.get("err"):
+                verdict_cell = f"<span style='color:#ff832b'>error: {escape(r['err'][:60])}</span>"
+                pay = ""
+            else:
+                pay = f"<code>{escape(r['payload'])}</code>"
+                if r["evaluated"]:
+                    verdict_cell = "<span style='color:#da1e28'><b>evaluated → SSTI</b></span>"
+                elif r["reflected"]:
+                    verdict_cell = "<span style='color:#8d8d8d'>reflected only</span>"
+                else:
+                    verdict_cell = "<span style='color:#8d8d8d'>no echo</span>"
+            rows.append(f"<tr><td>{escape(r['family'])}</td><td>{pay}</td><td>{verdict_cell}</td></tr>")
+        rows.append("</table>")
+        v = ssti.verdict_eval(bool(evaluating))
+        head = ("#da1e28", "⚠ SSTI confirmed") if evaluating else ("#8d8d8d", "No template evaluation")
+        parts = [f"<p style='color:{head[0]}'><b>{head[1]}</b></p>",
+                 f"<p style='color:#8d8d8d'>{escape(v['detail'])}</p>", "".join(rows)]
+        if evaluating:
+            engines = ssti.candidate_engines(evaluating)
+            parts.append(f"<p style='color:#8d8d8d'>Candidate engines: <b>{escape(', '.join(engines))}</b>. "
+                         "Press <b>Fingerprint engine</b> to pin the exact one, then build the RCE gadget.</p>")
+            first = ssti.candidate_engines(evaluating)
+            if first:
+                self.st_engine.setCurrentText(first[0])
+        self.st_out.setHtml("".join(parts))
+
+    def _ssti_fingerprint(self):
+        fams = getattr(self, "_st_eval_families", [])
+        if not fams:
+            self.win.toast("Run ‘Confirm SSTI’ first — fingerprinting needs a syntax that evaluated.", 3500)
+            return
+        family = fams[0]
+        probe = ssti.narrowing_probe(family)
+        if not probe:
+            self.win.toast("No fingerprint probe for that syntax; pick the engine manually.", 3000)
+            return
+        base, host = self._ssti_target()
+        if not base or not self._ssti_guard(host):
+            return
+        where = self.st_where.currentText()
+        name = self.st_name.text().strip() or "name"
+        timeout = min(float(self.st_timeout.value()), 20.0)
+        px = self.win.proxies() if hasattr(self.win, "proxies") else None
+        vf = self.win.verify_tls() if hasattr(self.win, "verify_tls") else True
+        self.st_out.setHtml(f"<p style='color:#8d8d8d'>Fingerprinting <b>{escape(family)}</b> with "
+                            f"<code>{escape(probe['payload'])}</code>…</p>")
+
+        def work():
+            import requests
+            method, target, headers, data = self._ssti_request(base, where, name, probe["payload"])
+            resp = requests.request(method, target, headers=headers, data=data, timeout=timeout,
+                                    proxies=px, verify=vf, allow_redirects=False)
+            return ssti.identify_engine(family, resp.text or "")
+
+        self.win.runner.run(work, lambda ok, r: self._ssti_fp_show(ok, r, probe))
+
+    def _ssti_fp_show(self, ok, result, probe):
+        if not ok:
+            self.st_out.setHtml(f"<pre style='color:#da1e28;white-space:pre-wrap'>Fingerprint failed: "
+                                f"{escape(str(result))}</pre>")
+            return
+        self.st_engine.setCurrentText(result)
+        self.st_out.setHtml(f"<p style='color:#24a148'>Engine fingerprint: <b>{escape(result)}</b></p>"
+                            f"<p style='color:#8d8d8d'>{escape(probe['note'])} The Engine selector is set — "
+                            "press <b>Build RCE gadget</b> for a benign OOB proof, or stop here (the arithmetic "
+                            "eval already confirms SSTI).</p>")
+
+    def _ssti_oob(self):
+        oobp = getattr(getattr(self.win, "security", None), "oob", None)
+        if oobp is None or not oobp.oob_active():
+            self.st_out.setHtml("<p style='color:#ff832b'>Start the <b>OOB Interactions</b> listener first "
+                                "(OOB Interactions tab → Start) — the RCE proof needs a callback URL.</p>")
+            return None
+        return oobp
+
+    def _ssti_build(self):
+        oobp = self._ssti_oob()
+        if oobp is None:
+            return
+        token = secrets.token_hex(5)
+        url = oobp.oob_payload(token)
+        if not url:
+            self.st_out.setHtml("<p style='color:#ff832b'>OOB listener isn't ready — open OOB Interactions and "
+                                "Start it.</p>")
+            return
+        self._st_token = token
+        engine = self.st_engine.currentText()
+        p = ssti.rce_payloads(engine, url)
+        parts = [f"<p><b>Engine:</b> {escape(engine)}</p>",
+                 f"<p><b>Benign command:</b> <code>{escape(p['cmd'])}</code></p>",
+                 f"<p style='color:#8d8d8d'>{escape(p['note'])}</p>"]
+        if p.get("ready"):
+            self.st_blob.setPlainText(p["payload"])
+            parts.append("<p style='color:#24a148'>Gadget ready in the box below. Press "
+                         "<b>Send &amp; watch OOB</b>.</p>")
+        else:
+            parts.append("<p style='color:#ff832b'>No built-in gadget for this engine — the arithmetic eval "
+                         "already proves SSTI; craft a gadget by hand if you need the RCE step.</p>")
+        parts.append(f"<p style='color:#8d8d8d'>Callback token: <code>{escape(token)}</code></p>")
+        self.st_out.setHtml("".join(parts))
+
+    def _ssti_send(self):
+        base, host = self._ssti_target()
+        if not base:
+            return
+        blob = self.st_blob.toPlainText().strip()
+        token = getattr(self, "_st_token", None)
+        if not blob or not token:
+            self.win.toast("Press ‘Build RCE gadget’ first — it arms the OOB token and fills the gadget.", 3500)
+            return
+        oobp = self._ssti_oob()
+        if oobp is None:
+            return
+        if not self._ssti_guard(host):
+            return
+        where = self.st_where.currentText()
+        name = self.st_name.text().strip() or "name"
+        timeout = float(self.st_timeout.value())
+        px = self.win.proxies() if hasattr(self.win, "proxies") else None
+        vf = self.win.verify_tls() if hasattr(self.win, "verify_tls") else True
+        self.st_out.setHtml("<p style='color:#8d8d8d'>Sending the gadget and watching the OOB listener…</p>")
+
+        def work():
+            import time as _t
+
+            import requests
+            method, target, headers, data = self._ssti_request(base, where, name, blob)
+            sent, err = True, ""
+            try:
+                requests.request(method, target, headers=headers, data=data, timeout=min(timeout, 20.0),
+                                 proxies=px, verify=vf, allow_redirects=False)
+            except Exception as e:  # noqa: BLE001
+                sent, err = False, str(e)
+            hit, waited = False, 0.0
+            while waited < timeout:
+                if oobp.oob_hit(token):
+                    hit = True
+                    break
+                _t.sleep(0.5)
+                waited += 0.5
+            return {"sent": sent, "err": err, "hit": hit}
+
+        self.win.runner.run(work, self._ssti_send_show)
+
+    def _ssti_send_show(self, ok, result):
+        if not ok:
+            self.st_out.setHtml(f"<pre style='color:#da1e28;white-space:pre-wrap'>Send failed: "
+                                f"{escape(str(result))}</pre>")
+            return
+        v = ssti.verdict_rce(result["hit"])
+        if v["confirmed"]:
+            colour, head = "#da1e28", "⚠ RCE confirmed — the template engine ran our command (OOB callback)"
+        elif result["sent"]:
+            colour, head = "#8d8d8d", "Gadget sent — no callback within the watch window"
+        else:
+            colour, head = "#ff832b", "Could not send the gadget"
+        parts = [f"<p style='color:{colour}'><b>{escape(head)}</b></p>",
+                 f"<p style='color:#8d8d8d'>{escape(v['detail'])}</p>"]
+        if not result["sent"] and result.get("err"):
+            parts.append(f"<pre style='color:#da1e28;white-space:pre-wrap'>{escape(result['err'])}</pre>")
+        self.st_out.setHtml("".join(parts))
 
     # ---------------------------------------------------------------- File read/write → RCE chaining
     def _filechain(self):

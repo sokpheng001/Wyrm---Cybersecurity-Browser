@@ -90,6 +90,14 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   benign OOB-callback file per language (php/jsp/aspx/python/shell). Backend `wyrm/security/filechain.py`
   (`TRAVERSAL_STYLES`/`build_candidate`/`read_confirmed`/`rce_leads`/`write_proof`/`verdict` + tests), UI in
   `panels/tools.py`.
+- 🧪 **SSTI confirmation → RCE** (Tools → SSTI) — _started 2026-12-30_. Promotes a _suspected_ server-side template
+  injection to a confirmed one, non-destructively. Sends one arithmetic probe per template syntax (`{{a*b}}`,
+  `${a*b}`, `#{a*b}`, `<%= a*b %>`, `@(a*b)`) with **fresh random operands** — product returns + literal gone =
+  evaluated = SSTI (random operands avoid a coincidental on-page number). A follow-up probe fingerprints the engine
+  (`{{7*'7'}}` → `7777777` Jinja2 vs `49` Twig). Opt-in RCE step builds the engine's gadget (Jinja2/Twig/Nunjucks/
+  Freemarker/Velocity/Smarty/Mako/ERB/EJS/Thymeleaf/Razor) whose only action is an OOB callback. Backend
+  `wyrm/security/ssti.py` (`arithmetic_probes`/`evaluated`/`candidate_engines`/`narrowing_probe`/`identify_engine`/
+  `rce_payloads`/`oob_command`/`verdict_eval`/`verdict_rce` + tests, 12/12), UI in `panels/tools.py`.
 - 🧪 **Known-CVE → exploit matching** (Tools → CVE Exploits) — _started 2026-12-25_. Pins the *concrete* public
   exploits for a CVE on top of the existing KEV/EPSS/CVSS ranking (`secsearch`): vetted Exploit-DB references
   first, then the most-starred GitHub PoCs (nomi-sec PoC-in-GitHub), with an exploit-maturity label
