@@ -28,7 +28,7 @@ BASE = "en"  # the complete, authoritative catalog lives here, in-code.
 # language's own name; english is its English name.
 LANGUAGES: dict[str, dict] = {
     "en": {"endonym": "English",   "english": "English",            "status": "available"},
-    "km": {"endonym": "ខ្មែរ",      "english": "Khmer",              "status": "available"},
+    "km": {"endonym": "ខ្មែរ",      "english": "Khmer",              "status": "available", "beta": True},
     "ko": {"endonym": "한국어",      "english": "Korean",             "status": "planned"},
     "zh": {"endonym": "中文",        "english": "Chinese (Simplified)", "status": "planned"},
     "ja": {"endonym": "日本語",      "english": "Japanese",           "status": "planned"},
@@ -72,7 +72,7 @@ _EN: dict[str, str] = {
     "cell.planned": "Planned",
     "settings.language": "Language",
     "settings.language.hint": "Want to help translate Wyrm? Visit bykh.org.",
-    "settings.language.changed": "Language changed. Restart Wyrm to apply it everywhere.",
+    "settings.language.changed": "Language applied.",
     "welcome.subtitle": ("A privacy- and security-focused browser for ethical hackers and pentesters, "
                          "by ByKh R&D Group · HackPi."),
     "welcome.note": "Only test systems you own or are explicitly authorized to test.",
@@ -126,6 +126,17 @@ def available_languages() -> list[str]:
 def language_name(code: str) -> str:
     meta = LANGUAGES.get(code)
     return meta["endonym"] if meta else code
+
+
+def is_beta(code: str) -> bool:
+    """Whether a language is still a work-in-progress (shown as 'beta' in the picker)."""
+    return bool(LANGUAGES.get(code, {}).get("beta"))
+
+
+def display_name(code: str) -> str:
+    """Endonym with a ' (beta)' suffix for languages still being refined."""
+    name = language_name(code)
+    return f"{name} (beta)" if is_beta(code) else name
 
 
 def set_language(lang: str | None) -> str:

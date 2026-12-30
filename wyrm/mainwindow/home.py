@@ -660,7 +660,10 @@ class HomeMixin:
         """Called by wyrm://allow and wyrm://do links. Returns a URL to continue to (or None)."""
         if action.startswith("do:"):
             do = action[3:]
-            if do == "tor":
+            if do == "setlang":   # language switch from the first-run welcome page
+                if hasattr(self, "apply_language"):
+                    self.apply_language(params.get("v", ""))
+            elif do == "tor":
                 self.open_tor_window()
             elif do == "scan":
                 self.security.show_tab("Overview")

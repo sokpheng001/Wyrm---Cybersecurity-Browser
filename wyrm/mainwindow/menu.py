@@ -138,38 +138,45 @@ class MenuMixin:
         return m
 
     def _build_language_menu(self, sub):
-        """A checkable language picker. Applies to internal pages immediately and
-        prompts a restart so every surface (menus, panels) re-renders."""
+        """A checkable language picker. Switching applies live — the menu is
+        rebuilt and the current page reloads, no manual restart needed. Beta
+        languages are marked, and the hint is a clickable link to bykh.org."""
         from PySide6.QtGui import QActionGroup
-        from PySide6.QtCore import QSettings
         from .. import i18n
         grp = QActionGroup(sub)
         grp.setExclusive(True)
         cur = i18n.current()
         for code in i18n.available_languages():
-            act = sub.addAction(i18n.language_name(code))
+            act = sub.addAction(i18n.display_name(code))   # endonym + " (beta)" where applicable
             act.setCheckable(True)
             act.setChecked(code == cur)
             grp.addAction(act)
             act.triggered.connect(lambda _checked=False, c=code: self._set_language(c))
         sub.addSeparator()
-        hint = sub.addAction(i18n.t("settings.language.hint"))
-        hint.setEnabled(False)
-        _ = QSettings  # (settings written in _set_language)
+        hint = sub.addAction(i18n.t("settings.language.hint"))   # clickable → opens bykh.org
+        hint.triggered.connect(lambda: self.open_url("https://bykh.org", new_tab=True))
+
+    def apply_language(self, code: str):
+        """Set + persist the UI language and rebuild the ⋮ menu so the change
+        takes effect immediately (shared by the menu picker and the welcome page)."""
+        from PySide6.QtCore import QSettings
+        from .. import i18n
+        applied = i18n.set_language(code)
+        QSettings().setValue("appearance/language", applied)
+        btn = getattr(self, "b_menu", None)
+        if btn is not None:        # rebuild the main menu in the new language, live
+            btn.setMenu(self._build_menu())
 
     def _set_language(self, code: str):
-        from PySide6.QtCore import QSettings
         from .. import i18n
         if code == i18n.current():
             return
-        i18n.set_language(code)
-        QSettings().setValue("appearance/language", code)
-        # Internal pages pick up the new language on reload; a full restart localizes menus/panels too.
-        v = self.current_view()
+        self.apply_language(code)
+        v = self.current_view()    # internal pages (menu/editions/welcome) re-render on reload
         if v is not None:
             v.reload()
-        QMessageBox.information(self, i18n.t("settings.language"),
-                               i18n.t("settings.language.changed"))
+        if hasattr(self, "toast"):
+            self.toast(i18n.t("settings.language.changed"))
 
     def _refresh_menu_update(self):
         act = getattr(self, "_menu_update_action", None)

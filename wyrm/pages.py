@@ -1600,8 +1600,8 @@ def render_welcome() -> str:
     chooser = ""
     if len(langs) > 1:
         items = " · ".join(
-            (f"<b>{escape(i18n.language_name(c))}</b>" if c == cur else
-             f"<a href='wyrm://setlang?v={escape(c, quote=True)}&amp;to=welcome'>{escape(i18n.language_name(c))}</a>")
+            (f"<b>{escape(i18n.display_name(c))}</b>" if c == cur else
+             f"<a href='wyrm://setlang?v={escape(c, quote=True)}&amp;to=welcome'>{escape(i18n.display_name(c))}</a>")
             for c in langs)
         chooser = f"<div class='wlang'>{items}</div>"
     body = (f"{chooser}{logo}<h1>Welcome to <b>Wyrm</b> Browser</h1>"

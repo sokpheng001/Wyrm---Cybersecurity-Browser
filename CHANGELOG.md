@@ -6,10 +6,10 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
-- **Wyrm now speaks <b>Khmer (ខ្មែរ)</b> as well as English.** Pick your language right on the first-run
-  welcome screen or anytime from <b>⋮ → Language</b> — the menu and built-in pages re-render on the spot, and a
-  restart applies it everywhere. Translations load from bundled locale files, so more languages can be added
-  without a rebuild. Want to help translate? Visit <b>bykh.org</b>.
+- **Wyrm now speaks <b>Khmer (ខ្មែរ, beta)</b> as well as English.** Pick your language right on the first-run
+  welcome screen or anytime from <b>⋮ → Language</b> — it <b>applies live</b> (the menu rebuilds and the page
+  re-renders on the spot, no restart). Khmer is in beta while the wording is refined. Translations load from bundled
+  locale files, so more languages can be added without a rebuild. Want to help translate? Visit <b>bykh.org</b>.
 - **Editions — Standard vs Enterprise.** A new in-app page (<b>⋮ → Editions</b>, <code>wyrm://editions</code>)
   honestly compares the open <b>Standard</b> edition you have today — the complete toolkit, no account — with the
   planned <b>Enterprise</b> direction (team collaboration, governance, SSO, support). Positioning only: nothing is

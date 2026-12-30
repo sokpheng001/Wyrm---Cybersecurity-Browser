@@ -187,10 +187,13 @@ class HiddenSchemeHandler(QWebEngineUrlSchemeHandler):
         elif host == "setlang":  # switch UI language (from the first-run page or an internal link)
             initiator = job.initiator().scheme() if not job.initiator().isEmpty() else ""
             if initiator in ("", "wyrm"):  # only our own chrome may change a setting, never a website
-                from . import i18n
-                from PySide6.QtCore import QSettings
-                applied = i18n.set_language((params.get("v") or [""])[0])
-                QSettings().setValue("appearance/language", applied)
+                code = (params.get("v") or [""])[0]
+                if getattr(self, "actions", None):   # window applies it live (sets i18n, persists, rebuilds menu)
+                    self.actions("do:setlang", {"v": code})
+                else:                                 # fallback if no window is wired (e.g. tests)
+                    from . import i18n
+                    from PySide6.QtCore import QSettings
+                    QSettings().setValue("appearance/language", i18n.set_language(code))
             dest = (params.get("to") or ["welcome"])[0]
             dest = dest if dest in ("welcome", "home", "editions") else "welcome"
             job.redirect(QUrl(f"wyrm://{dest}"))

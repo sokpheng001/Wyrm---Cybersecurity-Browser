@@ -126,11 +126,11 @@
   side-by-side comparison of the open **Standard** edition (the complete toolkit, engagements and reports, no account)
   and the planned **Enterprise** direction (team collaboration, governance, SSO, support). It's positioning only —
   nothing is locked, and items not built yet are clearly marked **Planned**. Your edition also shows in **About Wyrm**.
-- **Languages — English &amp; Khmer (ខ្មែរ)** (⋮ → *Language*, or right on the **first-run welcome** screen) — Wyrm's
-  interface can switch between **English** and **Khmer**. Pick a language from the menu — or straight away when you
-  first open Wyrm; internal pages re-render immediately and a restart applies it everywhere. Translations load from
-  bundled locale files, so more languages can be added without a rebuild — want to help translate? Visit
-  [bykh.org](https://bykh.org).
+- **Languages — English &amp; Khmer (ខ្មែរ, beta)** (⋮ → *Language*, or right on the **first-run welcome** screen) —
+  Wyrm's interface can switch between **English** and **Khmer**. Pick a language from the menu — or straight away when
+  you first open Wyrm; it **applies live** (the menu rebuilds and the page re-renders on the spot — no restart).
+  Khmer is in **beta**, so wording is still being refined. Translations load from bundled locale files, so more
+  languages can be added without a rebuild — want to help translate? Visit [bykh.org](https://bykh.org).
 - **Latest cybersecurity news** on the start page (The Hacker News, BleepingComputer, Krebs, SecurityWeek,
   Dark Reading, The Record), refreshed every 30 minutes while online.
 - **Red team / Blue team modes** — swap an offensive (red) vs defensive (blue) accent and start-page emphasis.

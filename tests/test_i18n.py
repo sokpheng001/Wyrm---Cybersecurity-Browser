@@ -80,6 +80,18 @@ def test_language_name_endonym():
     assert i18n.language_name("en") == "English"
 
 
+def test_khmer_is_beta_english_is_not():
+    assert i18n.is_beta("km") is True
+    assert i18n.is_beta("en") is False
+    assert i18n.is_beta("zz") is False
+
+
+def test_display_name_marks_beta():
+    assert i18n.display_name("km") == "ខ្មែរ (beta)"
+    assert i18n.display_name("en") == "English"
+    assert "(beta)" not in i18n.display_name("en")
+
+
 if __name__ == "__main__":
     import subprocess
     import sys

@@ -125,9 +125,10 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
 - 🧪 **Localization — English & Khmer (ខ្មែរ)** — _started 2026-12-29._ A dependency-free translation layer
   (`wyrm/i18n.py`): English in-code, other locales lazy-loaded from bundled `wyrm/locales/<code>.json`, with
   English→key fallback so a missing string never crashes the UI. First version ships **English + Khmer**, switchable
-  from ⋮ → _Language_ **or right on the first-run welcome screen** (internal pages re-render on the spot; restart
-  applies it everywhere). The ⋮ menu, the welcome page and the Editions page are wired through `t()`. Tests
-  (`test_i18n.py`, 10/10). More languages drop in as reviewed JSON files.
+  from ⋮ → _Language_ **or right on the first-run welcome screen**, and **applies live** — the ⋮ menu rebuilds and
+  the page re-renders on the spot, no restart. Khmer ships as **beta** (wording still being refined). The menu, the
+  welcome page and the Editions page are wired through `t()`. Tests (`test_i18n.py`, 12/12). More languages drop in
+  as reviewed JSON files.
 - ⏳ **Full UI localization** — extend `t()` coverage to every panel, dialog and built-in guide, and add more
   reviewed languages (Korean, Chinese, Japanese, Spanish, French are registered).
 
