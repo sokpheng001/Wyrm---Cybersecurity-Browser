@@ -158,6 +158,12 @@ start-up stub resembles a self-extractor — so Windows SmartScreen or some AV e
 as "unknown publisher" or a false positive. It is **not** infected. To run it: **More info → Run anyway**
 (Windows) or follow the macOS step 3 under **Install** above. You can verify any download on [VirusTotal](https://www.virustotal.com).
 
+**In-app updates** keep the noise down the right way: the installer is cached in a dedicated per-user folder
+(not the system temp directory, a common AV trigger) and its Windows mark-of-the-web is cleared **only after**
+the download's SHA-256 matches the release's published checksum — integrity-gated, never a blind bypass. The
+durable fix is Authenticode code-signing, which is scaffolded in the updater (`REQUIRE_SIGNATURE`) for when a
+certificate is in place.
+
 ## Build from source
 
 New contributor? Start with **[CONTRIBUTING.md](CONTRIBUTING.md)** — dev setup, running the tests, project

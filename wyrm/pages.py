@@ -1869,7 +1869,10 @@ out, a blue
 your tabs reopen after an update restart. If a check can't reach the update server (no connection, or too many
 checks from your network), Wyrm says so plainly and simply tries again later. Every download is checked
 against its published checksum; if a newer build comes out while you're updating, Wyrm fetches that one
-instead.</li>
+instead. Downloads <b>resume</b> after an interruption and an already-verified installer is <b>reused</b>, so
+updates are quick even on flaky networks. On Windows the installer is kept in a dedicated per-user folder (not the
+temp directory) and only unblocked after it verifies — this reduces spurious <b>Defender / SmartScreen</b> warnings
+during an update.</li>
 <li><b>Update reminder</b>: if an update has waited 2 days, Wyrm asks once — <i>Install and Relaunch</i>,
 <i>Install on Quit</i> or <i>Don't Install</i> (it asks again in 2 days).</li>
 <li><b>What's new</b> appears once after each update and lists only what changed in that update. Reopen it from

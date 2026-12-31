@@ -6,6 +6,12 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **Faster, quieter Windows updates.** Update downloads now <b>resume</b> after an interruption instead of starting
+  over, reuse an already-verified installer rather than fetching it twice, and keep one connection — so updates are
+  quicker and lighter on flaky networks. On Windows the installer is cached in a <b>dedicated per-user folder</b>
+  (not the system temp directory) and its <b>mark-of-the-web is cleared only after</b> the SHA-256 and signature
+  checks pass — both cut down the false <b>Defender / SmartScreen</b> warnings that can interrupt a silent update.
+  The durable fix, Authenticode code-signing, is scaffolded for when a certificate is in place.
 - **Wyrm now speaks <b>Khmer (ខ្មែរ, beta)</b> as well as English.** Pick your language right on the first-run
   welcome screen or anytime from <b>⋮ → Language</b> — it <b>applies live</b> (the menu rebuilds and the page
   re-renders on the spot, no restart). Khmer is in beta while the wording is refined. Translations load from bundled

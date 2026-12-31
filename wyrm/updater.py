@@ -438,19 +438,91 @@ def _expected_sha256(asset: dict, notes: str) -> str | None:
     return None
 
 
-def verify_sha256(path: Path, expected: str | None) -> None:
-    """Raise (and delete the file) if a downloaded update has no checksum, or doesn't match it (SEC-9: no silent
-    fallback — an update we can't integrity-check is refused rather than installed)."""
-    if not expected:
-        _reject(path, "This update has no published checksum, so it couldn't be verified; it was not installed.")
+def _sha256_file(path: Path) -> str:
     import hashlib
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
-    if h.hexdigest() != expected:
+    return h.hexdigest()
+
+
+def sha256_matches(path: Path, expected: str | None) -> bool:
+    """True when `path` exists and its SHA-256 equals `expected`. Non-destructive (unlike verify_sha256, which
+    deletes a mismatch): used to reuse an already-downloaded, verified installer instead of fetching it again."""
+    try:
+        return bool(expected) and Path(path).is_file() and _sha256_file(path) == expected
+    except OSError:
+        return False
+
+
+def verify_sha256(path: Path, expected: str | None) -> None:
+    """Raise (and delete the file) if a downloaded update has no checksum, or doesn't match it (SEC-9: no silent
+    fallback — an update we can't integrity-check is refused rather than installed)."""
+    if not expected:
+        _reject(path, "This update has no published checksum, so it couldn't be verified; it was not installed.")
+    if _sha256_file(path) != expected:
         _reject(path, "The downloaded update is damaged or was altered (checksum mismatch); it was not installed.",
                 ChecksumMismatch)
+
+
+def update_cache_dir() -> Path:
+    """A dedicated per-user folder for downloaded installers — deliberately NOT the system temp dir. Running an
+    installer straight out of %TEMP% is a pattern Windows Defender/SmartScreen heuristically treats as suspicious,
+    so a stable per-user app location (the same choice Chrome, Brave and VS Code make) avoids that false positive —
+    and, because it persists, lets a verified download be reused instead of fetched again. Falls back to the system
+    temp dir if the folder can't be created."""
+    import os
+    import tempfile
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+    elif sys.platform == "darwin":
+        base = str(Path.home() / "Library" / "Caches")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    try:
+        d = Path(base) / "Wyrm" / "Updates"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+    except OSError:
+        return Path(tempfile.gettempdir())
+
+
+_INSTALLER_SUFFIXES = (".exe", ".dmg", ".pkg", ".appimage", ".deb", ".bin", ".part")
+
+
+def prune_update_cache(directory: Path, keep: str = "") -> None:
+    """Delete stale installers/partials left in the update cache, keeping only the file named `keep` (the one about
+    to be used). Keeps the cache from growing a copy per build. Best-effort — a locked or vanished file is skipped."""
+    try:
+        entries = list(Path(directory).iterdir())
+    except OSError:
+        return
+    for p in entries:
+        try:
+            if p.name == keep or not p.is_file():
+                continue
+            if p.suffix.lower() in _INSTALLER_SUFFIXES or p.name.lower().endswith((".tar.gz", ".tar.xz")):
+                p.unlink()
+        except OSError:
+            pass
+
+
+def clear_mark_of_the_web(path: Path) -> None:
+    """Remove the 'mark of the web' (the Zone.Identifier alternate data stream) from a downloaded installer — only
+    ever AFTER its SHA-256 has matched the release's published checksum (and the Authenticode check has run). The
+    mark makes SmartScreen hard-block an 'unrecognized' app, which, mid silent-update, stalls or fails the install.
+    Clearing it is exactly the manual 'Unblock' a user does in the file's Properties — performed here only once the
+    download is cryptographically confirmed to be the exact published installer, so it is integrity-gated unblocking,
+    not a security bypass. No-op off Windows and when there is no such stream. The durable fix is Authenticode
+    signing (REQUIRE_SIGNATURE), which earns SmartScreen reputation outright."""
+    if sys.platform != "win32":
+        return
+    import os
+    try:
+        os.remove(f"{path}:Zone.Identifier")   # deleting the ADS clears the mark
+    except OSError:
+        pass   # no mark present (or not an NTFS volume): nothing to clear
 
 
 # SEC-9: Authenticode authenticity. Once the installer is code-signed, set REQUIRE_SIGNATURE=True so an unsigned
@@ -497,21 +569,43 @@ def verify_authenticode(path: Path) -> None:
     # unsigned permitted for now — integrity is still enforced by the mandatory checksum above
 
 
-def download(url: str, dest: Path, proxies=None, verify=True, progress=None) -> Path:
+def download(url: str, dest: Path, proxies=None, verify=True, progress=None, resume: bool = True) -> Path:
+    """Stream a release asset to `dest` (GitHub host enforced). Writes into a `.part` file and only renames it into
+    place when the transfer completes, so a truncated file is never mistaken for a finished download; reuses one
+    keep-alive connection; and, when a `.part` from an interrupted attempt is present, resumes it with an HTTP Range
+    request instead of starting over. The SHA-256 check in download_verified() still validates the final bytes, so a
+    resumed-but-corrupt partial is caught and refused."""
     from urllib.parse import urlparse
     if urlparse(url).hostname not in _ALLOWED_HOSTS:
         raise ValueError("Refusing to download an update from a non-GitHub host.")
-    with requests.get(url, headers={"User-Agent": UA}, timeout=120, stream=True,
-                      proxies=proxies, verify=verify) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0)) or 1
-        got = 0
-        with open(dest, "wb") as fh:
-            for chunk in r.iter_content(256 * 1024):
-                fh.write(chunk)
-                got += len(chunk)
+    part = dest.with_name(dest.name + ".part")
+    headers = {"User-Agent": UA}
+    try:
+        have = part.stat().st_size if (resume and part.exists()) else 0
+    except OSError:
+        have = 0
+    if have:
+        headers["Range"] = f"bytes={have}-"
+    with requests.Session() as s:
+        with s.get(url, headers=headers, timeout=120, stream=True, proxies=proxies, verify=verify) as r:
+            if have and r.status_code == 200:          # server ignored Range → it is sending the whole file again
+                have = 0
+            elif have and r.status_code == 416:        # the partial is already the whole file
+                part.replace(dest)
                 if progress:
-                    progress(int(got * 100 / total), got, total)
+                    size = dest.stat().st_size
+                    progress(100, size, size)
+                return dest
+            r.raise_for_status()
+            total = (int(r.headers.get("content-length", 0)) + have) or 1
+            got = have
+            with open(part, "ab" if have else "wb") as fh:
+                for chunk in r.iter_content(1024 * 1024):
+                    fh.write(chunk)
+                    got += len(chunk)
+                    if progress:
+                        progress(min(int(got * 100 / total), 100), got, total)
+    part.replace(dest)   # atomic on the same volume: a complete file appears only now
     return dest
 
 
@@ -536,6 +630,11 @@ def download_verified(info: dict, dest: Path, proxies=None, verify=True, progres
         return new if new.get("asset_url") and new.get("asset_sha256") else cur
 
     info = fresh(info)
+    if sha256_matches(dest, info.get("asset_sha256")):
+        if progress:
+            size = dest.stat().st_size
+            progress(100, size, size)
+        return info   # a previous attempt already downloaded and verified this exact installer — reuse it, no re-fetch
     for attempt in (1, 2):
         download(info["asset_url"], dest, proxies, verify, progress=progress)
         try:

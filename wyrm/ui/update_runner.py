@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QStandardPaths, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 
@@ -29,8 +29,13 @@ class Updater(QObject):
         url = self.info.get("asset_url")
         if not url:
             return False
-        tmp = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.TempLocation))
-        dest = tmp / (self.info.get("asset_name") or "wyrm-update.bin")
+        # Download into a dedicated per-user app folder, NOT the system temp dir: running an installer out of
+        # %TEMP% is a pattern Windows Defender/SmartScreen flags, and a stable folder lets a verified download be
+        # reused on retry instead of re-fetched. Prune older builds' installers so the cache can't grow unbounded.
+        cache = updater.update_cache_dir()
+        name = self.info.get("asset_name") or "wyrm-update.bin"
+        updater.prune_update_cache(cache, keep=name)
+        dest = cache / name
         px, verify = self.win.proxies(), self.win.verify_tls()
 
         from .. import __build__, __version__
@@ -42,6 +47,9 @@ class Updater(QObject):
                                       progress=lambda pct, *_: self.progress.emit(pct),
                                       refresh=lambda: updater.check(__version__, px, verify, __build__))
             updater.verify_authenticode(dest)                           # reject a tampered/forged signature (SEC-9)
+            # Integrity-gated unblock: only now that the checksum AND signature checks have passed do we strip the
+            # Windows mark-of-the-web, so SmartScreen won't hard-block our own verified installer mid silent-update.
+            updater.clear_mark_of_the_web(dest)
             return str(dest)
         self.win.runner.run(work, lambda ok, res: self.finished.emit(bool(ok), str(res)))
         return True
