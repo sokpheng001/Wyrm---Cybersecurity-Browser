@@ -153,6 +153,27 @@ def test_download_rejects_non_github_host(tmp_path):
         updater.download("https://evil.example/a.exe", tmp_path / "a.exe")
 
 
+# ---- asset-name hardening: a crafted release name can't steer the writer out of its cache ---------------------
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Wyrm-Setup-0.6.15.exe", "Wyrm-Setup-0.6.15.exe"),
+    ("../../evil.exe", "evil.exe"),                       # no parent-dir traversal
+    (r"..\..\windows\system32\evil.exe", "evil.exe"),    # backslash traversal too
+    ("/etc/cron.d/x", "x"),                               # absolute path stripped to basename
+    ("Wyrm.exe:Zone.Identifier", "Wyrm.exe"),            # NTFS alternate-data-stream suffix dropped
+    ("C:evil.exe", "C"),                                  # truncated at the colon — drive-relative path defused
+    ("weird name!$.exe", "weird_name__.exe"),            # conservative allowlist
+    ("", "wyrm-update.bin"),                              # empty → default
+    (None, "wyrm-update.bin"),                            # missing → default
+    ("..", "wyrm-update.bin"),                            # bare dotted name → default
+])
+def test_safe_asset_name_blocks_traversal_and_ads(raw, expected):
+    out = updater.safe_asset_name(raw)
+    assert out == expected
+    assert "/" not in out and "\\" not in out and ":" not in out
+    assert out not in ("", ".", "..")
+
+
 # ---- mark-of-the-web: integrity-gated, Windows-only ----------------------------------------------------------
 
 def test_clear_motw_is_noop_off_windows(monkeypatch, tmp_path):

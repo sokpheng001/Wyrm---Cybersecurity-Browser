@@ -488,6 +488,17 @@ def update_cache_dir() -> Path:
         return Path(tempfile.gettempdir())
 
 
+def safe_asset_name(name: str, default: str = "wyrm-update.bin") -> str:
+    """A release asset name reduced to a safe local filename before it is joined to the update cache folder:
+    basename only (no `..`/path traversal), no NTFS alternate-data-stream ':' or drive-letter trick, and a
+    conservative character allowlist. Defence-in-depth — the release is ours and GitHub-hosted, but the updater
+    writes and later executes this file, so a crafted asset name must never steer it outside its own cache dir."""
+    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]   # strip any directory part (both separators)
+    base = base.split(":", 1)[0].strip()                        # drop an ADS suffix / "C:" drive trick
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base).lstrip(".")    # allowlist; never a dotfile or bare ".."
+    return base or default
+
+
 _INSTALLER_SUFFIXES = (".exe", ".dmg", ".pkg", ".appimage", ".deb", ".bin", ".part")
 
 

@@ -33,7 +33,7 @@ class Updater(QObject):
         # %TEMP% is a pattern Windows Defender/SmartScreen flags, and a stable folder lets a verified download be
         # reused on retry instead of re-fetched. Prune older builds' installers so the cache can't grow unbounded.
         cache = updater.update_cache_dir()
-        name = self.info.get("asset_name") or "wyrm-update.bin"
+        name = updater.safe_asset_name(self.info.get("asset_name"))   # never trust the release name into a path
         updater.prune_update_cache(cache, keep=name)
         dest = cache / name
         px, verify = self.win.proxies(), self.win.verify_tls()
