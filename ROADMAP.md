@@ -106,6 +106,16 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   confirmed open redirect, with an OAuth/phishing/SSRF chaining note. Read-only (never follows the redirect).
   Backend `wyrm/security/openredirect.py` (`payloads`/`destination_host`/`classify`/`body_redirect_targets`/
   `find_sink`/`chaining_note`/`verdict` + tests, 11/11), UI in `panels/tools.py`.
+- 🧪 **CSRF confirmation → one-click PoC** (Tools → CSRF) — _started 2026-12-31_. Promotes a _suspected_ cross-site
+  request forgery (the analyzer's "POST form without a CSRF token") to a reproducible PoC. You paste the captured
+  state-changing request; Wyrm weighs every defense that would stop a cross-origin forgery — an anti-CSRF token
+  field, a guard header a plain form can't set (`X-Requested-With`/`X-CSRF-Token`/`Authorization`), a content-type
+  no HTML form can produce (JSON), a `SameSite` session cookie — and, when nothing blocks it, builds the exact
+  attacker page: an auto-submitting HTML form (form-producible bodies) or a credentialed `fetch` (JSON /
+  PUT/PATCH/DELETE). Copy / save / **Add to findings** with the PoC as evidence. Pure static — **nothing is sent**
+  from the tool. Backend `wyrm/security/csrf.py` (`is_state_changing`/`body_kind`/`form_producible`/`parse_params`/
+  `find_token_params`/`required_guard_headers`/`samesite_blocks`/`assess`/`verdict`/`build_form_poc`/
+  `build_fetch_poc`/`build_poc` + tests, 15/15), UI in `panels/tools.py`.
 - 🧪 **Known-CVE → exploit matching** (Tools → CVE Exploits) — _started 2026-12-25_. Pins the *concrete* public
   exploits for a CVE on top of the existing KEV/EPSS/CVSS ranking (`secsearch`): vetted Exploit-DB references
   first, then the most-starred GitHub PoCs (nomi-sec PoC-in-GitHub), with an exploit-maturity label

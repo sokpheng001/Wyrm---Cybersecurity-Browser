@@ -55,6 +55,11 @@ most important points first. Each build of a version adds an "Also in this build
   - <b>Open Redirect</b> — confirm an unvalidated redirect with canary-carrying bypass payloads
     (<code>//canary</code>, <code>/\canary</code>, <code>https:/canary</code>, <code>target@canary</code>…),
     resolving the destination the browser's way across Location/Refresh headers and meta/JS body sinks.
+  - <b>CSRF</b> — turn a <i>suspected</i> cross-site request forgery into a reproducible one-click PoC: paste the
+    captured state-changing request, Wyrm weighs the defenses that would block a forgery (anti-CSRF token, a guard
+    header a form can't set, a JSON content-type no form can produce, a <code>SameSite</code> cookie), and when
+    nothing blocks it builds the attacker page — an auto-submitting HTML form or a credentialed fetch — to copy,
+    save, or file as a finding. Nothing is sent from the tool.
   - <b>CVE Exploits</b> — rank a CVE by KEV/EPSS/CVSS and pin the concrete public exploits (Exploit-DB refs and
     top GitHub PoCs) with a maturity label; lookup only, never runs them.
   - <b>Password Spray</b> — lockout-aware credential spraying: one password across every account per round,

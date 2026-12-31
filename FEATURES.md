@@ -338,6 +338,14 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   across the **Location**/**Refresh** header or a `<meta refresh>` / JavaScript `location` body sink is a confirmed
   open redirect; it also calls out the escalation (OAuth/SSO token theft on a `redirect_uri`, phishing, SSRF).
   Read-only (it never follows the redirect); scope-gated, in-scope targets only.
+- **CSRF** — turn a *suspected* **cross-site request forgery** into a **reproducible one-click PoC**. Paste the
+  captured state-changing request and Wyrm weighs every defense that would stop a cross-origin forgery — an
+  anti-CSRF **token** field, a **guard header** a plain form can't set (`X-Requested-With`, `X-CSRF-Token`,
+  `Authorization`), a **content-type** no HTML form can produce (JSON), and a `SameSite` session cookie — and
+  reports honestly whether the request is forgeable. When nothing blocks it, Wyrm builds the exact attacker page:
+  an **auto-submitting HTML form** for form-producible bodies, or a credentialed **`fetch`** for JSON /
+  `PUT`/`PATCH`/`DELETE`. Copy it, save it as an `.html`, or file it as a finding with the PoC as evidence.
+  Nothing is sent from the tool — it only reasons about the pasted request and generates the page.
 - **CVE Exploits** — enter a CVE and Wyrm ranks it by real-world risk (**CISA KEV** → **EPSS** → CVSS) and **pins
   the concrete public exploits**: vetted **Exploit-DB** references first, then the most-starred **GitHub PoC**
   repos, each with an exploit-**maturity** label (weaponized / public-exploit / poc / none). Public-catalogue

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, Q
 # split_request / compose_request are shared (also used by Intruder and the Proxy intercept editor).
 from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, compose_request, mono, split_request
 from ..security import apiauthz, graphql as gql, reqexport, tools
-from ..security import apispec, bola, cachedeception, cachepoison, cors, deser, desync, exploit, exploitmatch
+from ..security import apispec, bola, cachedeception, cachepoison, cors, csrf, deser, desync, exploit, exploitmatch
 from ..security import filechain, hostheader, openredirect, secsearch, smuggle, spray, ssti
 from ..widgets import SkeletonOverlay, WrapRow
 
@@ -64,6 +64,7 @@ class ToolsTab(QWidget):
                               ("CORS", self._cors),
                               ("Deserialize", self._deser), ("File → RCE", self._filechain),
                               ("SSTI", self._ssti), ("Open Redirect", self._openredir),
+                              ("CSRF", self._csrf),
                               ("CVE Exploits", self._cveexp), ("Password Spray", self._spray),
                               ("Match & Replace", self._rewrite),
                               ("Exploit", self._exploit), ("AI Triage", self._triage)):
@@ -2650,6 +2651,193 @@ class ToolsTab(QWidget):
         table.append("</table>")
         parts.append("".join(table))
         self.orr_out.setHtml("".join(parts))
+
+    # ---------------------------------------------------------------- CSRF confirmation → PoC
+    _CSRF_COLOURS = {"high": "#da1e28", "medium": "#ff832b", "low": "#f1c21b", "info": "#8d8d8d"}
+
+    def _csrf(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        info = QLabel(
+            "<b>CSRF confirmation.</b> Turn a <i>suspected</i> cross-site request forgery into a reproducible "
+            "one-click PoC. Paste the captured state-changing request; Wyrm weighs every defense that would stop "
+            "a cross-origin forgery (anti-CSRF token, a guard header a form can't set, a content-type no form can "
+            "produce, a <code>SameSite</code> cookie) and — when nothing blocks it — builds the exact attacker "
+            "page: an <b>auto-submitting HTML form</b>, or a credentialed <code>fetch</code> for JSON endpoints. "
+            "Open it while logged in to the target to fire the action. Nothing is sent from here.")
+        info.setWordWrap(True)
+        info.setObjectName("Muted")
+        v.addWidget(info)
+
+        mrow = QHBoxLayout()
+        mrow.addWidget(QLabel("Method"))
+        self.cf_method = QComboBox()
+        self.cf_method.addItems(["POST", "PUT", "PATCH", "DELETE", "GET"])
+        self.cf_method.setFixedWidth(90)
+        mrow.addWidget(self.cf_method)
+        mrow.addWidget(QLabel("Target"))
+        self.cf_url = mono(QLineEdit())
+        self.cf_url.setPlaceholderText("https://app.target/account/transfer")
+        mrow.addWidget(self.cf_url, 1)
+        v.addLayout(mrow)
+
+        crow = QHBoxLayout()
+        crow.addWidget(QLabel("Content-Type"))
+        self.cf_ct = QComboBox()
+        self.cf_ct.setEditable(True)
+        self.cf_ct.addItems(["application/x-www-form-urlencoded", "application/json",
+                             "multipart/form-data", "text/plain"])
+        self.cf_ct.setMinimumWidth(240)
+        crow.addWidget(self.cf_ct)
+        crow.addWidget(QLabel("Session cookie"))
+        self.cf_samesite = QComboBox()
+        self.cf_samesite.addItems(["SameSite: unknown", "SameSite: None", "SameSite: Lax", "SameSite: Strict"])
+        self.cf_samesite.setToolTip("The target session cookie's SameSite attribute, if you know it "
+                                    "(Lax/Strict blocks a classic cross-site forgery)")
+        crow.addWidget(self.cf_samesite)
+        crow.addStretch(1)
+        v.addLayout(crow)
+
+        v.addWidget(QLabel("Request body"))
+        self.cf_body = mono(QPlainTextEdit())
+        self.cf_body.setPlaceholderText("amount=1000&to=attacker   —or—   {\"amount\": 1000, \"to\": \"attacker\"}")
+        self.cf_body.setFixedHeight(70)
+        v.addWidget(self.cf_body)
+
+        v.addWidget(QLabel("Request headers (optional — paste to detect a guard header the forgery can't set)"))
+        self.cf_headers = mono(QPlainTextEdit())
+        self.cf_headers.setPlaceholderText("X-Requested-With: XMLHttpRequest\nX-CSRF-Token: …")
+        self.cf_headers.setFixedHeight(50)
+        v.addWidget(self.cf_headers)
+
+        brow = QHBoxLayout()
+        b = QPushButton("Assess && build PoC")
+        b.setObjectName("Primary")
+        b.setToolTip("Weigh the CSRF defenses and generate the attacker page")
+        b.clicked.connect(self._csrf_run)
+        brow.addWidget(b)
+        self.cf_copy = QPushButton("Copy PoC")
+        self.cf_copy.setToolTip("Copy the generated PoC HTML to the clipboard")
+        self.cf_copy.clicked.connect(self._csrf_copy)
+        self.cf_copy.setEnabled(False)
+        brow.addWidget(self.cf_copy)
+        self.cf_save = QPushButton("Save PoC…")
+        self.cf_save.setToolTip("Save the generated PoC as an .html file")
+        self.cf_save.clicked.connect(self._csrf_save)
+        self.cf_save.setEnabled(False)
+        brow.addWidget(self.cf_save)
+        self.cf_add = QPushButton("Add to findings")
+        self.cf_add.setToolTip("Save a forgeable CSRF as a report finding, with the PoC as evidence")
+        self.cf_add.clicked.connect(self._csrf_add_finding)
+        self.cf_add.setEnabled(False)
+        brow.addWidget(self.cf_add)
+        brow.addStretch(1)
+        v.addLayout(brow)
+
+        self.cf_out = QTextBrowser()
+        self.cf_out.setOpenLinks(False)
+        v.addWidget(self.cf_out, 1)
+
+        v.addWidget(QLabel("Proof-of-concept page"))
+        self.cf_poc = mono(QPlainTextEdit())
+        self.cf_poc.setReadOnly(True)
+        self.cf_poc.setFixedHeight(150)
+        self.cf_poc.setPlaceholderText("The generated CSRF PoC HTML appears here.")
+        v.addWidget(self.cf_poc)
+        self._cf_poc_html = ""
+        self._cf_finding = None
+        return w
+
+    def _csrf_request(self) -> dict:
+        samesite_map = {0: "", 1: "None", 2: "Lax", 3: "Strict"}
+        headers = {}
+        for line in self.cf_headers.toPlainText().splitlines():
+            if ":" in line:
+                k, _s, val = line.partition(":")
+                if k.strip():
+                    headers[k.strip()] = val.strip()
+        return {
+            "method": self.cf_method.currentText(),
+            "url": self.cf_url.text().strip(),
+            "content_type": self.cf_ct.currentText().strip(),
+            "body": self.cf_body.toPlainText(),
+            "headers": headers,
+            "samesite": samesite_map.get(self.cf_samesite.currentIndex(), ""),
+        }
+
+    def _csrf_run(self):
+        req = self._csrf_request()
+        if not req["url"]:
+            self.win.toast("Enter the target URL first.", 3000)
+            return
+        if "://" not in req["url"]:
+            req["url"] = "https://" + req["url"]
+            self.cf_url.setText(req["url"])
+
+        v = csrf.verdict(req)
+        a = v["assessment"]
+        colour = self._CSRF_COLOURS.get(v["severity"], "#8d8d8d")
+        mark = "⚠" if v["forgeable"] else "✓"
+        parts = [f"<p style='color:{colour}'><b>{mark} {escape(v['label'])}</b> "
+                 f"<span style='color:#8d8d8d'>({escape(v['severity'])})</span></p>",
+                 f"<p style='color:#8d8d8d'>{escape(v['reason'])}</p>"]
+        if a["weaknesses"]:
+            parts.append("<p style='color:#8d8d8d'><b>Why it's forgeable</b></p><ul style='color:#8d8d8d'>")
+            parts += [f"<li>{escape(x)}</li>" for x in a["weaknesses"]]
+            parts.append("</ul>")
+        if a["protections"]:
+            parts.append("<p style='color:#8d8d8d'><b>Defenses present</b></p><ul style='color:#24a148'>")
+            parts += [f"<li>{escape(x)}</li>" for x in a["protections"]]
+            parts.append("</ul>")
+        self.cf_out.setHtml("".join(parts))
+
+        poc = csrf.build_poc(req)
+        self._cf_poc_html = poc["html"]
+        self.cf_poc.setPlainText(poc["html"])
+        self.cf_copy.setEnabled(True)
+        self.cf_save.setEnabled(True)
+
+        tech = "an auto-submitting HTML form" if poc["technique"] == "html-form" else "a credentialed fetch"
+        if v["forgeable"]:
+            self._cf_finding = {
+                "title": f"CSRF: {req['method']} {urlparse(req['url']).path or '/'} forgeable cross-site",
+                "severity": "high" if v["severity"] == "high" else "medium",
+                "url": req["url"],
+                "description": v["reason"] + f" PoC technique: {tech}.",
+                "evidence": poc["html"],
+            }
+            self.cf_add.setEnabled(True)
+        else:
+            self._cf_finding = None
+            self.cf_add.setEnabled(False)
+
+    def _csrf_copy(self):
+        if not self._cf_poc_html:
+            return
+        QGuiApplication.clipboard().setText(self._cf_poc_html)
+        self.win.toast("PoC HTML copied to the clipboard.", 2500)
+
+    def _csrf_save(self):
+        if not self._cf_poc_html:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save CSRF PoC", "csrf-poc.html",
+                                              "HTML files (*.html);;All files (*)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(self._cf_poc_html)
+        except OSError as e:
+            self.win.toast(f"Could not save: {e}", 4000)
+            return
+        self.win.toast("PoC saved.", 2500)
+
+    def _csrf_add_finding(self):
+        f = getattr(self, "_cf_finding", None)
+        if not f:
+            return
+        self.win.add_finding_dialog(title=f["title"], severity=f["severity"], url=f["url"],
+                                    description=f["description"], evidence=f["evidence"])
 
     # ---------------------------------------------------------------- File read/write → RCE chaining
     def _filechain(self):

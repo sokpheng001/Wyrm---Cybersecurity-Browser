@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CSRF, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -917,6 +917,43 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The test only issues GETs "
                   "with a canary redirect target and reads where the response points — it never follows the redirect "
                   "or sends a victim anywhere. Unauthorized testing is a crime.",
+    },
+    "CSRF": {
+        "slug": "csrf",
+        "parent": "Tools",
+        "summary": "Turn a <b>suspected</b> cross-site request forgery into a <b>reproducible one-click PoC</b>. "
+                   "Paste the captured state-changing request and Wyrm <b>weighs every defense</b> that would stop "
+                   "a cross-origin forgery — an anti-CSRF <b>token</b> field, a <b>guard header</b> a plain form "
+                   "can't set (<code>X-Requested-With</code>, <code>X-CSRF-Token</code>, <code>Authorization</code>), "
+                   "a <b>content-type</b> no HTML form can produce (JSON), and a <code>SameSite</code> session "
+                   "cookie — and reports honestly whether the request is forgeable. When nothing blocks it, Wyrm "
+                   "builds the exact attacker page: an <b>auto-submitting HTML form</b> for form-producible bodies, "
+                   "or a credentialed <code>fetch</code> for JSON / <code>PUT</code>/<code>PATCH</code>/"
+                   "<code>DELETE</code>. Open the PoC while logged in to the target and the action fires.",
+        "needs": "A captured state-changing request: its method, URL, content-type and body. Optionally the "
+                 "request headers (to spot a guard header) and the session cookie's <code>SameSite</code> attribute.",
+        "steps": [
+            "Open <b>Tools</b> → <b>CSRF</b>. Choose the <b>Method</b> and enter the <b>Target</b> URL.",
+            "Set the <b>Content-Type</b> and paste the <b>Request body</b> (urlencoded <code>a=1&amp;b=2</code> or a "
+            "JSON object).",
+            "Optionally paste the <b>Request headers</b> and pick the session cookie's <b>SameSite</b> value so "
+            "Wyrm can account for those defenses.",
+            "Click <b>Assess &amp; build PoC</b>. Read the verdict — <i>forgeable</i> lists why; a protected "
+            "request lists the defense that stops it. The <b>Proof-of-concept page</b> fills with the attacker HTML.",
+            "Use <b>Copy PoC</b> / <b>Save PoC…</b> to take the page away, or <b>Add to findings</b> to file it with "
+            "the PoC as evidence.",
+        ],
+        "tips": [
+            "A JSON endpoint is only <i>conditionally</i> forgeable — the credentialed-fetch PoC fires only if the "
+            "target's CORS policy allows your origin. If the same route also accepts urlencoded, switch the "
+            "content-type and retry for a CORS-independent form PoC.",
+            "A <code>SameSite=Lax</code> or <code>Strict</code> cookie defeats a classic cross-site forgery — "
+            "set it so Wyrm doesn't over-claim. A reflected token field is reported as protected unless you can "
+            "show the server doesn't validate it.",
+        ],
+        "safety": "Wyrm sends <b>nothing</b> from this tool — it only reasons about the request you paste and "
+                  "generates a PoC page. Open that PoC only against a target you're authorized to test; it fires a "
+                  "real state-changing action with the victim's session. Unauthorized testing is a crime.",
     },
     "CVE Exploits": {
         "slug": "cve-exploits",
