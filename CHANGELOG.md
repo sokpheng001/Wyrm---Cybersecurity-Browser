@@ -6,6 +6,8 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **Removed the festive app-icon badge.** The taskbar/window icon no longer overlays a holiday emoji during
+  festivals — Wyrm keeps its own clean icon year-round. (Removes the ⋮ → Theme → "Festive app icon" toggle.)
 - **Faster, quieter Windows updates.** Update downloads now <b>resume</b> after an interruption instead of starting
   over, reuse an already-verified installer rather than fetching it twice, and keep one connection — so updates are
   quicker and lighter on flaky networks. On Windows the installer is cached in a <b>dedicated per-user folder</b>
