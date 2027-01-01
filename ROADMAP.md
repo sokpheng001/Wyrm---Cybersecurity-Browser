@@ -98,6 +98,15 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   Freemarker/Velocity/Smarty/Mako/ERB/EJS/Thymeleaf/Razor) whose only action is an OOB callback. Backend
   `wyrm/security/ssti.py` (`arithmetic_probes`/`evaluated`/`candidate_engines`/`narrowing_probe`/`identify_engine`/
   `rce_payloads`/`oob_command`/`verdict_eval`/`verdict_rce` + tests, 12/12), UI in `panels/tools.py`.
+- 🧪 **NoSQL-injection confirmation → auth bypass / blind extraction** (Tools → NoSQL) — _started 2027-01-01_.
+  Promotes a _suspected_ MongoDB-style injection to a confirmed one, non-destructively. Paste the captured JSON
+  body; **Test operators** swaps a string field for a query operator object (`$ne`/`$gt`/`$regex`/`$nin`) and
+  compares to the original (changed result = injectable); **Auth bypass** builds the canonical no-password login
+  bodies (and both-fields-as-operators to log in as the first user); **Extract field** recovers a hidden value
+  char-by-char with anchored `$regex` probes (boolean oracle via success marker or status/length differential).
+  Backend `wyrm/security/nosql.py` (`is_json`/`parse_fields`/`set_field`/`operator_payloads`/`string_payloads`/
+  `authbypass_bodies`/`charset`/`prefix_pattern`/`exact_pattern`/`regex_body`/`extraction_step`/`is_true`/
+  `verdict_operator`/`verdict_bypass` + tests, 13/13), UI in `panels/tools.py`.
 - 🧪 **XXE confirmation → file read / OOB proof** (Tools → XXE) — _started 2027-01-01_. Promotes a _suspected_
   XML external-entity bug to a confirmed one, non-destructively. Paste the captured XML body; Wyrm grafts a
   `<!DOCTYPE>` external entity and references it in the first text node. **Confirm blind (OOB)** points the entity

@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, CORS, Deserialize, File → RCE, SSTI, XXE, Open Redirect, CSRF, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, SSTI, XXE, NoSQL, Open Redirect, CSRF, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -915,6 +915,43 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The blind proof's entity "
                   "only fetches your OOB listener (one HTTP GET); the file read returns a file's contents to you and "
                   "changes nothing on the target. Unauthorized testing is a crime.",
+    },
+    "NoSQL": {
+        "slug": "nosql",
+        "parent": "Tools",
+        "summary": "Promote a <b>suspected</b> NoSQL (MongoDB-style) injection to a <b>confirmed</b> one, "
+                   "non-destructively. Paste the captured JSON body; Wyrm swaps a string field for a query "
+                   "<b>operator object</b> (<code>{\"$ne\":null}</code>, <code>{\"$gt\":\"\"}</code>, "
+                   "<code>{\"$regex\":\".*\"}</code>) and compares the response to the original — a changed result "
+                   "means the value reaches the query as <i>structure</i>, not data. <b>Auth bypass</b> builds the "
+                   "canonical no-password login bodies (password <code>$ne null</code> / <code>$gt \"\"</code> / "
+                   "<code>$regex</code> wildcard, and both-fields-as-operators to log in as the first user). "
+                   "<b>Extract field</b> recovers a hidden value character by character with anchored "
+                   "<code>$regex</code> probes — <code>{\"$regex\":\"^a\"}</code> succeeds iff the secret starts "
+                   "with <code>a</code> — the same boolean oracle as blind SQLi.",
+        "needs": "A target URL <b>in the engagement scope</b> and a captured JSON request body. A "
+                 "<b>success marker</b> (a string shown only on success) sharpens the oracle; without one Wyrm "
+                 "falls back to a status/length differential.",
+        "steps": [
+            "Open <b>Tools</b> → <b>NoSQL</b>. Enter the <b>Target</b> URL and <b>Method</b>, and paste the "
+            "<b>JSON request body</b> (the <b>Field</b> list fills from it).",
+            "Click <b>Test operators</b> to confirm injection on the chosen field — a <i>changed → injectable</i> "
+            "row is the confirmation.",
+            "For a login, set <b>User/Pass field</b> and click <b>Auth bypass</b> — a <i>logged in</i> row is a "
+            "no-password authentication bypass, shown with the exact request.",
+            "To read a hidden value, pick the <b>Field</b> and <b>Charset</b> and click <b>Extract field (blind)</b> "
+            "— it walks the value with $regex anchors (many requests).",
+        ],
+        "tips": [
+            "Set a <b>Success marker</b> whenever you can — a status/length differential is noisier and can miss a "
+            "subtle bypass.",
+            "If operators produce no change, the field is probably cast to a string before the query (the correct "
+            "fix) — try a different field, or a <code>$where</code> string payload for JS-evaluated queries.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The probes only send "
+                  "operator objects in the fields you choose and read the responses — nothing is written or "
+                  "deleted. Extraction sends many requests; mind the target's rate limits. Unauthorized testing "
+                  "is a crime.",
     },
     "Open Redirect": {
         "slug": "open-redirect",

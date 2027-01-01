@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **New proof tool: NoSQL injection (Tools → NoSQL).** Promote a *suspected* MongoDB-style injection to a
+  confirmed one, non-destructively. Paste the captured JSON body and Wyrm swaps a string field for a query
+  **operator** (`{"$ne":null}`, `{"$gt":""}`, `{"$regex":".*"}`) to confirm injection, builds the **no-password
+  login-bypass** bodies, and **extracts a hidden value** character by character with `$regex` anchors. In-scope
+  targets only.
 - **New proof tool: XXE (Tools → XXE).** Promote a *suspected* XML external-entity bug to a confirmed one,
   non-destructively. Paste the captured XML body; Wyrm grafts an external entity and, with the OOB listener,
   **confirms blind XXE from a single callback**, **reads a local file** and matches its signature for in-band

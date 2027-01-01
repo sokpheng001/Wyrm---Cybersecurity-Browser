@@ -246,7 +246,7 @@ screen for a big working view — press `Esc` or the button again to restore its
 The Tools tab uses a **grouped vertical sidebar** (Burp-style): the tools are listed down the left under
 category headings — **Utilities** (Decoder, JWT, Hash, Comparer, Sequencer, Match & Replace), **HTTP**
 (Repeater, Smuggle, Host Header), **Cache** (Cache Poison, Cache Deception), **Access** (API Authz, CORS, CSRF,
-Password Spray), **Injection** (GraphQL, Deserialize, File → RCE, SSTI, XXE, Open Redirect) and **Exploit** (CVE
+Password Spray), **Injection** (GraphQL, Deserialize, File → RCE, SSTI, XXE, NoSQL, Open Redirect) and **Exploit** (CVE
 Exploits, Exploit, AI Triage) — and the selected tool fills the rest of the panel. The sidebar scrolls, its
 width is draggable (and remembered), and it opens on the tool you used last. A newly added tool always appears
 (it lands under **More** if it isn't assigned a category yet), so nothing is ever hidden.
@@ -353,6 +353,15 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   request payload to exfiltrate it **out-of-band**, and **XInclude / SVG variants** cover the no-DOCTYPE and
   SVG-upload cases. Non-destructive (the blind entity only fetches your listener; the read changes nothing);
   scope-gated, in-scope targets only.
+- **NoSQL** — promote a *suspected* **NoSQL (MongoDB-style) injection** to a confirmed one, non-destructively.
+  Paste the captured JSON body; Wyrm swaps a string field for a query **operator object** (`{"$ne":null}`,
+  `{"$gt":""}`, `{"$regex":".*"}`) and compares the response to the original — a changed result means the value
+  reaches the query as *structure*, not data (**Test operators**). **Auth bypass** builds the canonical
+  no-password login bodies (password `$ne null` / `$gt ""` / `$regex` wildcard, and both-fields-as-operators to
+  log in as the first user) and flags any that log in. **Extract field** recovers a hidden value character by
+  character with anchored `$regex` probes — `{"$regex":"^a"}` succeeds iff the secret starts with `a`, the same
+  boolean oracle as blind SQLi — over a chosen charset. A **success marker** sharpens the oracle; otherwise it
+  falls back to a status/length differential. Scope-gated, in-scope targets only.
 - **Open Redirect** — turn a *suspected* unvalidated redirect into a **reproducible proof**. Wyrm fires a curated
   set of **bypass payloads** at the redirect parameter — scheme-relative (`//canary`), backslash (`/\canary`),
   single-slash (`https:/canary`), userinfo (`target@canary`), triple-slash, and fragment/question confusion — each
