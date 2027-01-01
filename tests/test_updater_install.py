@@ -38,6 +38,11 @@ def test_windows_update_waits_for_exit_then_installs_and_relaunches(monkeypatch)
     assert "/FORCECLOSEAPPLICATIONS" in cmd and "/NORESTARTAPPLICATIONS" in cmd  # clean install, no installer relaunch
     assert cmd.count("Start-Process") >= 2            # installer + the helper's relaunch
     assert "-PassThru" in cmd and "HasExited" in cmd  # relaunch confirms the process is still alive, else retries
+    # Stronger relaunch check: success means the new window actually came up, not just "process exists at 1.5s". The
+    # relaunched app writes a marker (WYRM_RELAUNCH_MARKER) once its window is up; the helper waits for THAT, so a
+    # crash during QtWebEngine init (which used to log a false "started and alive") is detected and retried.
+    assert "WYRM_RELAUNCH_MARKER" in cmd              # the app is told where to signal readiness
+    assert "window confirmed" in cmd                  # real success = the window came up, not a bare liveness poll
     assert updater._ps_quote(sys.executable) in cmd   # the app's own exe is restarted after the installer exits
     # It must NOT spawn the installer .exe directly (that launched it while the app was still alive -> crash).
     assert not str(argv[0]).lower().endswith(".exe") or argv[0] == "powershell"

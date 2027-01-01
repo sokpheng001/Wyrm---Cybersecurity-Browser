@@ -693,6 +693,13 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     # process, wrapped so any failure is swallowed — it can never affect whether the update installs or relaunches.
     done_flag = str(Path(tempfile.gettempdir()) / f"wyrm-update-{pid}.done")
     done_q = _ps_quote(done_flag)
+    # The relaunched app writes this marker once its window is actually up (run.py, on WYRM_RELAUNCH_MARKER). It is
+    # the ONLY reliable "the update reopened" signal: a process can be "alive" 1.5s after Start-Process yet die
+    # moments later in QtWebEngine init (profile-lock contention right after the force-kill + install) with no window
+    # ever shown — the exact "updated but didn't reopen" symptom. The helper waits for this marker, not a bare
+    # liveness poll, so a crash-on-init is detected and retried instead of logged as a false "started and alive".
+    relaunch_marker = str(Path(tempfile.gettempdir()) / f"wyrm-relaunch-{pid}.ok")
+    marker_q = _ps_quote(relaunch_marker)
     exe = _ps_quote(sys.executable)                         # the running Wyrm.exe; updated in place at this path
     workdir = _ps_quote(str(Path(sys.executable).resolve().parent))
     exe_name = _ps_quote(Path(sys.executable).stem)         # e.g. "Wyrm" — the process name to clear before relaunch
@@ -710,15 +717,26 @@ def run_installer_windows(path: Path, relaunch: bool = True) -> None:
     # that died at once. Fix: FORCE-KILL any lingering Wyrm/QtWebEngineProcess (not just wait) so the lock is
     # guaranteed released — before the installer runs (clean file replace) and again right before relaunch — then
     # confirm the relaunched process is still alive 1.5s later, else retry. Every step logs to update.log.
+    # Relaunch, and CONFIRM the window actually came up — not just that the process exists for a moment. Each attempt:
+    # FreeLock (release any lock-holder the previous try or the installer left), settle briefly so Windows finishes
+    # releasing file/profile handles, start the app with the marker env var it signals readiness through, then wait up
+    # to ~25s for EITHER the marker (window is up -> real success) OR an early exit (crashed in init -> retry). If the
+    # app stays alive the whole window but never writes a marker, it's an older build without marker support: accept it
+    # as started. This turns the old false-positive ("alive at 1.5s" while it was about to crash) into a real check.
     relaunch_cmd = (
-        f"L ('relaunch: exeExists=' + (Test-Path -LiteralPath '{exe}')); $ok=$false; "
-        "for ($i=0; $i -lt 6 -and -not $ok; $i++) { try { "
+        f"L ('relaunch: exeExists=' + (Test-Path -LiteralPath '{exe}')); "
+        f"Remove-Item -LiteralPath '{marker_q}' -Force -ErrorAction SilentlyContinue; "
+        f"$env:WYRM_RELAUNCH_MARKER='{relaunch_marker}'; $ok=$false; "
+        "for ($i=0; $i -lt 4 -and -not $ok; $i++) { "
+        "FreeLock; Start-Sleep -Milliseconds 1200; try { "
         f"$p = Start-Process -FilePath '{exe}' -WorkingDirectory '{workdir}' -PassThru; "
-        "Start-Sleep -Milliseconds 1500; "
-        "if ($p -and -not $p.HasExited) { $ok=$true; L 'relaunch: started and alive' } "
-        "else { L ('relaunch: attempt ' + $i + ' exited early') } } "
+        "for ($w=0; $w -lt 50 -and -not $ok; $w++) { Start-Sleep -Milliseconds 500; "
+        f"if (Test-Path -LiteralPath '{marker_q}') {{ $ok=$true; L 'relaunch: window confirmed' }} "
+        "elseif ($p -and $p.HasExited) { L ('relaunch: attempt ' + $i + ' exited early (code ' + $p.ExitCode + ')'); break } }; "
+        "if (-not $ok -and $p -and -not $p.HasExited) { $ok=$true; L 'relaunch: started (older build, no marker)' } } "
         "catch { L ('relaunch: attempt ' + $i + ' error ' + $_); Start-Sleep -Milliseconds 800 } }; "
         "if (-not $ok) { L 'relaunch: ALL attempts failed' }; "
+        f"Remove-Item -LiteralPath '{marker_q}' -Force -ErrorAction SilentlyContinue; "
     ) if relaunch else "L 'relaunch: skipped (installed-on-close)'; "
     # FreeLock: make sure no Wyrm / QtWebEngine process is left holding the profile lock. Try a graceful close
     # first, then force-kill whatever remains, looping until the process list is clear (or we give up after ~8s).

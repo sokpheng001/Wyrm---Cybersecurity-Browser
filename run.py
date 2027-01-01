@@ -243,6 +243,20 @@ def main():
     if rest:
         win.current_view().setUrl(QUrl(engines.resolve(" ".join(rest))))
     win.show()
+    # After a Windows self-update, the updater helper relaunches us and waits for this marker to confirm the window
+    # truly came up (not just that the process briefly existed). We write it a short moment into a running event loop,
+    # i.e. AFTER surviving QtWebEngine init — so if the relaunch instead crashes during init, the marker never appears
+    # and the helper retries. No-op on a normal launch (the env var is unset). See updater.run_installer_windows.
+    _relaunch_marker = os.environ.get("WYRM_RELAUNCH_MARKER")
+    if _relaunch_marker:
+        from PySide6.QtCore import QTimer as _RelaunchTimer
+
+        def _signal_relaunch_ready():
+            try:
+                Path(_relaunch_marker).write_text("ok", encoding="ascii")
+            except OSError:
+                pass
+        _RelaunchTimer.singleShot(1800, _signal_relaunch_ready)
     if single_server is not None:
         def _on_second_launch():
             conn = single_server.nextPendingConnection()
