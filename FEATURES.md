@@ -246,7 +246,7 @@ screen for a big working view — press `Esc` or the button again to restore its
 The Tools tab uses a **grouped vertical sidebar** (Burp-style): the tools are listed down the left under
 category headings — **Utilities** (Decoder, JWT, Hash, Comparer, Sequencer, Match & Replace), **HTTP**
 (Repeater, Smuggle, Host Header), **Cache** (Cache Poison, Cache Deception), **Access** (API Authz, CORS, CSRF,
-Password Spray), **Injection** (GraphQL, Deserialize, File → RCE, SSTI, Open Redirect) and **Exploit** (CVE
+Password Spray), **Injection** (GraphQL, Deserialize, File → RCE, SSTI, XXE, Open Redirect) and **Exploit** (CVE
 Exploits, Exploit, AI Triage) — and the selected tool fills the rest of the panel. The sidebar scrolls, its
 width is draggable (and remembered), and it opens on the tool you used last. A newly added tool always appears
 (it lands under **More** if it isn't assigned a category yet), so nothing is ever hidden.
@@ -343,6 +343,16 @@ Right-click selected text on a page to send it to the Decoder or Hash tool.
   like). Then, opt-in, Wyrm builds that engine's **RCE gadget** (Jinja2, Twig, Nunjucks, Freemarker, Velocity,
   Smarty, Mako, ERB, EJS, Thymeleaf, Razor) whose only action is a single **OOB callback** — a hit proves remote
   code execution without reading, writing or harming anything. Scope-gated, in-scope targets only.
+- **XXE** — promote a *suspected* **XML external-entity** bug to a confirmed one, non-destructively. Paste the
+  captured XML request body; Wyrm grafts a `<!DOCTYPE>` that defines an external entity and references it in the
+  first text node. **Confirm blind (OOB)** points the entity at your OOB listener — a single callback proves the
+  parser resolved an external entity, even when nothing is reflected. **Confirm file read** reads a local system
+  file (`/etc/passwd`, `win.ini`) and matches its **signature** in the response (arbitrary file disclosure), with a
+  curated escalation set (SSH keys, `.env`/framework secrets, cloud creds, `wp-config.php`) mapping each leak to the
+  access it unlocks. When the file isn't reflected, **Build exfil DTD** emits the parameter-entity DTD plus the
+  request payload to exfiltrate it **out-of-band**, and **XInclude / SVG variants** cover the no-DOCTYPE and
+  SVG-upload cases. Non-destructive (the blind entity only fetches your listener; the read changes nothing);
+  scope-gated, in-scope targets only.
 - **Open Redirect** — turn a *suspected* unvalidated redirect into a **reproducible proof**. Wyrm fires a curated
   set of **bypass payloads** at the redirect parameter — scheme-relative (`//canary`), backslash (`/\canary`),
   single-slash (`https:/canary`), userinfo (`target@canary`), triple-slash, and fragment/question confusion — each

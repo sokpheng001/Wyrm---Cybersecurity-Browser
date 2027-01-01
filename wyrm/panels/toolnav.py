@@ -68,7 +68,7 @@ TOOL_INFO: dict[str, tuple[str, str]] = {
                      "dom xss sink source javascript"),
     "OOB Interactions": ("Callback listener with unique payload URLs for blind bugs",
                          "oob out-of-band collaborator interactsh dns blind callback"),
-    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CSRF, CVE Exploits, Password Spray, AI Triage",
+    "Tools": ("Repeater, Decoder, JWT, Hash, Match & Replace, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, Host Header, CORS, Deserialize, File → RCE, SSTI, XXE, Open Redirect, CSRF, CVE Exploits, Password Spray, AI Triage",
               "repeater decoder jwt hash utilities graphql api authz bola mass assignment smuggle desync "
               "cache poisoning unkeyed header cache deception host header injection reset link"),
     "Intruder": ("Scope-gated, rate-limited payload testing of one request",
@@ -127,6 +127,10 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
                  "ssti server-side template injection jinja2 twig freemarker velocity smarty mako erb ejs "
                  "thymeleaf razor nunjucks handlebars arithmetic 7*7 differential evaluate reflect engine "
                  "fingerprint rce gadget oob callback proof scope-gated portswigger"),
+        "XXE": ("Prove XML external-entity injection — blind OOB callback, in-band file read, or exfil DTD",
+                "xxe xml external entity injection doctype dtd entity system file:// etc passwd win.ini "
+                "oob callback blind parameter entity exfiltration xinclude svg file disclosure ssrf "
+                "billion laughs scope-gated proof confirm portswigger owasp"),
         "Open Redirect": ("Confirm an unvalidated redirect — fire bypass payloads with a canary host and resolve "
                           "where each response would send a victim",
                           "open redirect unvalidated redirect url next return redirect_uri bypass canary "
@@ -159,7 +163,7 @@ SUBTOOL_GROUPS: dict[str, list[tuple[str, list[str]]]] = {
         ("HTTP", ["Repeater", "Smuggle", "Host Header"]),
         ("CACHE", ["Cache Poison", "Cache Deception"]),
         ("ACCESS", ["API Authz", "CORS", "CSRF", "Password Spray"]),
-        ("INJECTION", ["GraphQL", "Deserialize", "File → RCE", "SSTI", "Open Redirect"]),
+        ("INJECTION", ["GraphQL", "Deserialize", "File → RCE", "SSTI", "XXE", "Open Redirect"]),
         ("EXPLOIT", ["CVE Exploits", "Exploit", "AI Triage"]),
     ],
 }

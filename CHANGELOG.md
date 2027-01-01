@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **New proof tool: XXE (Tools → XXE).** Promote a *suspected* XML external-entity bug to a confirmed one,
+  non-destructively. Paste the captured XML body; Wyrm grafts an external entity and, with the OOB listener,
+  **confirms blind XXE from a single callback**, **reads a local file** and matches its signature for in-band
+  disclosure (with an escalation map from each leak to the access it unlocks), or emits the **parameter-entity
+  exfil DTD** and XInclude/SVG variants when the file isn't reflected. In-scope targets only.
 - **Redesigned Settings — Brave-style, no more endless scroll.** Settings now opens as a compact, categorized
   panel: a left sidebar of focused sections (General, Appearance, Search, Performance, Downloads, AI model, AI
   agents, Privacy & Security, Location, Network) so each page is short. Advanced sub-options (AI *Advanced*,

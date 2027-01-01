@@ -365,7 +365,7 @@ DOCS: dict[str, dict] = {
         "slug": "tools",
         "summary": "A toolbox of manual testing utilities. Pick one with the chips at the top: Repeater, Decoder, "
                    "JWT, Hash, Comparer, Sequencer, GraphQL, API Authz, Smuggle, Cache Poison, Cache Deception, "
-                   "Host Header, CORS, Deserialize, File → RCE, SSTI, Open Redirect, CSRF, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
+                   "Host Header, CORS, Deserialize, File → RCE, SSTI, XXE, Open Redirect, CSRF, CVE Exploits, Password Spray, Match &amp; Replace, Exploit and AI Triage.",
         "needs": "",
         "steps": [
             "Open <b>Tools</b> in the Security panel.",
@@ -881,6 +881,40 @@ DOCS: dict[str, dict] = {
         "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The confirm and fingerprint "
                   "probes are harmless arithmetic; the RCE gadget's only action is an OOB HTTP callback — it runs no "
                   "destructive command. Unauthorized testing is a crime.",
+    },
+    "XXE": {
+        "slug": "xxe",
+        "parent": "Tools",
+        "summary": "Promote a <b>suspected</b> XML external-entity bug to a <b>confirmed</b> one — non-destructively. "
+                   "Paste the captured XML request body; Wyrm grafts a <code>&lt;!DOCTYPE&gt;</code> that defines an "
+                   "external entity and references it in the first text node. <b>Confirm blind (OOB)</b> points that "
+                   "entity at the OOB listener — a single callback proves the parser resolved an external entity (XXE) "
+                   "even when nothing is reflected. <b>Confirm file read</b> reads a local system file "
+                   "(<code>/etc/passwd</code>, <code>win.ini</code>) and checks its <b>signature</b> came back — "
+                   "arbitrary file disclosure — with a curated escalation set (SSH keys, app secrets, cloud creds) "
+                   "mapping each leak to the access it unlocks. When the file isn't reflected, <b>Build exfil DTD</b> "
+                   "emits the parameter-entity DTD plus the request payload to exfiltrate it out-of-band, and "
+                   "<b>XInclude / SVG variants</b> cover the no-DOCTYPE and SVG-upload cases.",
+        "needs": "A target URL <b>in the engagement scope</b> and a captured XML request body. For the blind proof "
+                 "(and the exfil DTD's callback URL), the <b>OOB Interactions</b> listener running.",
+        "steps": [
+            "Open <b>Tools</b> → <b>XXE</b>. Enter the <b>Target</b> URL and <b>Method</b>, and paste the captured "
+            "<b>XML request body</b>.",
+            "For a blind proof, start the OOB listener and click <b>Confirm blind (OOB)</b> — a callback confirms XXE.",
+            "For in-band disclosure, pick a <b>File</b> and click <b>Confirm file read</b> — a matched signature "
+            "confirms arbitrary file read and shows the escalation it unlocks.",
+            "If the file isn't reflected, click <b>Build exfil DTD</b> for the out-of-band exfiltration chain, or "
+            "<b>XInclude / SVG variants</b> when you can't control the DOCTYPE.",
+        ],
+        "tips": [
+            "A single OOB callback is a solid, reportable XXE on its own — file read and out-of-band exfil are "
+            "escalations for proof of impact.",
+            "If the body already carries a <code>DOCTYPE</code> or has no text element to hold the reference, Wyrm "
+            "can't graft a classic entity — use the <b>XInclude</b> variant instead.",
+        ],
+        "safety": "In-scope targets only, with your confirmation for an out-of-scope host. The blind proof's entity "
+                  "only fetches your OOB listener (one HTTP GET); the file read returns a file's contents to you and "
+                  "changes nothing on the target. Unauthorized testing is a crime.",
     },
     "Open Redirect": {
         "slug": "open-redirect",

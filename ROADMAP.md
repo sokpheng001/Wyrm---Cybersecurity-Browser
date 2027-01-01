@@ -98,6 +98,16 @@ maintainer in the live app** → only then pushed (every push builds all-OS + re
   Freemarker/Velocity/Smarty/Mako/ERB/EJS/Thymeleaf/Razor) whose only action is an OOB callback. Backend
   `wyrm/security/ssti.py` (`arithmetic_probes`/`evaluated`/`candidate_engines`/`narrowing_probe`/`identify_engine`/
   `rce_payloads`/`oob_command`/`verdict_eval`/`verdict_rce` + tests, 12/12), UI in `panels/tools.py`.
+- 🧪 **XXE confirmation → file read / OOB proof** (Tools → XXE) — _started 2027-01-01_. Promotes a _suspected_
+  XML external-entity bug to a confirmed one, non-destructively. Paste the captured XML body; Wyrm grafts a
+  `<!DOCTYPE>` external entity and references it in the first text node. **Confirm blind (OOB)** points the entity
+  at the OOB listener (a callback proves the parser resolved it, even blind); **Confirm file read** reads a local
+  file and matches its signature (`/etc/passwd`/`win.ini`) for in-band disclosure, with a curated escalation set
+  (SSH keys, `.env`/framework secrets, cloud creds) mapping each leak to the access it unlocks; **Build exfil DTD**
+  emits the parameter-entity out-of-band exfiltration chain; plus XInclude/SVG variants for no-DOCTYPE and
+  upload cases. Backend `wyrm/security/xxe.py` (`is_xml`/`inject_entity`/`oob_payload`/`file_read_payload`/
+  `file_leaked`/`read_leads`/`param_entity_dtd`/`param_entity_payload`/`xinclude_payload`/`svg_payload`/
+  `verdict_oob`/`verdict_file` + tests, 12/12), UI in `panels/tools.py`.
 - 🧪 **Open-redirect confirmation** (Tools → Open Redirect) — _started 2026-12-30_. Promotes the scanner's
   _suspected_ unvalidated redirect to a reproducible PoC. Fires a curated bypass set (`//canary`, `/\canary`,
   `https:/canary`, `target@canary`, triple-slash, fragment/question confusion) carrying a unique canary host, then
