@@ -10,11 +10,12 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout,
-    QWidget,
+    QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QStackedWidget,
+    QVBoxLayout, QWidget,
 )
 
 from .security.store import SEVERITIES, Engagement
+from .widgets import WrapCheckBox, WrapRow
 
 
 class EngagementDialog(QDialog):
@@ -46,7 +47,7 @@ class EngagementDialog(QDialog):
         scope_hint.setWordWrap(True)
         scope_hint.setStyleSheet("color: gray")
         f.addRow("", scope_hint)
-        self.block = QCheckBox("Block requests to out-of-scope hosts (strict mode; may break third-party assets)")
+        self.block = WrapCheckBox("Block requests to out-of-scope hosts (strict mode; may break third-party assets)")
         self.block.setChecked(self.e.block_out_of_scope)
         f.addRow("", self.block)
         self.notes = QPlainTextEdit(self.e.notes)
@@ -54,7 +55,7 @@ class EngagementDialog(QDialog):
         self.notes.setMaximumHeight(90)
         f.addRow("Notes", self.notes)
         v.addLayout(f)
-        self.auth = QCheckBox("I have written authorization to test the targets in this scope")
+        self.auth = WrapCheckBox("I have written authorization to test the targets in this scope")
         self.auth.setChecked(bool(self.e.id))
         v.addWidget(self.auth)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -102,7 +103,7 @@ class FindingDialog(QDialog):
         self.evidence.setPlaceholderText("Request/response, headers, payload output…")
         self.evidence.setMaximumHeight(120)
         f.addRow("Evidence", self.evidence)
-        self.shot = QCheckBox("Attach a screenshot of the current page")
+        self.shot = WrapCheckBox("Attach a screenshot of the current page")
         self.shot.setChecked(can_screenshot and not edit)
         self.shot.setVisible(can_screenshot and not edit)
         f.addRow("", self.shot)
@@ -265,7 +266,7 @@ class SettingsDialog(QDialog):
                                      "Tor and private windows are never saved either way.")
         self._row(lay, "On startup", self.restore_tabs, "startup session restore reopen tabs last time previous")
         from . import updater as _upd
-        self.freeze_updates = QCheckBox("Freeze updates")   # QA-U6: short label + a note below (was clipped)
+        self.freeze_updates = WrapCheckBox("Freeze updates")   # QA-U6: short label + a note below (was clipped)
         self.freeze_updates.setChecked(self.settings.value("updates/freeze", False, type=bool))
         if _upd.updates_frozen(None):
             self.freeze_updates.setChecked(True)
@@ -273,21 +274,21 @@ class SettingsDialog(QDialog):
             self.freeze_updates.setToolTip("Frozen by the WYRM_NO_UPDATE environment variable.")
         self._row(lay, "", self.freeze_updates, "freeze updates demo engagement pdtools templates")
         self._note(lay, "No automatic app installs and no daily tool/template refresh (for demos and engagements).")
-        self.autoanalyze = QCheckBox("Auto-analyze in-scope pages (security grade)")
+        self.autoanalyze = WrapCheckBox("Auto-analyze in-scope pages (security grade)")
         self.autoanalyze.setChecked(self.settings.value("sec/auto", True, type=bool))
         self._row(lay, "", self.autoanalyze, "analysis grade")
         from .mainwindow.media import background_play_on
-        self.bg_play = QCheckBox("Keep YouTube playing in the background")
+        self.bg_play = WrapCheckBox("Keep YouTube playing in the background")
         self.bg_play.setChecked(background_play_on(self.settings))
         self.bg_play.setToolTip("Audio and video keep going when you switch tabs, minimise the window or switch apps.")
         self._row(lay, "", self.bg_play, "youtube background play music audio listen minimise media")
         self._section(lay, "Performance")
-        self.hw_accel = QCheckBox("Use hardware (GPU) acceleration")
+        self.hw_accel = WrapCheckBox("Use hardware (GPU) acceleration")
         self.hw_accel.setChecked(self.settings.value("perf/hardware_acceleration", True, type=bool))
         self.hw_accel.setToolTip("Renders pages, scrolling and video on the GPU instead of the CPU — much smoother. "
                                  "Turn it off only if the GPU driver causes glitches or crashes.")
         self._row(lay, "", self.hw_accel, "performance gpu graphics acceleration speed smooth fast lag slow render")
-        self.force_gpu = QCheckBox("Force GPU even if the driver is blocklisted")
+        self.force_gpu = WrapCheckBox("Force GPU even if the driver is blocklisted")
         self.force_gpu.setChecked(self.settings.value("perf/force_gpu", False, type=bool))
         self.force_gpu.setToolTip("If pages still feel slow with acceleration on, your GPU may be on Chromium's "
                                   "blocklist. This uses it anyway — faster on most laptops, but revert it if you see "
@@ -296,7 +297,7 @@ class SettingsDialog(QDialog):
         self._note(lay, "Changes to hardware acceleration take effect after you restart Wyrm.")
         self._section(lay, "Downloads")
         from PySide6.QtCore import QStandardPaths
-        self.dl_ask = QCheckBox("Ask where to save each file")
+        self.dl_ask = WrapCheckBox("Ask where to save each file")
         self.dl_ask.setChecked(self.settings.value("downloads/ask", True, type=bool))
         self._row(lay, "", self.dl_ask, "download save prompt")
         default_dir = self.settings.value("downloads/folder", "", type=str) \
@@ -406,7 +407,7 @@ class SettingsDialog(QDialog):
     # ----------------------------------------------------- Privacy & Security
     def _privacy(self):
         page, lay = self._page()
-        self.https_only = QCheckBox("HTTPS-Only mode — upgrade every connection to HTTPS")
+        self.https_only = WrapCheckBox("HTTPS-Only mode — upgrade every connection to HTTPS")
         self.https_only.setChecked(self.settings.value("privacy/https_only", True, type=bool))
         self._row(lay, "Encryption", self.https_only, "https tls secure")
         self.doh_mode = QComboBox()
@@ -424,7 +425,7 @@ class SettingsDialog(QDialog):
                            ("malware", "Block malware && phishing sites"), ("linkguard", "Smart Link Check"),
                            ("antifp", "Resist fingerprinting"), ("popups", "Block ad pop-ups"),
                            ("params", "Strip tracking parameters"), ("youtube", "Remove YouTube ads")):
-            cb = QCheckBox(label)
+            cb = WrapCheckBox(label)
             cb.setChecked(self.settings.value(f"shields/{key}", True, type=bool))
             setattr(self, f"sh_{key}", cb)
             self._row(lay, "", cb, "shields block privacy")
@@ -477,7 +478,7 @@ class SettingsDialog(QDialog):
                         "ZAP, or a VPN/proxy provider's <b>SOCKS5</b> or HTTP endpoint to change the IP and country "
                         "a website sees (browser extensions can't do this on this engine; a native proxy can). "
                         "Proxy changes apply after a restart.")
-        self.proxy_enabled = QCheckBox("Use an upstream proxy")
+        self.proxy_enabled = WrapCheckBox("Use an upstream proxy")
         self.proxy_enabled.setChecked(self.settings.value("proxy/enabled", False, type=bool))
         self._row(lay, "", self.proxy_enabled, "proxy burp zap upstream vpn socks")
         self.proxy_scheme = QComboBox()
@@ -505,7 +506,7 @@ class SettingsDialog(QDialog):
         from . import proxycfg
         _eng = getattr(self.win, "engagement", None)
         self._tls_eng_id = _eng.id if _eng else 0
-        self.proxy_insecure = QCheckBox("Don't verify upstream TLS while proxied (accept certificate errors) — "
+        self.proxy_insecure = WrapCheckBox("Don't verify upstream TLS while proxied (accept certificate errors) — "
                                         + (f"for engagement “{_eng.name}”" if _eng else "for personal browsing"))
         self.proxy_insecure.setChecked(proxycfg.insecure_setting(self.settings, self._tls_eng_id))
         self._row(lay, "", self.proxy_insecure, "proxy certificate ca insecure")
@@ -517,10 +518,10 @@ class SettingsDialog(QDialog):
         from .mcp import qthost
         from .mcp.server import DEFAULT_PORT
         self._section(lay, "AI agents (MCP)")
-        self.mcp_on = QCheckBox("Let AI agents connect to Wyrm (MCP server, this computer only)")
+        self.mcp_on = WrapCheckBox("Let AI agents connect to Wyrm (MCP server, this computer only)")
         self.mcp_on.setChecked(self.settings.value("mcp/enabled", False, type=bool))
         self._row(lay, "", self.mcp_on, "mcp ai agent model context protocol claude cursor llm pentest")
-        self.mcp_active = QCheckBox("Allow active testing tools — in scope only, and each request asks you first")
+        self.mcp_active = WrapCheckBox("Allow active testing tools — in scope only, and each request asks you first")
         self.mcp_active.setChecked(self.settings.value("mcp/active", False, type=bool))
         self._row(lay, "", self.mcp_active, "mcp active send request audit approval")
         self.mcp_port = QSpinBox()
@@ -533,8 +534,9 @@ class SettingsDialog(QDialog):
         self.mcp_token.setEchoMode(QLineEdit.EchoMode.Password)
         self._row(lay, "Access token", self.mcp_token, "mcp token bearer")
         btns = QWidget()
-        bh = QHBoxLayout(btns)
-        bh.setContentsMargins(0, 0, 0, 0)
+        btns.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+        bh = WrapRow(hspacing=6)   # these four buttons wrap onto a second line instead of forcing the page wide
+        self._mcp_btn_flow = bh    # keep the Python object alive: Qt calls its overridden layout methods
         for label, kind in (("Copy Claude Code command", "claude_code"), ("Copy JSON config", "json"),
                             ("Copy stdio config", "stdio")):
             b = QPushButton(label)
@@ -544,7 +546,7 @@ class SettingsDialog(QDialog):
         regen.setToolTip("Disconnects every AI client until you give it the new token")
         regen.clicked.connect(lambda: self.mcp_token.setText(qthost.regenerate_token(self.settings)))
         bh.addWidget(regen)
-        bh.addStretch(1)
+        btns.setLayout(bh)
         self._row(lay, "", btns, "mcp copy config claude code json")
         self.mcp_status = QLabel(f"Status: {qthost.status()}")
         self.mcp_status.setObjectName("Muted")

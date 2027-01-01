@@ -14,7 +14,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (
-    QApplication, QBoxLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy, QWidget,
+    QApplication, QBoxLayout, QCheckBox, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy, QStyle,
+    QStyleOptionButton, QWidget,
 )
 
 
@@ -491,6 +492,77 @@ class WrapRow(QLayout):
                 x += w + self._h
             y += lh + self._v
         return y - self._v - r.y() + m.top() + m.bottom() if lines else 0
+
+
+class WrapCheckBox(QCheckBox):
+    """A checkbox whose caption wraps onto multiple lines instead of forcing its container wide.
+
+    A plain QCheckBox can't wrap its text, so a long label makes its minimum width the full text width — which, in a
+    fixed-width scroll area like the Settings dialog, pushed every control on the right off the edge (the 'overlapping
+    settings' bug). Here the caption is a child QLabel with word-wrap on (so it wraps natively and picks up the theme
+    exactly), while the QCheckBox itself carries only the indicator. It stays a real QCheckBox — isChecked(),
+    setChecked(), toggled, the theme's ::indicator styling and isinstance(x, QCheckBox) all keep working — so it is a
+    drop-in replacement for QCheckBox(text)."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._cap = QLabel(text, self)
+        self._cap.setWordWrap(True)
+        # clicks on the caption fall through to the checkbox, so the whole row still toggles
+        self._cap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        pol = self.sizePolicy()
+        pol.setHorizontalPolicy(QSizePolicy.Policy.Preferred)
+        pol.setVerticalPolicy(QSizePolicy.Policy.Minimum)
+        pol.setHeightForWidth(True)
+        self.setSizePolicy(pol)
+
+    def _indent(self) -> int:
+        """Left offset where the caption begins: past the indicator and its spacing."""
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        st = self.style()
+        ind = st.subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, opt, self)
+        spacing = st.pixelMetric(QStyle.PixelMetric.PM_CheckBoxLabelSpacing, opt, self)
+        return ind.left() + ind.width() + max(spacing, 8)
+
+    def _cap_width(self, total: int) -> int:
+        return max(16, total - self._indent() - 2)
+
+    def _indicator_height(self) -> int:
+        # computed from the style option directly: calling super().minimumSizeHint()/sizeHint() here re-enters the
+        # QSS style and recurses infinitely (it queries this widget's size hints back).
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        return self.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, opt, self).height()
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, w: int) -> int:
+        h = self._cap.heightForWidth(self._cap_width(w))
+        if h <= 0:
+            h = self._cap.sizeHint().height()
+        return max(self._indicator_height(), h + 4)
+
+    def minimumSizeHint(self) -> QSize:
+        # narrow minimum (indicator + a little text) so a long caption never dictates the container width
+        return QSize(self._indent() + 48, max(self._indicator_height(), self._cap.fontMetrics().height() + 4))
+
+    def sizeHint(self) -> QSize:
+        natural = self._indent() + self._cap.sizeHint().width() + 2
+        w = min(natural, 440)
+        return QSize(w, self.heightForWidth(w))
+
+    def text(self) -> str:
+        return self._cap.text()
+
+    def setText(self, t: str) -> None:
+        self._cap.setText(t)
+        self.updateGeometry()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._cap.setGeometry(self._indent(), 0, self._cap_width(self.width()), self.height())
 
 
 _WRAP_ROWS: list = []
