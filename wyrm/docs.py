@@ -1061,12 +1061,12 @@ DOCS: dict[str, dict] = {
         "parent": "Tools",
         "summary": "AI-assisted review of a request/response, API schema or source code. It suggests likely issues "
                    "and benign verification steps, and sends no requests to the target.",
-        "needs": "An AI model set up in <b>Settings → General → AI model</b>: any provider works (Anthropic, "
+        "needs": "An AI model set up in <b>Settings → AI model</b>: any provider works (Anthropic, "
                  "OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama or LM Studio "
                  "model, or any OpenAI-compatible endpoint). An engagement scope is recommended so the analysis "
                  "stays on authorized targets.",
         "steps": [
-            "In <b>Settings → General → AI model</b>, choose a <b>Provider</b>, enter your <b>API key</b> (not "
+            "In <b>Settings → AI model</b>, choose a <b>Provider</b>, enter your <b>API key</b> (not "
             "needed for local models) and a <b>Model</b> id, then click <b>Test connection</b>. For a self-hosted "
             "or other server choose <b>Custom (OpenAI-compatible)</b> and set its <b>Base URL</b>.",
             "Open <b>Tools</b> → <b>AI Triage</b>.",
@@ -1174,7 +1174,7 @@ DOCS: dict[str, dict] = {
             "Select a finding and click <b>Edit</b> (or double-click it) to update it, or <b>Delete</b> to "
             "remove it.",
             "Select a finding and click <b>Explain with AI</b> for a write-up: what it is (with CWE), why it "
-            "fired, how to verify it safely, and how to fix it. Uses the model set in Settings → General → AI model.",
+            "fired, how to verify it safely, and how to fix it. Uses the model set in Settings → AI model.",
             "Click <b>Export report…</b> and choose the format: <b>PDF report</b> (a one-click, client-ready "
             "deliverable), <b>HTML report</b>, <b>Markdown</b>, <b>JSON</b>, <b>CSV</b> or <b>SARIF</b> (for "
             "GitHub code scanning and CI).",

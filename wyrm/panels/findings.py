@@ -145,7 +145,7 @@ class FindingsTab(QWidget):
             QMessageBox.information(self, "AI model not configured",
                                    f"{e.reason}\n\nAny provider works (Claude, OpenAI, Gemini, OpenRouter, a local "
                                    "Ollama/LM Studio model, or any OpenAI-compatible endpoint): set one in "
-                                   "Settings → General → AI model.")
+                                   "Settings → AI model.")
             return
         eng = self.win.engagement
         scope = list(eng.scope) if eng and eng.scope else []

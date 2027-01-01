@@ -8,7 +8,7 @@
 provider speaks — Anthropic Messages, OpenAI-compatible Chat Completions (OpenAI, OpenRouter, Groq, Mistral,
 DeepSeek, xAI, Together, Azure-style gateways, Ollama, LM Studio, vLLM, llama.cpp…) and Google Gemini.
 
-Everything is a parameter (Settings → General → AI model): provider, base URL, API key, model, extra headers and
+Everything is a parameter (Settings → AI model): provider, base URL, API key, model, extra headers and
 extra request fields (JSON merged into the request body), so a new or self-hosted model needs no code change."""
 from __future__ import annotations
 

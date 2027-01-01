@@ -1588,7 +1588,7 @@ def render_welcome() -> str:
                                        "<b>OWASP Top 10 coverage</b> for the target — in Overview."),
         ("Private &amp; Tor windows", "Open a private window (Ctrl+Shift+N) or a Tor window for anonymous browsing."),
         ("Shields &amp; location", "Ads, trackers, malware and fingerprinting are blocked by default. Hide or spoof "
-                                  "your location in Settings → Privacy."),
+                                  "your location in Settings → Location."),
         ("Make it yours", "Set an image or video background and a theme (Venom, the emerald default, plus Hacker) from Customize on the "
                           "start page."),
     ]
@@ -2001,7 +2001,7 @@ def _docs_ai_section() -> str:
     prompts = "".join(f"<tr><td><code>{escape(p['name'])}</code></td><td>{escape(p['description'])}</td></tr>"
                       for p in PROMPTS)
     return f"""<section id='ai-agents'><h2>AI agents (MCP)</h2>
-<div class='meta'><span class='crumb'>⋮ → Settings → General → AI agents (MCP)</span></div>
+<div class='meta'><span class='crumb'>⋮ → Settings → AI agents</span></div>
 <p>Wyrm includes a <b>Model Context Protocol (MCP)</b> server. MCP is an open standard, so it works with
 <b>any AI model</b>: Claude, GPT, Gemini, Llama, Qwen, Mistral, DeepSeek or a model running locally. The model
 connects through any MCP client (Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, Continue,
@@ -2027,7 +2027,7 @@ brute force, credential attacks, denial of service, destructive or data-stealing
 <ol>
 <li>Create or choose an engagement with a scope (dropdown left of the address bar). Without a scope the AI can't
 see or test anything.</li>
-<li>Open ⋮ → <b>Settings</b> → <b>General</b> → <b>AI agents (MCP)</b> and tick <b>Let AI agents connect to Wyrm</b>.
+<li>Open ⋮ → <b>Settings</b> → <b>AI agents</b> and tick <b>Let AI agents connect to Wyrm</b>.
 Tick <b>Allow active testing tools</b> only if you want the AI to propose requests for your approval.</li>
 <li>Click <b>Save</b>. The server listens on <code>{url}</code> on this computer only and requires the
 <b>Access token</b> shown in Settings.</li>

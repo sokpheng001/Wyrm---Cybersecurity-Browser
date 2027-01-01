@@ -51,7 +51,7 @@
   Tabs that share a renderer process split the figure and say so. Read only on hover, so it costs nothing while
   you browse.
 - **Hardware (GPU) acceleration** — pages, scrolling and video render on the GPU for smoother performance
-  (Settings → General → *Performance*, on by default). If your GPU driver is glitchy you can turn it off (software
+  (Settings → Performance, on by default). If your GPU driver is glitchy you can turn it off (software
   rendering); if pages still feel slow you can *Force GPU even if the driver is blocklisted*. Changes apply after a
   restart.
 - **Video full screen** — video full-screen buttons fill the screen; `Esc` exits; Wyrm names the site that went
@@ -73,6 +73,11 @@
   straight to the right place). See [Address-bar bangs](#address-bar-bangs--smart-terms).
 - **History** (⋮ → History, `Ctrl+H` / `⌘Y`) — visited pages by day, search, remove; address-bar autocomplete.
 - **Clear browsing data** (`Ctrl+Shift+Delete`) — history, address-bar history, cookies, cached files.
+- **Settings** (⋮ → Settings, `Ctrl+,`) — a Brave-style layout: a left sidebar of focused categories (General,
+  Appearance, Search, Performance, Downloads, AI model, AI agents, Privacy & Security, Location, Network) so each
+  page is short instead of one long scroll. Advanced sub-options (AI *Advanced*, *Shields*, *Proxy server details*)
+  sit in groups that **expand on hover or click** (click pins them open). A **search box** finds any setting and
+  reveals it even inside a collapsed group.
 - **Themes** — **Venom** (Wyrm's signature emerald-on-near-black look, the default), Light, Dark, Follow-system, and
   **Hacker** (pro dark); each honours the Blue/Red team mode accent (Venom's emerald shifts to coral-red in Red team).
   IBM Carbon colours, IBM Plex type and focus rings, with slightly rounded corners on one consistent scale (3px
@@ -497,7 +502,7 @@ Every finding carries severity, evidence, remediation guidance and references.
   provider.
 - **AI agents (MCP)** — connect an MCP client (Claude Code/Desktop, Cursor, VS Code…) so an AI can work alongside you
   on an authorized engagement: it reads in-scope traffic/site map/findings, runs passive checks and recon, and asks
-  approval before any active request. Scope-enforced and audit-logged (Settings → General → AI agents).
+  approval before any active request. Scope-enforced and audit-logged (Settings → AI agents).
 
 ### Reporting
 

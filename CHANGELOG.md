@@ -6,6 +6,11 @@ most important points first. Each build of a version adds an "Also in this build
 
 ## v0.6.15
 
+- **Redesigned Settings — Brave-style, no more endless scroll.** Settings now opens as a compact, categorized
+  panel: a left sidebar of focused sections (General, Appearance, Search, Performance, Downloads, AI model, AI
+  agents, Privacy & Security, Location, Network) so each page is short. Advanced sub-options (AI *Advanced*,
+  *Shields*, *Proxy server details*) tuck into groups that **expand on hover or click** (click pins them open),
+  and the search box still reveals any setting even inside a collapsed group.
 - **Removed the festive app-icon badge.** The taskbar/window icon no longer overlays a holiday emoji during
   festivals — Wyrm keeps its own clean icon year-round. (Removes the ⋮ → Theme → "Festive app icon" toggle.)
 - **Faster, quieter Windows updates.** Update downloads now <b>resume</b> after an interruption instead of starting

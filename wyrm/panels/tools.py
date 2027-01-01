@@ -202,7 +202,7 @@ class ToolsTab(QWidget):
         except aiproviders.AIError as e:
             self.tr_out.setHtml(f"<p>{escape(e.reason)}</p><p style='color:#8d8d8d'>Any provider works — Claude, "
                                 "OpenAI, Gemini, OpenRouter, a local Ollama/LM Studio model or any OpenAI-compatible "
-                                "endpoint: <b>Settings → General → AI model</b>.</p>")
+                                "endpoint: <b>Settings → AI model</b>.</p>")
             return
         self.tr_scope.setText(self.tr_scope.text() + f" · Model: <b>{escape(cfg.label())}</b>")
         content = self.tr_in.toPlainText()
@@ -220,7 +220,7 @@ class ToolsTab(QWidget):
                     else "Triage failed"
                 reason = getattr(r, "reason", None) or str(r) or type(r).__name__
                 self.tr_out.setHtml(f"<p style='color:#da1e28'><b>{escape(head)}</b> — {escape(reason)}</p>"
-                                    "<p style='color:#8d8d8d'>Check Settings → General → AI model (Test connection).</p>")
+                                    "<p style='color:#8d8d8d'>Check Settings → AI model (Test connection).</p>")
         self.win.runner.run(lambda: triage.triage_with(cfg, content, scope), done)
 
     # ---------------------------------------------------------------- Exploit (proof-of-impact, scope-gated)

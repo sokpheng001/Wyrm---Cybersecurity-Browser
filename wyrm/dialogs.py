@@ -11,11 +11,77 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSpinBox, QStackedWidget,
-    QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
 from .security.store import SEVERITIES, Engagement
 from .widgets import WrapCheckBox, WrapRow
+
+
+class CollapsibleSection(QWidget):
+    """A Brave-style expandable group: a header row with a chevron that reveals its body **on hover**, and
+    toggles it open/closed (pinned) **on click**. Keeps Settings pages short — advanced sub-features stay tucked
+    away until the user hovers or clicks the header. Add rows to ``content_layout()``. The Settings search box
+    calls ``force_open`` so a collapsed group still reveals a matching setting."""
+
+    def __init__(self, title: str, parent=None):
+        super().__init__(parent)
+        self._pinned = False
+        self._forced = False
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 2, 0, 0)
+        v.setSpacing(0)
+        self.header = QToolButton(objectName="SettingsDisclosure")
+        self.header.setText(title)
+        self.header.setCheckable(True)
+        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.header.setArrowType(Qt.ArrowType.RightArrow)
+        self.header.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        # theme-agnostic: neutral translucent hover so it reads the same in light and dark themes
+        self.header.setStyleSheet(
+            "QToolButton#SettingsDisclosure{border:none;padding:7px 4px;font-weight:600;text-align:left;}"
+            "QToolButton#SettingsDisclosure:hover{background:rgba(128,128,128,0.16);border-radius:6px;}")
+        self.header.clicked.connect(self._toggle_pin)
+        v.addWidget(self.header)
+        self.body = QWidget()
+        self._body_lay = QVBoxLayout(self.body)
+        self._body_lay.setContentsMargins(16, 2, 0, 6)
+        self._body_lay.setSpacing(6)
+        self.body.setVisible(False)
+        v.addWidget(self.body)
+
+    def content_layout(self) -> QVBoxLayout:
+        return self._body_lay
+
+    def _apply(self):
+        on = self._pinned or self._forced
+        self.body.setVisible(on)
+        self.header.setChecked(on)
+        self.header.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
+
+    def _set_hover(self, on: bool):
+        # hover opens/closes only when not pinned and not forced open by an active search
+        if self._pinned or self._forced:
+            return
+        self.body.setVisible(on)
+        self.header.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
+
+    def _toggle_pin(self):
+        self._pinned = not self._pinned
+        self._apply()
+
+    def force_open(self, on: bool):
+        self._forced = on
+        self._apply()
+
+    def enterEvent(self, e):    # noqa: N802 — Qt override
+        self._set_hover(True)
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):    # noqa: N802 — Qt override
+        self._set_hover(False)
+        super().leaveEvent(e)
 
 
 class EngagementDialog(QDialog):
@@ -126,10 +192,11 @@ class SettingsDialog(QDialog):
         self.win = win
         self.settings = win.settings
         self.setWindowTitle("Settings")
-        self.setMinimumSize(620, 460)
-        self.resize(860, 640)
+        self.setMinimumSize(600, 400)
+        self.resize(820, 560)   # pages are short now (Brave-style categories), so it opens more compact
         self._rows: list[tuple] = []       # (page_idx, row_widget, search_text, section_header_or_None)
         self._sections: list[tuple] = []   # (page_idx, header_widget)
+        self._collapsibles: list[CollapsibleSection] = []   # expand-on-hover groups, force-opened during search
         root = QVBoxLayout(self)
         # search box — find any setting fast
         self.search = QLineEdit()
@@ -139,24 +206,19 @@ class SettingsDialog(QDialog):
         root.addWidget(self.search)
         body = QHBoxLayout()
         self.nav = QListWidget(objectName="SettingsNav")
-        self.nav.setFixedWidth(168)
+        self.nav.setFixedWidth(184)
         self.stack = QStackedWidget()
         self.nav.currentRowChanged.connect(self._nav_changed)
         body.addWidget(self.nav)
         body.addWidget(self.stack, 1)
         root.addLayout(body, 1)
-        for title, builder in (("General", self._general), ("Privacy & Security", self._privacy),
-                               ("Network", self._network)):
-            self._cur_page = self.stack.count()
-            self._cur_section = None
-            page = builder()
-            sa = QScrollArea()
-            sa.setWidgetResizable(True)
-            sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # never scroll sideways
-            sa.setFrameShape(QFrame.Shape.NoFrame)
-            sa.setWidget(page)
-            self.stack.addWidget(sa)
-            self.nav.addItem(title)
+        # Brave-style: many focused categories, each a short page — instead of three very tall scrolling pages.
+        for title, builder in (("General", self._general), ("Appearance", self._appearance),
+                               ("Search", self._search), ("Performance", self._performance),
+                               ("Downloads", self._downloads), ("AI model", self._ai_model),
+                               ("AI agents", self._ai_agents), ("Privacy & Security", self._privacy),
+                               ("Location", self._location), ("Network", self._network)):
+            self._begin_page(title, builder)
         # QA-U5: a page shown when a search matches nothing, instead of a blank dialog
         self._empty_page = QLabel("", objectName="Muted", alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
         self._empty_idx = self.stack.addWidget(self._empty_page)
@@ -167,6 +229,26 @@ class SettingsDialog(QDialog):
         root.addWidget(bb)
 
     # ---- page-building helpers (each row is registered so the search box can show/hide it) ----
+    def _begin_page(self, title, builder):
+        """Create one Brave-style category page (short, single-purpose), add it to the sidebar, and run its
+        builder. Each builder adds rows to ``self._cur_lay``."""
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(14, 10, 14, 12)
+        lay.setSpacing(6)
+        self._cur_page = self.stack.count()
+        self._cur_section = None
+        self._cur_lay = lay
+        builder(lay)
+        lay.addStretch(1)
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # never scroll sideways
+        sa.setFrameShape(QFrame.Shape.NoFrame)
+        sa.setWidget(page)
+        self.stack.addWidget(sa)
+        self.nav.addItem(title)
+
     def _page(self):
         page = QWidget()
         lay = QVBoxLayout(page)
@@ -180,6 +262,18 @@ class SettingsDialog(QDialog):
         lay.addWidget(hw)
         self._cur_section = hw
         self._sections.append((self._cur_page, hw))
+
+    def _collapsible(self, lay, title):
+        """An expand-on-hover / click-to-pin group (see CollapsibleSection). Returns its content layout so the
+        caller adds rows to it with ``self._row(inner, …)``. Rows inside are registered to this page and revealed
+        by the search box (which force-opens every group while a query is active)."""
+        cs = CollapsibleSection(title)
+        lay.addWidget(cs)
+        self._collapsibles.append(cs)
+        # a collapsible header behaves like a section header for search grouping
+        self._cur_section = cs.header
+        self._sections.append((self._cur_page, cs.header))
+        return cs.content_layout()
 
     def _row(self, lay, label, widget, extra=""):
         rw = QWidget()
@@ -215,6 +309,8 @@ class SettingsDialog(QDialog):
 
     def _do_search(self, text):
         q = text.lower().strip()
+        for cs in self._collapsibles:   # while searching, reveal collapsed groups so a match is never hidden
+            cs.force_open(bool(q))
         titles = [self.nav.item(i).text().lower() for i in range(self.nav.count())]
         title_hit = [bool(q) and q in t for t in titles]
         page_has = [not q or title_hit[i] for i in range(self.nav.count())]   # real pages only (not the empty one)
@@ -240,22 +336,7 @@ class SettingsDialog(QDialog):
                     break
 
     # ----------------------------------------------------- General
-    def _general(self):
-        from . import engines
-        page, lay = self._page()
-        self.engine = QComboBox()
-        self.engine.setIconSize(QSize(18, 18))
-        for key, e in engines.ENGINES.items():
-            self.engine.addItem(e.name, key)
-        self.engine.setCurrentIndex(max(0, self.engine.findData(self.settings.value("search/engine", engines.DEFAULT_ENGINE))))
-        self._load_engine_icons()
-        self._row(lay, "Default search engine", self.engine, "search provider query")
-        self.theme = QComboBox()
-        for key, label in (("venom", "Venom (emerald)"), ("system", "Follow system"), ("dark", "Dark"),
-                           ("light", "Light"), ("hacker", "Hacker (pro dark)")):
-            self.theme.addItem(label, key)
-        self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "venom"))))
-        self._row(lay, "Theme", self.theme, "appearance dark light colour")
+    def _general(self, lay):
         from .mainwindow.session import restore_tabs_on
         self.restore_tabs = QComboBox()
         self.restore_tabs.addItem("Reopen the tabs from last time", True)
@@ -282,7 +363,29 @@ class SettingsDialog(QDialog):
         self.bg_play.setChecked(background_play_on(self.settings))
         self.bg_play.setToolTip("Audio and video keep going when you switch tabs, minimise the window or switch apps.")
         self._row(lay, "", self.bg_play, "youtube background play music audio listen minimise media")
-        self._section(lay, "Performance")
+
+    # ----------------------------------------------------- Appearance
+    def _appearance(self, lay):
+        self.theme = QComboBox()
+        for key, label in (("venom", "Venom (emerald)"), ("system", "Follow system"), ("dark", "Dark"),
+                           ("light", "Light"), ("hacker", "Hacker (pro dark)")):
+            self.theme.addItem(label, key)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(self.settings.value("theme", "venom"))))
+        self._row(lay, "Theme", self.theme, "appearance dark light colour theme")
+
+    # ----------------------------------------------------- Search
+    def _search(self, lay):
+        from . import engines
+        self.engine = QComboBox()
+        self.engine.setIconSize(QSize(18, 18))
+        for key, e in engines.ENGINES.items():
+            self.engine.addItem(e.name, key)
+        self.engine.setCurrentIndex(max(0, self.engine.findData(self.settings.value("search/engine", engines.DEFAULT_ENGINE))))
+        self._load_engine_icons()
+        self._row(lay, "Default search engine", self.engine, "search provider query engine")
+
+    # ----------------------------------------------------- Performance
+    def _performance(self, lay):
         self.hw_accel = WrapCheckBox("Use hardware (GPU) acceleration")
         self.hw_accel.setChecked(self.settings.value("perf/hardware_acceleration", True, type=bool))
         self.hw_accel.setToolTip("Renders pages, scrolling and video on the GPU instead of the CPU — much smoother. "
@@ -295,14 +398,15 @@ class SettingsDialog(QDialog):
                                   "visual glitches.")
         self._row(lay, "", self.force_gpu, "performance gpu force blocklist slow laptop")
         self._note(lay, "Changes to hardware acceleration take effect after you restart Wyrm.")
-        self._section(lay, "Downloads")
-        from PySide6.QtCore import QStandardPaths
+
+    # ----------------------------------------------------- Downloads
+    def _downloads(self, lay):
+        from PySide6.QtCore import QDir, QStandardPaths
         self.dl_ask = WrapCheckBox("Ask where to save each file")
         self.dl_ask.setChecked(self.settings.value("downloads/ask", True, type=bool))
         self._row(lay, "", self.dl_ask, "download save prompt")
         default_dir = self.settings.value("downloads/folder", "", type=str) \
             or QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
-        from PySide6.QtCore import QDir
         self.dl_folder = QLineEdit(QDir.toNativeSeparators(default_dir))   # QA-U6: native path separators
         self.dl_folder.setReadOnly(True)
         browse = QPushButton("Change…")
@@ -314,7 +418,9 @@ class SettingsDialog(QDialog):
         dl_h.addWidget(browse)
         self._row(lay, "Save files to", dl_row, "download folder location")
         self._note(lay, "When “Ask where to save” is off, files go straight to this folder.")
-        self._section(lay, "AI model")
+
+    # ----------------------------------------------------- AI model
+    def _ai_model(self, lay):
         from . import secretstore
         from .security import aiproviders as _aip
         self.ai_provider = QComboBox()
@@ -346,6 +452,8 @@ class SettingsDialog(QDialog):
             lay.addWidget(warn)
         self.ai_model = QLineEdit(self.settings.value("ai/model", "", type=str))
         self._row(lay, "Model", self.ai_model, "ai triage llm model")
+        # Advanced (expand on hover / click): custom headers, parameters and the connection test
+        adv = self._collapsible(lay, "Advanced")
         self.ai_headers = QPlainTextEdit()   # keyring (may hold a key): not read just to open Settings
         self.ai_headers.setPlaceholderText(
             "Saved in your keychain (hidden) — type to replace" if secretstore.is_saved(self.settings, "ai/headers")
@@ -353,11 +461,11 @@ class SettingsDialog(QDialog):
         self._ai_headers_edited = False
         self.ai_headers.textChanged.connect(lambda: setattr(self, "_ai_headers_edited", True))
         self.ai_headers.setFixedHeight(54)
-        self._row(lay, "Extra headers", self.ai_headers, "ai headers json custom")
+        self._row(adv, "Extra headers", self.ai_headers, "ai headers json custom")
         self.ai_params = QPlainTextEdit(self.settings.value("ai/params", "", type=str))
         self.ai_params.setPlaceholderText('Optional extra request fields as JSON, e.g. {"temperature": 0.2}')
         self.ai_params.setFixedHeight(54)
-        self._row(lay, "Extra parameters", self.ai_params, "ai parameters json temperature top_p custom")
+        self._row(adv, "Extra parameters", self.ai_params, "ai parameters json temperature top_p custom")
         self.ai_provider.currentIndexChanged.connect(lambda _i: self._ai_provider_changed())
         self._ai_provider_changed()
         test_row = QWidget()   # F5: Test connection
@@ -369,13 +477,14 @@ class SettingsDialog(QDialog):
         self.ai_test_result.setWordWrap(True)
         th.addWidget(self.ai_test)
         th.addWidget(self.ai_test_result, 1)
-        self._row(lay, "", test_row, "ai triage test connection")
-        self._note(lay, "Any AI model works: Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a "
+        self._row(adv, "", test_row, "ai triage test connection")
+        self._note(adv, "Any AI model works: Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a "
                         "local Ollama / LM Studio model, or any OpenAI-compatible endpoint (choose Custom and set its "
                         "base URL). Powers AI Triage (Tools → AI Triage): non-destructive and scope-gated.")
+
+    # ----------------------------------------------------- AI agents (MCP)
+    def _ai_agents(self, lay):
         self._mcp_section(lay)
-        lay.addStretch(1)
-        return page
 
     def _load_engine_icons(self):
         """Show each search engine's logo in the dropdown: our own icon for the built-in security/research engines,
@@ -405,8 +514,7 @@ class SettingsDialog(QDialog):
                 win.runner.run(lambda h=e.home, px=px, verify=verify: favicons.fetch(h, px, verify), done)
 
     # ----------------------------------------------------- Privacy & Security
-    def _privacy(self):
-        page, lay = self._page()
+    def _privacy(self, lay):
         self.https_only = WrapCheckBox("HTTPS-Only mode — upgrade every connection to HTTPS")
         self.https_only.setChecked(self.settings.value("privacy/https_only", True, type=bool))
         self._row(lay, "Encryption", self.https_only, "https tls secure")
@@ -420,7 +528,8 @@ class SettingsDialog(QDialog):
             self.doh_prov.addItem(label, key)
         self.doh_prov.setCurrentIndex(max(0, self.doh_prov.findData(self.settings.value("privacy/doh_provider", "cloudflare"))))
         self._row(lay, "DNS provider", self.doh_prov, "dns provider cloudflare")
-        self._section(lay, "Shields")
+        # Shields — expand on hover / click (8 toggles tucked away so the page stays short)
+        shields = self._collapsible(lay, "Shields")
         for key, label in (("ads", "Block ads"), ("trackers", "Block trackers"),
                            ("malware", "Block malware && phishing sites"), ("linkguard", "Smart Link Check"),
                            ("antifp", "Resist fingerprinting"), ("popups", "Block ad pop-ups"),
@@ -428,11 +537,14 @@ class SettingsDialog(QDialog):
             cb = WrapCheckBox(label)
             cb.setChecked(self.settings.value(f"shields/{key}", True, type=bool))
             setattr(self, f"sh_{key}", cb)
-            self._row(lay, "", cb, "shields block privacy")
+            self._row(shields, "", cb, "shields block privacy")
+        self._cur_section = None
         self._section(lay, "Intercepting proxy")
         self._note(lay, "Capture full HTTPS requests and responses (with bodies) and edit responses, in Security "
                         "panel → Proxy. It installs a local certificate and restarts Wyrm.")
-        self._section(lay, "Location")
+
+    # ----------------------------------------------------- Location
+    def _location(self, lay):
         self.geo_mode = QComboBox()
         for key, label in (("off", "Normal — let sites ask for my real location"),
                            ("hide", "Hide my location — deny every request (disappear)"),
@@ -442,7 +554,7 @@ class SettingsDialog(QDialog):
         if not cur:
             cur = "custom" if self.settings.value("privacy/geo_spoof", False, type=bool) else "off"
         self.geo_mode.setCurrentIndex(max(0, self.geo_mode.findData(cur)))
-        self._row(lay, "Location mode", self.geo_mode, "geolocation spoof hide gps")
+        self._row(lay, "Location mode", self.geo_mode, "geolocation spoof hide gps location")
         self.geo_lat = QLineEdit(str(self.settings.value("privacy/geo_lat", "", type=str)))
         self.geo_lat.setPlaceholderText("Latitude e.g. 37.5665")
         self.geo_lon = QLineEdit(str(self.settings.value("privacy/geo_lon", "", type=str)))
@@ -458,8 +570,6 @@ class SettingsDialog(QDialog):
         self._row(lay, "Coordinates", geo_row, "geolocation latitude longitude")
         self._note(lay, "A VPN or Tor only changes your IP; this also makes sites that ask for your location see "
                         "the place you choose. Takes effect on new page loads.")
-        lay.addStretch(1)
-        return page
 
     def _fill_ip_location(self):
         from . import homeinfo
@@ -472,8 +582,7 @@ class SettingsDialog(QDialog):
             self.geo_lat.setPlaceholderText("Couldn't fetch — enter manually")
 
     # ----------------------------------------------------- Network (proxy)
-    def _network(self):
-        page, lay = self._page()
+    def _network(self, lay):
         self._note(lay, "Route all browser traffic through a proxy — a testing proxy such as Burp Suite or OWASP "
                         "ZAP, or a VPN/proxy provider's <b>SOCKS5</b> or HTTP endpoint to change the IP and country "
                         "a website sees (browser extensions can't do this on this engine; a native proxy can). "
@@ -481,20 +590,22 @@ class SettingsDialog(QDialog):
         self.proxy_enabled = WrapCheckBox("Use an upstream proxy")
         self.proxy_enabled.setChecked(self.settings.value("proxy/enabled", False, type=bool))
         self._row(lay, "", self.proxy_enabled, "proxy burp zap upstream vpn socks")
+        # Proxy server details — expand on hover / click
+        det = self._collapsible(lay, "Proxy server details")
         self.proxy_scheme = QComboBox()
         for label, val in (("HTTP (Burp / ZAP / HTTP proxy)", "http"), ("SOCKS5 (VPN / SOCKS proxy)", "socks5")):
             self.proxy_scheme.addItem(label, val)
         self.proxy_scheme.setCurrentIndex(max(0, self.proxy_scheme.findData(
             self.settings.value("proxy/scheme", "http", type=str))))
-        self._row(lay, "Type", self.proxy_scheme, "proxy type scheme http socks5 vpn")
+        self._row(det, "Type", self.proxy_scheme, "proxy type scheme http socks5 vpn")
         self.proxy_host = QLineEdit(self.settings.value("proxy/host", "127.0.0.1"))
-        self._row(lay, "Host", self.proxy_host, "proxy host address")
+        self._row(det, "Host", self.proxy_host, "proxy host address")
         self.proxy_port = QSpinBox()
         self.proxy_port.setRange(1, 65535)
         self.proxy_port.setValue(self.settings.value("proxy/port", 8080, type=int))
         self.proxy_port.setMinimumHeight(30)   # L-10: bigger, usable step buttons (the default arrows were tiny)
         self.proxy_port.setButtonSymbols(QSpinBox.ButtonSymbols.PlusMinus)
-        self._row(lay, "Port", self.proxy_port, "proxy port")
+        self._row(det, "Port", self.proxy_port, "proxy port")
         # QA-U6: Host/Port are only meaningful when an upstream proxy is enabled
         def _sync_proxy_fields(_checked=None):
             on = self.proxy_enabled.isChecked()
@@ -509,15 +620,12 @@ class SettingsDialog(QDialog):
         self.proxy_insecure = WrapCheckBox("Don't verify upstream TLS while proxied (accept certificate errors) — "
                                         + (f"for engagement “{_eng.name}”" if _eng else "for personal browsing"))
         self.proxy_insecure.setChecked(proxycfg.insecure_setting(self.settings, self._tls_eng_id))
-        self._row(lay, "", self.proxy_insecure, "proxy certificate ca insecure")
-        lay.addStretch(1)
-        return page
+        self._row(det, "", self.proxy_insecure, "proxy certificate ca insecure")
 
     def _mcp_section(self, lay):
         """Settings → AI agents (MCP): let any MCP client (Claude Code/Desktop, Cursor, VS Code…) work with Wyrm."""
         from .mcp import qthost
         from .mcp.server import DEFAULT_PORT
-        self._section(lay, "AI agents (MCP)")
         self.mcp_on = WrapCheckBox("Let AI agents connect to Wyrm (MCP server, this computer only)")
         self.mcp_on.setChecked(self.settings.value("mcp/enabled", False, type=bool))
         self._row(lay, "", self.mcp_on, "mcp ai agent model context protocol claude cursor llm pentest")
