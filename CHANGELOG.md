@@ -22,7 +22,7 @@ most important points first. Each build of a version adds an "Also in this build
   honestly compares the open <b>Standard</b> edition you have today — the complete toolkit, no account — with the
   planned <b>Enterprise</b> direction (team collaboration, governance, SSO, support). Positioning only: nothing is
   locked, and unbuilt items are marked <b>Planned</b>. Your edition also shows in <b>About Wyrm</b>.
-- **Funding.** Wyrm is funded by <b>ByKh Group</b> &amp; <b>Kim Enterprise</b> (shown in About and the README).
+- **Funding.** Wyrm is funded by <b>Kim Enterprises</b> (shown in About and the README).
 - **A new signature look — the <b>Venom</b> theme, now the default.** Wyrm's own emerald-on-near-black identity
   with a faint acid-green glow on actions and mono data views; Red-team mode shifts the accent to coral-red. It
   only applies to fresh installs — your saved theme is never overridden. Switch anytime from <b>⋮ → Theme</b> or

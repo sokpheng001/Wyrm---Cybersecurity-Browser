@@ -232,7 +232,7 @@ class MenuMixin:
         box.setInformativeText(
                     "A <i>wyrm</i> is a wingless dragon — our mark, and the name of this browser.<br><br>"
                     "Built by <b>ByKh R&amp;D Group</b> · <b>bykh.org</b><br><b>HackPi</b> — Ethical Hackers Group<br>"
-                    "Funded by <b>ByKh Group</b> &amp; <b>Kim Enterprise</b><br>"
+                    "Funded by <b>Kim Enterprises</b><br>"
                     f"Copyright © {years()} ByKh R&amp;D Group · HackPi{tor}{engine}<br><br>"
                     "Chromium engine via Qt WebEngine · Ad/tracker blocking via community filter lists · Tor: Tor Project")
         visit = box.addButton("Visit bykh.org", QMessageBox.ButtonRole.ActionRole)
