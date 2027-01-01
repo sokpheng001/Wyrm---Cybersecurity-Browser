@@ -55,3 +55,30 @@ def test_sections_drop_group_emptied_by_pins():
     secs = toolnav.sections(toolnav.GROUPS, ["Shields"])
     assert "PROTECTION" not in [t for t, _n, _f in secs]
     assert toolnav.sections(toolnav.GROUPS, [])[0][0] == "PROTECTION"
+
+
+# ---- Tools tab vertical sidebar grouping ----
+TOOLS_SUBTOOLS = list(toolnav.SUBTOOLS["Tools"])
+GROUPED_TOOLS = [n for _c, names in toolnav.SUBTOOL_GROUPS["Tools"] for n in names]
+
+
+def test_every_tools_subtool_is_grouped_exactly_once():
+    assert len(GROUPED_TOOLS) == len(set(GROUPED_TOOLS))         # no tool listed in two groups
+    assert set(GROUPED_TOOLS) == set(TOOLS_SUBTOOLS)             # the sidebar covers every Tools sub-tool
+
+
+def test_subtool_groups_keeps_group_order_and_only_available():
+    groups = toolnav.subtool_groups("Tools", ["Decoder", "Repeater", "CORS"])
+    assert groups == [("UTILITIES", ["Decoder"]), ("HTTP", ["Repeater"]), ("ACCESS", ["CORS"])]
+    # a grouped tool that isn't available is dropped, and an empty group disappears entirely
+    assert all(names for _c, names in groups)
+
+
+def test_subtool_groups_never_hides_an_ungrouped_tool():
+    groups = toolnav.subtool_groups("Tools", ["Decoder", "BrandNewTool"])
+    assert ("MORE", ["BrandNewTool"]) == groups[-1]              # a tool missing from a group still shows, in MORE
+    assert "BrandNewTool" in [n for _c, names in groups for n in names]
+
+
+def test_subtool_groups_unknown_tab_is_empty():
+    assert toolnav.subtool_groups("Nope", ["X"]) == [("MORE", ["X"])]

@@ -238,6 +238,14 @@ screen for a big working view — press `Esc` or the button again to restore its
 
 ### Tools
 
+The Tools tab uses a **grouped vertical sidebar** (Burp-style): the tools are listed down the left under
+category headings — **Utilities** (Decoder, JWT, Hash, Comparer, Sequencer, Match & Replace), **HTTP**
+(Repeater, Smuggle, Host Header), **Cache** (Cache Poison, Cache Deception), **Access** (API Authz, CORS, CSRF,
+Password Spray), **Injection** (GraphQL, Deserialize, File → RCE, SSTI, Open Redirect) and **Exploit** (CVE
+Exploits, Exploit, AI Triage) — and the selected tool fills the rest of the panel. The sidebar scrolls, its
+width is draggable (and remembered), and it opens on the tool you used last. A newly added tool always appears
+(it lands under **More** if it isn't assigned a category yet), so nothing is ever hidden.
+
 Right-click selected text on a page to send it to the Decoder or Hash tool.
 
 - **Decoder** — Base64 (std + URL-safe), Base32, **Base58** (crypto/IPFS), **Ascii85/Base85** (PDF streams, git), URL, hex, HTML; **JWT decode**; gzip/deflate decompress;

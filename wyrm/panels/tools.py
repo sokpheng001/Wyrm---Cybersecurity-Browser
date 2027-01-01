@@ -14,14 +14,14 @@ from urllib.parse import quote, urlparse
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextOption
-from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QStackedWidget, QTabBar, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget, QTabBar, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 # split_request / compose_request are shared (also used by Intruder and the Proxy intercept editor).
 from .common import BodyHighlighter, RawRequestHighlighter, _format_response, _pane, compose_request, mono, split_request
 from ..security import apiauthz, graphql as gql, reqexport, tools
 from ..security import apispec, bola, cachedeception, cachepoison, cors, csrf, deser, desync, exploit, exploitmatch
 from ..security import filechain, hostheader, openredirect, secsearch, smuggle, spray, ssti
-from ..widgets import SkeletonOverlay, WrapRow
+from ..widgets import SkeletonOverlay
 
 
 class _Cancelled(Exception):
@@ -39,13 +39,8 @@ class ToolsTab(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(6)
-        # every sub-tool visible at once as a chip; the row wraps on a narrow panel (a dropdown hid 8 tools, and
-        # plain tabs overflowed). Ordered by how often they're used in a test.
-        from .toolnav import SUBTOOLS
-        chips = QWidget(objectName="ToolChips")
-        flow = WrapRow(hspacing=6, vspacing=6)
-        self._chip_flow = flow   # keep the Python layout alive: Qt calls its overridden methods
-        self._chips: dict[str, QPushButton] = {}
+        from .toolnav import SUBTOOLS, subtool_groups
+        self._chips: dict[str, QPushButton] = {}     # tool name -> its sidebar row button
         self._chip_group = QButtonGroup(self)
         self._chip_group.setExclusive(True)
         self._stack = QStackedWidget()
@@ -71,18 +66,52 @@ class ToolsTab(QWidget):
             self._builders[name] = builder
             self._stack.addWidget(QWidget())   # placeholder; the real page replaces it on first _ensure_tool
             self._tool_names.append(name)
-            b = QPushButton(name.replace("&", "&&"), objectName="ToolChip")
-            b.setCheckable(True)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setToolTip(SUBTOOLS["Tools"].get(name, ("",))[0])
-            b.clicked.connect(lambda _c=False, n=name: self._select_tool(n))
-            self._chip_group.addButton(b)
-            self._chips[name] = b
-            flow.addWidget(b)
-        chips.setLayout(flow)
-        v.addWidget(chips)
-        v.addWidget(self._stack, 1)
+        # Burp-style vertical tool sidebar: a scannable grouped list down the left, the selected tool's page on
+        # the right. Scales to any number of tools (the old single chip row wrapped and overflowed at ~20 tools).
+        # Grouping comes from toolnav.subtool_groups(), which also appends any tool missing from a group so a new
+        # one is never hidden. Rows are plain QPushButtons, so selection/lazy-build below are unchanged.
+        side = QWidget(objectName="ToolSidebar")
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(6, 6, 6, 6)
+        sv.setSpacing(2)
+        for gi, (caption, names) in enumerate(subtool_groups("Tools", self._tool_names)):
+            lbl = QLabel(caption, objectName="ToolGroup")
+            if gi:
+                lbl.setProperty("spaced", True)   # a little breathing room above every group after the first
+            sv.addWidget(lbl)
+            for name in names:
+                b = QPushButton(name.replace("&", "&&"), objectName="ToolRow")
+                b.setCheckable(True)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.setToolTip(SUBTOOLS["Tools"].get(name, ("",))[0])
+                b.clicked.connect(lambda _c=False, n=name: self._select_tool(n))
+                self._chip_group.addButton(b)
+                self._chips[name] = b
+                sv.addWidget(b)
+        sv.addStretch(1)
+        scroll = QScrollArea(objectName="ToolSidebarScroll")
+        scroll.setWidget(side)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumWidth(132)
+        scroll.setMaximumWidth(280)
+        self._tool_scroll = scroll
+        split = QSplitter(Qt.Orientation.Horizontal, objectName="ToolSplit")
+        split.setChildrenCollapsible(False)
+        split.setHandleWidth(1)
+        split.addWidget(scroll)
+        split.addWidget(self._stack)
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
+        self._tool_split = split
+        v.addWidget(split, 1)
         settings = getattr(win, "settings", None)
+        # restore the sidebar width the user last dragged to (clamped to the allowed range)
+        want = settings.value("tools/sidebar_w", 172, type=int) if settings is not None else 172
+        split.setSizes([max(132, min(280, int(want or 172))), 680])
+        if settings is not None:
+            split.splitterMoved.connect(lambda *_: settings.setValue("tools/sidebar_w", split.sizes()[0]))
         last = settings.value("tools/last", "Repeater") if settings is not None else "Repeater"
         self._select_tool(last if last in self._tool_names else "Repeater", remember=False)
 
@@ -110,6 +139,9 @@ class ToolsTab(QWidget):
         self._ensure_tool(name)
         self._stack.setCurrentIndex(self._tool_names.index(name))
         self._chips[name].setChecked(True)
+        sc = getattr(self, "_tool_scroll", None)
+        if sc is not None:
+            sc.ensureWidgetVisible(self._chips[name])   # scroll the sidebar so the active tool is in view
         settings = getattr(self.win, "settings", None)
         if remember and settings is not None:
             settings.setValue("tools/last", name)   # reopen on the sub-tool used last

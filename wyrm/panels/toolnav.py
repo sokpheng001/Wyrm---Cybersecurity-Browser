@@ -151,6 +151,38 @@ SUBTOOLS: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
+# Sub-tools grouped for the Tools tab's vertical sidebar (caption -> ordered tool names), top to bottom.
+# This is the single source of truth for how the sidebar is organised; tools.py builds the rows from it.
+SUBTOOL_GROUPS: dict[str, list[tuple[str, list[str]]]] = {
+    "Tools": [
+        ("UTILITIES", ["Decoder", "JWT", "Hash", "Comparer", "Sequencer", "Match & Replace"]),
+        ("HTTP", ["Repeater", "Smuggle", "Host Header"]),
+        ("CACHE", ["Cache Poison", "Cache Deception"]),
+        ("ACCESS", ["API Authz", "CORS", "CSRF", "Password Spray"]),
+        ("INJECTION", ["GraphQL", "Deserialize", "File → RCE", "SSTI", "Open Redirect"]),
+        ("EXPLOIT", ["CVE Exploits", "Exploit", "AI Triage"]),
+    ],
+}
+
+
+def subtool_groups(tab: str, available: list[str]) -> list[tuple[str, list[str]]]:
+    """Grouped sidebar sections for `tab`, filtered to the tools that actually exist, in group order.
+    Any available tool not listed in a group is appended to a trailing 'MORE' section, so a newly added
+    tool is never silently hidden from the sidebar even if SUBTOOL_GROUPS wasn't updated for it."""
+    avail = list(available)
+    seen: set[str] = set()
+    out: list[tuple[str, list[str]]] = []
+    for caption, names in SUBTOOL_GROUPS.get(tab, []):
+        rows = [n for n in names if n in avail]
+        seen.update(rows)
+        if rows:
+            out.append((caption, rows))
+    leftover = [n for n in avail if n not in seen]
+    if leftover:
+        out.append(("MORE", leftover))
+    return out
+
+
 def entry(label: str, tab: str, sub: str = "", desc: str = "", keys: str = "") -> dict:
     return {"label": label, "tab": tab, "sub": sub, "desc": desc,
             "hay": " ".join((label, tab, desc, keys)).lower()}
