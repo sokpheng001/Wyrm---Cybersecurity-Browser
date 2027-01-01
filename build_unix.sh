@@ -17,7 +17,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tools/make_icons.py
 .venv/bin/python tools/fetch_filters.py
 .venv/bin/python tools/fetch_pdtools.py   # bundle the ProjectDiscovery tools
 # QA-H1: stamp the exact build (git short SHA + timestamp) so a tester can tell which build they have
-printf 'SHA = "%s"\nBUILD_TIME = "%s"\n' "$(git rev-parse --short HEAD 2>/dev/null || echo '')" "$(date '+%Y-%m-%d %H:%M')" > wyrm/_buildinfo.py
+# Stamp in UTC (ISO-8601) — CI runners run in UTC; the app converts it to the viewer's local time for display.
+printf 'SHA = "%s"\nBUILD_TIME = "%s"\n' "$(git rev-parse --short HEAD 2>/dev/null || echo '')" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > wyrm/_buildinfo.py
 # This build's own change list for the in-app "What's new" (so each build shows its real changes, not the static
 # CHANGELOG section). Commits since the last release tag, else the last 20.
 { git log "$(git describe --tags --abbrev=0 2>/dev/null)..HEAD" --no-merges --format='%s' 2>/dev/null \

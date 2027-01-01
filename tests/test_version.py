@@ -29,6 +29,28 @@ def test_version_label_contains_sha_when_buildinfo_present():
     assert "2026-11-25 11:17" in label
 
 
+def test_build_time_utc_stamp_is_shown_in_local_time():
+    # CI stamps BUILD_TIME in UTC (ISO-8601); the label must convert it to the viewer's local time so it matches
+    # the user's clock (the "build version time is wrong" report was a UTC stamp shown unconverted).
+    import os
+    import time
+    from datetime import datetime, timezone
+    os.environ["TZ"] = "Asia/Seoul"
+    if hasattr(time, "tzset"):
+        time.tzset()
+    try:
+        assert wyrm._local_build_time("2027-01-01T05:30:00Z") == "2027-01-01 14:30"   # +09:00
+    finally:
+        os.environ.pop("TZ", None)
+        if hasattr(time, "tzset"):
+            time.tzset()
+    # an expected local render, computed independently, for machines without tzset (e.g. Windows CI)
+    dt = datetime(2027, 1, 1, 5, 30, tzinfo=timezone.utc).astimezone()
+    assert wyrm._local_build_time("2027-01-01T05:30:00Z") == dt.strftime("%Y-%m-%d %H:%M")
+    # a legacy plain stamp (no timezone) is shown unchanged
+    assert wyrm._local_build_time("2026-11-25 11:17") == "2026-11-25 11:17"
+
+
 def test_version_label_does_not_crash_without_buildinfo():
     sys.modules.pop("wyrm._buildinfo", None)
     label = wyrm.version_label()

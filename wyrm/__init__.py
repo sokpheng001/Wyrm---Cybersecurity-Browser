@@ -33,14 +33,36 @@ def _git_sha() -> str:
         return ""
 
 
+def _local_build_time(when: str) -> str:
+    """Build timestamps are recorded in UTC (CI runners run in UTC), so show them in the viewer's OWN local time —
+    otherwise the displayed build time is hours off the user's clock and looks wrong. An ISO-8601 UTC stamp
+    ('2027-01-01T05:30:00Z') is converted to local and formatted 'YYYY-MM-DD HH:MM'; a legacy plain stamp with no
+    timezone is shown unchanged."""
+    s = (when or "").strip()
+    if not s:
+        return ""
+    from datetime import datetime, timezone
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%MZ"):
+        try:
+            dt = datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone().strftime("%Y-%m-%d %H:%M")
+    return s   # legacy/plain stamp (no timezone info): show as recorded
+
+
 def version_label() -> str:
     """A version string a tester can pin to an exact build, e.g. '0.5.0 (build 0, 4cc1acd, 2026-11-25 11:17)'
-    for a built app, or '0.5.0 (dev, 4cc1acd)' when run from source (QA-H1)."""
+    for a built app, or '0.5.0 (dev, 4cc1acd)' when run from source (QA-H1). The build time is shown in the
+    viewer's local timezone."""
     sha, when = _build_meta()
     if sha or when or __build__:
         parts = [f"build {__build__}"]
         if sha:
             parts.append(sha)
+        when = _local_build_time(when)
         if when:
             parts.append(when)
         return f"{__version__} (" + ", ".join(parts) + ")"

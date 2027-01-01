@@ -32,7 +32,8 @@ Invoke-Step $py tools\fetch_filters.py
 Invoke-Step $py tools\fetch_pdtools.py   # bundle the ProjectDiscovery tools
 # QA-H1: stamp the exact build (git short SHA + timestamp) so a tester can tell which build they have
 $sha = ""; try { $sha = (git rev-parse --short HEAD) 2>$null } catch {}
-$ts = (Get-Date -Format "yyyy-MM-dd HH:mm")
+# Stamp in UTC (ISO-8601) — CI runners run in UTC; the app converts it to the viewer's local time for display.
+$ts = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 "SHA = `"$sha`"`nBUILD_TIME = `"$ts`"`n" | Out-File -FilePath wyrm\_buildinfo.py -Encoding utf8
 # This build's own change list for the in-app "What's new" (so each build shows its real changes, not the static
 # CHANGELOG section). Commits since the last release tag, else the last 20.
